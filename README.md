@@ -27,7 +27,7 @@ The main outcomes are **spreads, trading volume, profits and inventory risk**. W
 
 The **Q-learning agent** learns a table of state–action values. The **fill-model agent** estimates execution probabilities and the opponent's action distribution, then plans over estimated state transitions. Once inventory is included, both agents optimize the same dynamic objective; the model-based agent is not restricted to one-period profit maximization.
 
-For marked-to-market wealth W = cash + inventory × reference price, the per-period reward is the change in W minus a quadratic inventory penalty. Both agents use the same discount, horizon, inventory constraints and terminal-liquidation rules. Fees and liquidation must each be counted once. The specification fixes the exact parameters and event order before main experiments.
+For marked-to-market wealth W = cash + inventory × reference price, the per-period reward is the change in W minus a quadratic inventory penalty. Both agents use the same discount, horizon, inventory constraints and terminal-liquidation rules. Fees enter cash once. The final transition reward includes the nonpositive net liquidation adjustment once, relative to marked wealth; Q-learning has zero terminal bootstrap and the planner has boundary value V_0=0. No separate terminal value charges liquidation again. The specification fixes the exact parameters and event order before main experiments.
 
 ## Fair comparison and validation
 
@@ -49,7 +49,7 @@ All three members read the core literature, write their module methods, review c
 
 ## Deliveries and schedule
 
-The [GitHub Project task table](https://github.com/users/Zerune0/projects/4/views/2) is the source of truth for assignments, dependencies and dates. Each row is a small usable delivery, with its deadline, assignee, reviewer and status visible in the table. Deliveries normally occur every 2–3 days; phases are not required to occupy a full calendar week.
+The [GitHub Project task table](https://github.com/users/Zerune0/projects/4/views/2) is the source of truth for assignments, dependencies and dates. Each row is a small usable delivery, with its deadline, assignee, reviewer and status visible in the table. Deliveries normally occur every 2–3 days; phases are not required to occupy a full calendar week. A, B and C have dependency-based deadlines rather than compulsory shared checkpoints. Start from available contracts/fixtures, share usable artifacts early, and wait only for inputs needed to finalize integration. The Project README contains the complete dated delivery schedule.
 
 - **Start:** November 11, 2026.
 - **Team pauses:** November 26–29 and December 10–20. December 21–22 is light restart/setup only. No delivery deadline on December 25 or January 1.
@@ -70,7 +70,7 @@ If the forecast does not fit, optimize implementation and reduce optional sweeps
 
 ## Reproducibility and final outputs
 
-Each experiment should record its code version, configuration, seeds, training/evaluation modes, runtime and outputs. Installation and execution instructions will be added with the first runnable implementation.
+Each experiment should record its code version, configuration, seeds, training/evaluation modes, runtime and outputs. P1-B2 establishes the shared Python version, pinned initial dependencies and setup/fixture command on all three computers. P2-B1 checks deterministic real-simulator cases across machines; P5-B2 repeats integrated checks and measures machine-specific runtime. Record actual validation outcomes and declared floating-point tolerances. Each computer runs the complete environment and agents locally. Assign unique run IDs/seeds through a shared manifest and balance experiment conditions across machines before merging results. These are planned deliverables, not checks already performed.
 
 Final outputs are an 8–12-page report plus appendices, an 8–10-slide presentation, and reproducible code/configurations/results. Clearly separate supported findings, null results, assumptions and unresolved questions. No publication or novelty claim is made by this README.
 
