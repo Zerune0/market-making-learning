@@ -110,6 +110,7 @@ In a notebook cell, run:
 
 ~~~python
 import sys
+
 print(sys.version)
 print(sys.executable)
 ~~~
