@@ -1,0 +1,10 @@
+numpy==2.5.4
+pandas==3.1.1
+scipy==1.18.1
+matplotlib==3.11.2
+seaborn==0.13.2
+scikit-learn==1.9.1
+jupyterlab==4.6.6
+ipykernel==7.4.0
+ruff==0.17.4
+pytest==9.2.0
