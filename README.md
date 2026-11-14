@@ -1,4 +1,4 @@
-# QD2: Fill-Model Learning versus Tabular Q-Learning in Competing Market Makers
+# Fill-Model Learning versus Tabular Q-Learning in Competing Market Makers
 
 This project compares two ways of learning to quote in a competitive market: explicitly estimating how quotes affect execution, and directly learning action values with tabular Q-learning.
 
