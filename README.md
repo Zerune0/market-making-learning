@@ -76,4 +76,4 @@ Final outputs are an 8–12-page report plus appendices, an 8–10-slide present
 
 ## Repository history
 
-This repository previously described Z3-based matching-engine verification. Its current research direction is the market-making learning comparison above. The repository path remains `Zerune0/QD` so existing issue and Project links continue to work.
+This repository previously described Z3-based matching-engine verification. Its current research direction is the market-making learning comparison above. The repository was renamed from `Zerune0/QD` to [`Zerune0/market-making-learning`](https://github.com/Zerune0/market-making-learning). Use the new URL for future links and clones. Existing issue and pull-request numbers are retained. For an existing local clone, update the remote with `git remote set-url origin https://github.com/Zerune0/market-making-learning.git`.
