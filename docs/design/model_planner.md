@@ -2,7 +2,8 @@
 
 **Purpose.** Specify how the fill model (P1-C1) and a state-conditioned opponent policy produce a *dynamic* inventory transition model and a quotation decision that values future inventory consequences, rather than maximizing immediate expected spread.
 
-**Reference specification.** Section 6 provides both the scalar and vectorized algorithms reproducing every number quoted in Sections 3–4 (to be implemented and unit-tested in Phase 2).
+**Companion code.** `docs/design/planner_reference.py` is a self-testing reference implementation (a scalar loop version and the vectorized tensor version). Running it asserts that the two agree and reproduces every number quoted in Sections 3–5.
+
 ---
 
 ## 0. Scope, Conventions, and Assumptions to Reconcile
@@ -305,16 +306,20 @@ class ModelBasedPlannerAgent:
         """config: H, gamma, f, lam, c (from environment), K_fit=25, N_min=20,
         lambda_reg=1e-2, prior=(0.0, 0.5), kappa=0.5, zeta=0.99, opp_mode='F'|'P',
         estimate_side_share=False."""
+
     def reset(self, seed: int | None = None) -> None:
         """Start of experiment: clear statistics, counts, plan; prior fallback active."""
+
     def select_action(self, obs: dict, legal_mask: np.ndarray) -> int:
         """obs needs: both inventories and time_remaining (h). Returns an id in {0..8}
         with legal_mask[id] == True. Rebuilds the plan first if the dirty flag is set."""
+
     def observe(self, transition: dict) -> None:
         """transition: pre-step obs, action, reward, next_obs, done, and info with
         opportunity_occurred, order_side, winner (0/1/2), active-side offsets of both
         dealers, and (Mode F) rival action id or (Mode P) revealed rival offset.
         Only post-action observables; no simulator parameters."""
+
     def get_diagnostics(self) -> dict:
         """p_arr_hat, rho_hat, alpha_hat, beta_hat, fallback_active, n_fit_obs,
         last_fit_step, opp_mass (min n(q1,q2,h)), plan_version, V (array [H+1,5,5])."""
