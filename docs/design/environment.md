@@ -146,22 +146,46 @@ converts cash -99 and one unit into cash 1-c and zero units. Final reward is
 102 while holding that unit, wealth rises from 1 to 3 and reward is 2-lambda.
 These cases separate price exposure, execution profit and inventory cost.
 
-## Decisions required before configuration freeze
+## Unresolved parameter decisions
 
-| Decision | Current status | Proposed decision owner / reviewers |
-| --- | --- | --- |
-| Three offset values and price units | Pending; 99/101 example is debug only | A / B,C |
-| Arrival probability and customer-side law | Pending | A / B,C |
-| Dealer/outside-option choice law and tie handling | Pending; at most one winner | A,C / B |
-| Price-increment law and state sufficiency | Pending | A / B,C |
-| Horizon H and discount gamma | Pending; identical for both learners | A,B,C |
-| Inventory coefficient lambda | Pending; identical for both learners | A,B,C |
-| Execution fee and liquidation cost function | Pending; require L(0)=0 and L(q)<=0 | A / B,C |
-| Boundary action aliases versus canonical mask | Proposed aliases above; pending review | A,B,C |
-| Public post-trade disclosure and field names | Proposed above; pending review | A,B,C |
+For P1-A1, the goal is to make proposals and unresolved decisions visible; these
+items do not all need to be finalized for this first draft. Every numeric value
+below is a debug proposal, not an agreed experimental setting or an optimal
+choice. The proposals reflect the unapproved
+[debug configuration in simulator PR #79](https://github.com/anirudhdusi08-ui/market-making-learning/blob/d718e8015b03666d4f875d5df891d1764ee5b456/configs/debug.json).
+The fixed-price, zero-fee worked example above is a separate arithmetic example.
 
-P1-A3 must record approved values in separate debug/base configurations and
-independently derived fixtures. This draft does not authorize production runs.
+Confirmation roles: **A** = anirudhdusi08-ui (environment/accounting), **B** =
+Zerune0 (Q-learning/experiments), **C** = sgp131-eng (model/planning/analysis).
+The responsibility column identifies who must confirm each proposal; it does
+not record an approval that has already occurred.
+
+| Parameter | Current proposal | Agreed or pending? | Responsible for confirming |
+| --- | --- | --- | --- |
+| Quote offsets | Three offsets [1, 2, 3] currency per asset unit on each side; bid = S - offset, ask = S + offset; nine combinations. | Pending — debug grid only; experimental grid not frozen. | A proposes the grid/units; B and C confirm action encoding and suitability. |
+| Arrival probability | P(one customer arrival in a period) = 0.8; P(no arrival) = 0.2. An arrival can still select the outside option. | Pending — not an estimated real-market arrival rate. | A confirms the arrival rule with B and C. |
+| Customer-side probabilities | Conditional on arrival, P(customer buys) = 0.5 and P(customer sells) = 0.5. These are customer-side, not dealer-side, directions. | Pending — symmetric debug proposal. | A confirms side/sign conventions; B and C confirm the shared sampling assumptions. |
+| Price increments | After execution or no-trade, draw delta S from [-1, 0, +1] currency per asset unit with probabilities [0.25, 0.5, 0.25], independently of the order event. | Pending — law, timing and sufficiency of the state require review. | A leads; B and C confirm state representation and transition compatibility. |
+| Horizon H | 3 periods for the short debug rollout; the worked round-trip demo uses 2. Main-experiment horizon remains undecided. | Pending — no production horizon is proposed as agreed. | A, B and C jointly confirm the common horizon; B checks execution budget. |
+| Discount gamma | 0.95 per period for both learners; terminal reward receives the same discount position. | Pending — common objective required, numeric value unapproved. | A, B and C jointly confirm; B checks Q updates and C checks planner discounting. |
+| Inventory penalty lambda | 0.1 currency per squared inventory unit per period; subtract lambda * q_prime^2 using post-execution, pre-liquidation inventory. | Pending — coefficient unapproved; do not infer it from the zero-penalty worked demo. | A verifies timing/units; B and C confirm the identical objective and coefficient. |
+| Liquidation cost | c = 0.2 currency per inventory unit; net adjustment L(q_prime) = -c * abs(q_prime), included once in the final reward. | Pending — linear cost function and coefficient require confirmation. | A verifies cash/wealth reconciliation; B and C confirm terminal handling and the cost choice. |
+
+### Other decisions retained for review
+
+| Decision | Current proposal | Agreed or pending? | Responsible for confirming |
+| --- | --- | --- | --- |
+| Execution fee | 0.05 currency per executed unit, identical for dealers; the worked arithmetic example separately uses zero. | Pending — debug fee only. | A leads; B and C confirm. |
+| Dealer/outside-option choice law | Enabled-dealer weight exp(-0.5 * relevant_offset), outside weight 1; normalize after disabling prohibited sides and select at most one winner. Equal weights imply equal selection probabilities. | Pending — debug choice family and sensitivity, not an approved fitted model. | A and C propose/confirm the model; B reviews the execution interface. |
+| Boundary action aliases versus canonical mask | Retain all nine action IDs and ignore the disabled-side offset, as described above. | Pending — explicit B/C interface review required. | A, B and C. |
+| Public post-trade disclosure and field names | Reveal realized joint quotes and customer/execution outcomes after simultaneous decisions; exclude hidden simulator truth from learner packets. | Pending — exact shared contract belongs in P1-A2. | A defines the packet; B and C confirm their data needs. |
+
+Record each eventual confirmation with its issue/PR reference and date; until
+then, keep the row pending. P1-A2 resolves the shared interface, and P1-A3 records
+approved parameter values in separate debug/base configurations with independent
+fixtures. Listing these decisions completes the decision-table portion of
+P1-A1 without claiming that the settings are frozen. This draft does not
+authorize production runs.
 
 ## Review and validation limits
 
