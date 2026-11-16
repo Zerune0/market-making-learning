@@ -1,0 +1,18 @@
+{
+  "status": "debug_unapproved",
+  "offsets": [1.0, 2.0, 3.0],
+  "arrival_probability": 0.8,
+  "customer_buy_probability": 0.5,
+  "fill_sensitivity": 0.5,
+  "outside_weight": 1.0,
+  "price_moves": [-1.0, 0.0, 1.0],
+  "price_probabilities": [0.25, 0.5, 0.25],
+  "horizon": 3,
+  "gamma": 0.95,
+  "inventory_penalty": 0.1,
+  "fee": 0.05,
+  "liquidation_cost": 0.2,
+  "initial_price": 100.0,
+  "initial_inventories": [0, 0],
+  "initial_cash": [0.0, 0.0]
+}

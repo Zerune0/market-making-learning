@@ -1,0 +1,85 @@
+{
+  "status": "independently calculated debug cases; not team-approved P1-A3 fixtures",
+  "cases": [
+    {
+      "name": "dealer_buys",
+      "overrides": {},
+      "side": "sell", "winner": 0, "price_move": 0,
+      "cash": [-99.05, 0], "inventory": [1, 0],
+      "wealth": [0.95, 0], "penalties": [0.1, 0],
+      "liquidation": [0, 0], "rewards": [0.85, 0], "done": false
+    },
+    {
+      "name": "dealer_sells",
+      "overrides": {},
+      "side": "buy", "winner": 0, "price_move": 0,
+      "cash": [100.95, 0], "inventory": [-1, 0],
+      "wealth": [0.95, 0], "penalties": [0.1, 0],
+      "liquidation": [0, 0], "rewards": [0.85, 0], "done": false
+    },
+    {
+      "name": "no_arrival",
+      "overrides": {},
+      "side": null, "winner": null, "price_move": 0,
+      "cash": [0, 0], "inventory": [0, 0],
+      "wealth": [0, 0], "penalties": [0, 0],
+      "liquidation": [0, 0], "rewards": [0, 0], "done": false
+    },
+    {
+      "name": "outside_option",
+      "overrides": {},
+      "side": "buy", "winner": null, "price_move": 0,
+      "cash": [0, 0], "inventory": [0, 0],
+      "wealth": [0, 0], "penalties": [0, 0],
+      "liquidation": [0, 0], "rewards": [0, 0], "done": false
+    },
+    {
+      "name": "price_move_without_trade",
+      "overrides": {"initial_cash": [-99, 101], "initial_inventories": [1, -1]},
+      "side": null, "winner": null, "price_move": 1,
+      "cash": [-99, 101], "inventory": [1, -1],
+      "wealth": [2, 0], "penalties": [0.1, 0.1],
+      "liquidation": [0, 0], "rewards": [0.9, -1.1], "done": false
+    },
+    {
+      "name": "upper_bound_sells",
+      "overrides": {"initial_inventories": [2, 0]},
+      "side": "buy", "winner": 0, "price_move": 0,
+      "cash": [100.95, 0], "inventory": [1, 0],
+      "wealth": [200.95, 0], "penalties": [0.1, 0],
+      "liquidation": [0, 0], "rewards": [0.85, 0], "done": false
+    },
+    {
+      "name": "lower_bound_buys",
+      "overrides": {"initial_inventories": [-2, 0]},
+      "side": "sell", "winner": 0, "price_move": 0,
+      "cash": [-99.05, 0], "inventory": [-1, 0],
+      "wealth": [-199.05, 0], "penalties": [0.1, 0],
+      "liquidation": [0, 0], "rewards": [0.85, 0], "done": false
+    },
+    {
+      "name": "terminal_long",
+      "overrides": {"horizon": 1},
+      "side": "sell", "winner": 0, "price_move": 0,
+      "cash": [0.75, 0], "inventory": [0, 0],
+      "wealth": [0.95, 0], "penalties": [0.1, 0],
+      "liquidation": [-0.2, 0], "rewards": [0.65, 0], "done": true
+    },
+    {
+      "name": "terminal_short",
+      "overrides": {"horizon": 1},
+      "side": "buy", "winner": 0, "price_move": 0,
+      "cash": [0.75, 0], "inventory": [0, 0],
+      "wealth": [0.95, 0], "penalties": [0.1, 0],
+      "liquidation": [-0.2, 0], "rewards": [0.65, 0], "done": true
+    },
+    {
+      "name": "terminal_no_trade_at_both_bounds",
+      "overrides": {"horizon": 1, "initial_cash": [-200, 200], "initial_inventories": [2, -2]},
+      "side": null, "winner": null, "price_move": -1,
+      "cash": [-2.4, 1.6], "inventory": [0, 0],
+      "wealth": [-2, 2], "penalties": [0.4, 0.4],
+      "liquidation": [-0.4, -0.4], "rewards": [-2.8, 1.2], "done": true
+    }
+  ]
+}
