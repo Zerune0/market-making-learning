@@ -1,4 +1,4 @@
-﻿# P1-C1: Fill-Model Parameterization, Identifiability, and Data Contract Draft
+# P1-C1: Fill-Model Parameterization, Identifiability, and Data Contract Draft
 
 ## 1. Plain-English Customer Choice Model with Inventory Constraints
 At each discrete time step $t$, at most one unit customer order (buy or sell) arrives. The environment enforces strict inventory bounds $-2 \le q_{i,t} \le 2$ for each dealer $i \in \{1, 2\}$. Consequently, a dealer at an inventory boundary is prohibited from quoting on the side that would breach its limit:
@@ -53,12 +53,19 @@ In coordination with Teams A and B, our estimation pipeline relies on four share
 | `realized_quotes` | Both dealers' chosen bid and ask offsets $(\delta_{1,t}, \delta_{2,t})$, revealed **after** simultaneous actions. |
 | `outcome` | Observed execution result: `dealer_1`, `dealer_2`, or `no_trade` (defined when `opportunity_occurred == True`). |
 
+### A/B Interface Coordination
+- **Team A alignment (PR #81 / `docs/design/environment.md`):** Confirmed that Team A's environment design exposes both dealers' realized quotes/offsets after simultaneous actions, logs `no_arrival` separately from `no_trade`, enforces inventory limits $-2 \le q \le 2$ by disabling infeasible quote sides, and uses a deterministic 9-action ID space.
+- **Team B compatibility:** The post-action transition record (`shared_state`, `action_masks`, `realized_quotes`, `outcome`) uses the exact observable state/action fields consumed by Team B's Q-learning runner without requiring any hidden simulator parameters.
+- **Remaining open interface detail:** Confirming whether the simulator emits an explicit boolean `action_mask` alongside the 9 action IDs at boundary states ($q = \pm 2$) or derives it deterministically from $q$ (tracked as a pending item for P1-A2 in PR #81).
+
 ---
 
 ## 4. Proposed Estimable Fill Model, Masking in MLE, and Limitations
 Let $\mathcal{T}_{\text{est}} = \{t \le T : \text{opportunity\_occurred}_t = \text{True} \text{ and } (m_{1,t} + m_{2,t}) \ge 1\}$ denote the set of customer arrival opportunities where at least one dealer is unmasked on the active side. Using **only** revealed post-action data, we estimate $\theta = (\alpha, \beta)$ via **Maximum Likelihood Estimation (MLE)**:
 
-$$\ell(\alpha, \beta) = \sum_{t \in \mathcal{T}_{\text{est}}} \left[ \mathbb{I}(y_t = 1)\, m_{1,t} \log P_1(\delta_{1,t}, \delta_{2,t}, m_{1,t}, m_{2,t}; \alpha, \beta) + \mathbb{I}(y_t = 2)\, m_{2,t} \log P_2(\delta_{1,t}, \delta_{2,t}, m_{1,t}, m_{2,t}; \alpha, \beta) + \mathbb{I}(y_t = 0) \log P_0(\delta_{1,t}, \delta_{2,t}, m_{1,t}, m_{2,t}; \alpha, \beta) \right]$$
+$$\ell(\alpha, \beta) = \sum_{t \in \mathcal{T}_{\text{est}}} \log P(y_t \mid \delta_t, m_t; \alpha, \beta)$$
+
+where $\delta_t = (\delta_{1,t}, \delta_{2,t})$, $m_t = (m_{1,t}, m_{2,t})$, and $y_t \in \mathcal{C}_t \cup \{0\}$ is the realized outcome under the valid choice set. Evaluating $\log P(y_t \mid \delta_t, m_t; \alpha, \beta)$ solely on the observed outcome $y_t$ avoids undefined $0 \cdot \log(0)$ terms from masked dealers ($m_{i,t} = 0$).
 
 ### How Action Masks Affect the MLE Likelihood
 1. **Dynamic denominator adjustment:** At each step $t \in \mathcal{T}_{\text{est}}$, the log-sum-exp normalizer $\log\left(1 + m_{1,t} e^{\alpha - \beta \delta_{1,t}} + m_{2,t} e^{\alpha - \beta \delta_{2,t}}\right)$ includes **only** the unmasked dealer(s), preventing masked boundary states from artificially depressing estimated fill probabilities.
