@@ -26,3 +26,15 @@ For example, the state (1,-2,3) means our inventory is +1, the opponent's invent
 After each trading period, the state is updated using the realized inventory changes and the remaining time.
 
 The state representation is a draft and must be validated against A's environment design.
+
+## 2. Action
+
+An action represents the market maker's quoting decisiin for one trading period.
+
+A quoting action may specify both a bid and an ask, subject to confirmation with A.
+
+The set of legal actions may depend on the agent's current inventory.
+
+At the upper inventory limit (+2), the agent must prevent further inventory increases, with the exact action-masking rule to be confirmed with A.
+
+At the lower inventory limit (-2), the agent must prevent further invemtory decreases, with the exact action-masking rule to be confirmed with A.
