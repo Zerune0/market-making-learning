@@ -2,273 +2,286 @@
 
 **Purpose.** Specify how the fill model (P1-C1) and a state-conditioned opponent policy produce a *dynamic* inventory transition model and a quotation decision that values future inventory consequences, rather than maximizing immediate expected spread.
 
-**Companion code.** `docs/design/planner_reference.py` is a self-testing reference implementation (a scalar loop version and the vectorized tensor version). Running it asserts that the two agree and reproduces every number quoted in Sections 3–5.
+**Status.** Draft for A/B review, written against the **P1-A2 contract `1.0.0-draft.1`** (issue #28, `approved_for_integration = false`) and the **P1-B1 Q-learning design** (issue #12). Nothing here claims A, B or C approval; open items are listed in §0.3 and §7.
+
+**Companion code.** `docs/design/planner_reference.py` is a self-testing reference implementation. Run `python docs/design/planner_reference.py docs/examples/step_example.json` (or `python -m pytest docs/design/planner_reference.py`). It implements the planner twice (a scalar loop and vectorized tensors) and asserts that they agree, that every number quoted in §3–§4 is reproduced, and that its agent ingests both A2 example packets (rewards, next-state keys and the expected C view). It is a reference for review, not integration evidence: it has not been run against B's real stub or A's real simulator.
 
 ---
 
-## 0. Scope, Conventions, and Assumptions to Reconcile
+## 0. Contract Reconciliation and Assumptions
 
-| Symbol | Meaning |
-|---|---|
-| $s=(q_1,q_2,h)$ | Public planning state. $q_i\in\{-2,\dots,2\}$; $h\in\{1,\dots,H\}$ is **time-to-go including the current step** ($h=1$ is the last decision). |
-| $a_i$ | Canonical action id $\in\{0..8\}$, $a_i = 3\,b_i + k_i$ with $b_i,k_i\in\{0,1,2\}$ the bid / ask offset indices; offset $\delta=\text{idx}+1\in\{1,2,3\}$. |
-| $\hat\psi=(\hat p,\hat\rho,\hat\alpha,\hat\beta)$ | Arrival probability, customer-buy share, MNL intercept and price slope. |
-| $f,\lambda,c,\gamma$ | Fill fee, inventory penalty, liquidation cost, discount factor. All come from `environment.md` / P1-B1; the planner never re-derives them. |
-| $V_h,Q_h$ | Finite-horizon value / action-value with $V_0\equiv 0$. |
+### 0.1 How this design follows P1-A2 and P1-B1
 
-Terminology: a customer **BUY** is executed by a dealer **selling at its ask**; a customer **SELL** is executed by a dealer **buying at its bid**.
+| Contract item | Source | Treatment in this design |
+|---|---|---|
+| Global dealer ids `dealer_0`, `dealer_1`; per-agent observation is ego-first | A2 §3 | The planner always plans for the recipient ("ego") against the other dealer ("rival"). No inventory swapping is needed. C's math dealer 1 is `dealer_0`, math dealer 2 is `dealer_1`, and outcome 0 is `no_trade`; the doc's own labels are "ego fills", "rival fills", "no trade". |
+| State key `(q_self, q_opponent, time_remaining)`; `time_remaining` before acting is $H - \text{step}_t$; terminal is $0$ | A2 §3, B1 §1 | $h$ is exactly `time_remaining`; $h=1$ is the last decision and the planner's tables are indexed $[h, q_{\text{self}}, q_{\text{opp}}]$. The reference price is **not** part of the key (see A4). |
+| Action id $=3\,b+k$ ($b$ bid index, $k$ ask index), offsets from `PublicConfig.offsets` | A2 §4, B1 §2 | Used unchanged. The planner reads offsets from the config; nothing is hard-coded. |
+| **All nine ids stay legal at every non-terminal state.** A disabled side ignores its index, so ids that differ only on that side are aliases (at $+2$: $\{0,3,6\},\{1,4,7\},\{2,5,8\}$ are ask groups; at $-2$: $\{0,1,2\},\{3,4,5\},\{6,7,8\}$ are bid groups). | A2 §4 | The planner computes $Q_h$ for all nine ids and gives aliases **bit-identical values**, so any tie-break only chooses among equivalent quotes. The opponent estimator aggregates rival ids into effective groups (A2: "C aggregates opponent action probabilities over equivalent effects"). The earlier draft's 3-id boundary mask is withdrawn. |
+| Reward $=W_{\text{pre-liq}}-W_{\text{before}}-\lambda q'^2+L(q')$; execution at the OLD price, then the price moves; $L$ only on the last step; fee and $L$ enter once | A2 §6 | §3.5 shows the expected-reward derivation and checks it against both A2 packets. |
+| Terminal: masks empty, bootstrap zero | A2 §6, B1 §3 | $V_0\equiv 0$; liquidation is inside $\bar r_1$; no separate terminal charge. |
+| Feedback is pre-trade: `shared_state`, `action_masks`, `realized_quotes`, **`joint_action` (both submitted ids)**, `opportunity_occurred`, `order_side`, `outcome` $\in\{\text{dealer id},\texttt{no\_trade},\texttt{null}\}$ | A2 §5 | The estimators consume exactly these fields (§1, §2). Because `joint_action` reveals the rival's submitted id every step, the opponent estimator counts full actions. The earlier "partial revelation" mode is dropped. |
+| Choice likelihood: active set from the **pre-trade** masks; include outside rejections when at least one dealer is active; exclude no-arrival and both-disabled opportunities; all periods count toward the arrival rate | A2 §5 | §1.2–§1.3 follow this exactly. |
+| Agent API `reset(*, dealer_id, public_config, seed_bundle, mode, checkpoint)`, `act(observation) -> int`, `update(observation, action_id, result)` | A2 §2 | §5.4. The earlier `select_action/observe/get_diagnostics` interface is replaced. |
+| Naming: Q-learning's $\alpha$ is unrelated to the choice-model intercept | A2 §6 | Config and code use **`fill_intercept`** and **`fill_sensitivity`**. In formulas below the intercept is written $\alpha$ and the sensitivity $\beta$; neither is B's learning rate. |
+| Agents see only `PublicConfig`; simulator truth, RNG state and oracle values are private | A2 §2 | The planner reads $f,\lambda,c,\gamma,H$ and offsets from `PublicConfig` only. See the prior note in §1.4. |
 
-**Assumptions (each is a contract with other design docs).**
+### 0.2 Assumptions that are mine (not stated in A2 or B1)
 
-- **A1 State/time.** The Q-learner and the planner share the state $(q_1,q_2,h)$ and the step timing "reward $r_h$ for the action taken at time-to-go $h$; next state has $h-1$; `done` iff $h-1=0$". `obs` must expose both inventories and `time_remaining`.
-- **A2 Action encoding.** $a=3b+k$, with the disabled side's index set to $0$: at $q=+2$ the legal ids are $\{0,1,2\}$ (decode to `(None, d_k)`); at $q=-2$ they are $\{0,3,6\}$ (decode to `(d_b, None)`); otherwise all 9. **This id layout must be reconciled with `environment.md`.** The planner depends on it only through `decode(q, id)` and the supplied `legal_mask`.
-- **A3 Rewards.** $r_h=(X_1'+q_1'S_{\text{next}})-(X_1+q_1S)-\lambda (q_1')^2+\mathbb I(h{=}1)\,L(q_1')$ with $L(q)=-c|q|$, fee $f$ per fill, quotes as offsets from $S$.
-- **A4 Reference price.** $\Delta S\in\{-1,0,+1\}$ with probabilities $\{.25,.5,.25\}$ ($\mathbb E[\Delta S]=0$), independent of actions and arrivals.
-- **A5 Customer.** Arrival probability $p$; customer buys with probability $\rho$ (default $0.5$ per the environment); choice is MNL over {dealer 1, dealer 2, outside option} on the relevant side. Quotes are chosen *before* the customer's draw (simultaneous quoting).
-- **A6 Observability.** What `observe` receives about the rival's quote is specified in §2.3 (two modes). **This must be confirmed against the transition record emitted by the environment.**
-- **A7 Symmetry.** For ego dealer $2$, the planner swaps $(q_1,q_2)\to(q_2,q_1)$ internally so the ego is always "dealer 1"; the environment treats the dealers symmetrically.
+- **A1. Customer side split.** Each arrival is a customer buy with probability $\rho=0.5$ (default; a Beta-smoothed estimate is optional).
+- **A2′. One customer per step.** At most one unit-sized customer order arrives per step (consistent with B1 §2).
+- **A3. Fill model.** Given a customer on a side, the choice among the active dealers and an outside option is multinomial logit with utility $\alpha-\beta\,\delta$ for a dealer quoting offset $\delta$ on that side and $0$ for the outside option. Dealers quote simultaneously, before the customer draws.
+- **A4. Reference price.** $\Delta S\in\{-1,0,+1\}$ with probabilities $\{.25,.5,.25\}$, independent of actions and arrivals (so $\mathbb E[\Delta S]=0$). The A2 packets only show a realized move of $+1$; the distribution comes from the environment design and must be confirmed. This is also the basis for omitting the reference price from the planning state; A2 §3 requires A/B/C confirmation of translation invariance first.
+- **A5. Plan refresh.** The plan is recomputed every $K_{\text{fit}}$ steps and at episode boundaries, so `act` may use a plan up to $K_{\text{fit}}$ steps stale.
+
+### 0.3 Items that need a decision from the other roles
+
+1. **A/B/C:** the alias convention in A2 §4 (all nine ids kept distinct in B's Q-table; C aggregates). Planner values for aliases are equal by construction; B's learned values for aliases need not be, so a Q-vs-planner parity check must compare effective groups, not raw ids (§7).
+2. **A:** confirm A4 and the price-translation invariance of the dynamics.
+3. **P1-A3:** parameter approval ($f,\lambda,c,\gamma,H$). Every number below uses the A2 fixture economics ($H=3,\gamma=.95,f=.05,\lambda=.1,c=.2$, offsets $1,2,3$), which A2 labels arithmetic-only.
+4. **C/A:** the fill-model prior (§1.4) and $\rho$ default.
 
 ---
 
 ## 1. Fill-Model Parameterization, Online Estimation, Regularization, and Fallback
 
-The planner learns customer behavior strictly from post-action observable history and never reads true simulator parameters.
+The planner learns customer behavior only from post-action feedback delivered through `update(observation, action_id, result)` and never reads simulator truth.
 
 ### 1.1 Inputs, outcomes, parameters
 
-- **Observable step data at step $t$:** $z_t\in\{0,1\}$ (`opportunity_occurred`); side $s_t\in\{\text{buy},\text{sell}\}$ if $z_t=1$; pre-step inventories $(q_{1,t},q_{2,t})$; availability masks on the customer's side, $m_{i,t}=\mathbb I(q_{i,t}>-2)$ for a customer buy (ask side) and $m_{i,t}=\mathbb I(q_{i,t}<+2)$ for a customer sell (bid side); realized active-side offsets $\delta_{i,t}\in\{1,2,3\}$ of both dealers, revealed after quoting.
-- **Outcome** (when $z_t=1$): $y_t\in\{0,1,2\}$ — $1$ = ego/dealer 1 filled, $2$ = rival filled, $0$ = `no_trade` (outside option).
-- **Parameters:** $\hat\psi=(\hat p,\hat\rho,\hat\theta)$ with $\hat\theta=(\hat\alpha,\hat\beta)$ in $u_{i}=\alpha-\beta\,\delta_i$ against outside-option utility $0$.
+- **Per-step inputs (from `result["feedback"]`):** `opportunity_occurred` $z_t$; `order_side` $s_t\in\{\text{buy},\text{sell}\}$ (null iff $z_t=0$); **pre-trade** side masks `action_masks[d][bid|ask]` $=m_{d,t}$ for each dealer $d$; realized offsets `realized_quotes[d].bid_offset / ask_offset`; `outcome`; the pre-trade `shared_state` (both inventories, `time_remaining`).
+- **Active set.** A customer buy uses the **ask** side, a customer sell the **bid** side. $m_{d,t}$ is that side's pre-trade mask. A disabled side has $m=0$ and cannot win.
+- **Outcome code (planner-internal):** $y_t=1$ if `outcome` is the ego, $y_t=2$ if it is the rival, $y_t=0$ if `no_trade`. No arrival has no outcome (never coded as $0$).
+- **Parameters:** $\hat\psi=(\hat p,\hat\rho,\hat\alpha,\hat\beta)$: per-step arrival probability, customer-buy share, and the MNL intercept and sensitivity.
 
 ### 1.2 Likelihood (fully specified)
 
-For an arrival observation $\tau$ with weights $w_{i,\tau}=m_{i,\tau}\,e^{\alpha-\beta\delta_{i,\tau}}$:
+For an observation $\tau$ with active dealers and weights $w_{d,\tau}=m_{d,\tau}\,e^{\alpha-\beta\delta_{d,\tau}}$ ($d\in\{\text{ego},\text{rival}\}$):
 
-$$P(y_\tau=i\mid\delta_\tau,m_\tau;\alpha,\beta)=\frac{w_{i,\tau}}{1+w_{1,\tau}+w_{2,\tau}}\;(i=1,2),\qquad P(y_\tau=0\mid\cdot)=\frac{1}{1+w_{1,\tau}+w_{2,\tau}}.$$
+$$P(y_\tau=1\mid\delta_\tau,m_\tau)=\frac{w_{\text{ego},\tau}}{1+w_{\text{ego},\tau}+w_{\text{rival},\tau}},\quad P(y_\tau=2\mid\cdot)=\frac{w_{\text{rival},\tau}}{1+w_{\text{ego},\tau}+w_{\text{rival},\tau}},\quad P(y_\tau=0\mid\cdot)=\frac{1}{1+w_{\text{ego},\tau}+w_{\text{rival},\tau}}.$$
 
-The estimation set is $\mathcal T_{\text{est}}=\{\tau: z_\tau=1,\ m_{1,\tau}+m_{2,\tau}\ge1\}$ (an arrival nobody can serve carries no information about $\theta$). The regularized (MAP) objective is
+The estimation set is $\mathcal T_{\text{est}}=\{\tau: z_\tau=1,\ m_{\text{ego},\tau}+m_{\text{rival},\tau}\ge1\}$. It **includes** outside rejections (`no_trade`) and **excludes** no-arrival periods and opportunities where both dealers are disabled on the customer's side (A2 §5). The regularized (MAP) objective is
 
-$$\ell_{\text{reg}}(\alpha,\beta)=\sum_{\tau\in\mathcal T_{\text{est}}}\log P(y_\tau\mid\delta_\tau,m_\tau;\alpha,\beta)-\frac{\lambda_{\text{reg}}}{2}\Big[(\alpha-\alpha_0)^2+(\beta-\beta_0)^2\Big],$$
+$$\ell_{\text{reg}}(\alpha,\beta)=\sum_{\tau\in\mathcal T_{\text{est}}}\log P(y_\tau\mid\delta_\tau,m_\tau;\alpha,\beta)-\frac{\lambda_{\text{reg}}}{2}\Big[(\alpha-\alpha_0)^2+(\beta-\beta_0)^2\Big],\qquad\lambda_{\text{reg}}=10^{-2}.$$
 
-with $(\alpha_0,\beta_0)=(0,0.5)$ and $\lambda_{\text{reg}}=10^{-2}$.
+($\lambda_{\text{reg}}$ is the prior strength, unrelated to the inventory penalty $\lambda$ in `PublicConfig`.)
 
-**Analytic gradient.** With $P_i=P(y=i)$ at the current $\theta$, per observation $\partial_\alpha\log P(y)=\mathbb I(y\neq0)-(P_1+P_2)$ and $\partial_\beta\log P(y)=-\mathbb I(y\neq0)\,\delta_y+P_1\delta_1+P_2\delta_2$; the prior adds $-\lambda_{\text{reg}}(\alpha-\alpha_0)$ and $-\lambda_{\text{reg}}(\beta-\beta_0)$.
+**Gradient and Hessian.** Let $x_d=(1,-\delta_d)$, $P_d$ the choice probability of active dealer $d$, and $\bar x=\sum_d P_dx_d$. Per observation, $\nabla\log P(y)=x_y-\bar x$ (with $x_0:=0$) and $\nabla^2\log P(y)=-\big[\sum_dP_dx_dx_d^\top-\bar x\bar x^\top\big]$; the prior adds $-\lambda_{\text{reg}}(\theta-\theta_0)$ and $-\lambda_{\text{reg}}I$.
 
-**Properties that justify the solver.**
+**Why the solver is safe.**
 
-- The MNL log-likelihood is concave in $(\alpha,\beta)$; the Gaussian prior makes $\ell_{\text{reg}}$ strictly concave, so the maximizer is unique and L-BFGS-B / Newton cannot get trapped.
-- Quotes are strategic, but they are fixed *before* the customer's idiosyncratic draw, so the likelihood conditional on $(\delta,m)$ is valid (no selection bias from the dealers' own quote choices).
-- **Sufficient statistics.** The likelihood depends only on counts $S[\text{pattern},\delta_1,\delta_2,y]$, where pattern $\in$ {both dealers active, only dealer 1, only dealer 2}. The agent stores these counts (a few dozen cells), so each refit costs $O(1)$ in history length. The customer model is stationary, so default decay is $1$ (full history); a rolling window is optional.
+- The MNL log-likelihood is concave and the Gaussian prior makes $\ell_{\text{reg}}$ strictly concave, so the maximizer is unique; damped Newton with backtracking is used (the reference code does this).
+- Quotes are chosen before the customer's idiosyncratic draw, so conditioning on $(\delta,m)$ introduces no selection bias from the dealers' strategic quote choices.
+- **Sufficient statistics.** The likelihood depends only on counts of $(m_{\text{ego}},m_{\text{rival}},\delta_{\text{ego}},\delta_{\text{rival}},y)$, a few dozen cells, so refits cost $O(1)$ in history length. The customer model is stationary, so no decay is applied to these counts.
 
 ### 1.3 Update cadence and arrival rate
 
-- Refit $\hat\theta$ every $K_{\text{fit}}$ steps (default $25$) and at every episode boundary.
-- $\hat p=\dfrac{n_{\text{arr}}+1}{n_{\text{steps}}+2}$ (Beta(1,1) smoothing; every step counts toward $n_{\text{steps}}$, including arrivals nobody can serve).
-- $\hat\rho=0.5$ by default (environment-specified). Optional: $\hat\rho=\dfrac{n_{\text{buy}}+1}{n_{\text{arr}}+2}$.
+- Refit $\hat\theta$ every $K_{\text{fit}}$ steps (default $25$) and at every episode end (`terminal = true`).
+- $\hat p=\dfrac{n_{\text{arr}}+1}{n_{\text{steps}}+2}$ (Beta(1,1)); **every** period counts in $n_{\text{steps}}$, including both-disabled opportunities and no-arrivals (A2 §5).
+- $\hat\rho=0.5$ by default; optionally $\hat\rho=\dfrac{n_{\text{buy}}+1}{n_{\text{arr}}+2}$.
 
-### 1.4 Sparse-data and solver-failure fallback (deterministic ladder)
+### 1.4 Prior, sparse data and solver-failure fallback
 
-A new fit is **accepted** only if all of the following hold: $|\mathcal T_{\text{est}}|\ge N_{\min}$ (default $20$); realized active offsets are not all equal (otherwise $\alpha$ and $\beta$ are not separately identified); the solver reports success; and $\hat\beta\in[\beta_{\min},\beta_{\max}]=[0.05,10]$, $|\hat\alpha|\le 5$ (demand must be decreasing in the offset, and bounds keep planning numerically sane).
+**Prior.** $(\alpha_0,\beta_0)=(0,\,1.0)$ is a weakly informative placeholder for P1-A3/C to set. The earlier draft used $(0,0.5)$, which coincides exactly with the packet's private `simulator_truth` (`fill_intercept` 0, `fill_sensitivity` 0.5); a prior equal to hidden truth would flatter the planner, so it has been changed. The prior must be chosen without reference to simulator truth.
 
-1. Fit accepted → use it; `fallback_active = False`.
-2. Fit rejected and a previously accepted fit exists → **keep the last accepted $\hat\theta$**; `fallback_active = True`.
-3. Fit rejected and none exists (cold start) → **prior** $(\hat\alpha,\hat\beta)=(0,0.5)$, $\hat p=0.5$ until the first accepted fit; `fallback_active = True`.
+A new fit is **accepted** only if all of: $|\mathcal T_{\text{est}}|\ge N_{\min}$ (default $20$); at least two distinct active offsets were observed (otherwise $\alpha$ and $\beta$ are not separately identified); the solver converged; $\hat\beta\in[0.05,10]$ and $|\hat\alpha|\le5$.
 
-Consequence: the planner emits finite, valid probabilities from step $t=0$ onward. Every outcome not structurally disabled by an inventory mask has strictly positive probability (see §3.2), and no simulator ground truth is ever used.
+1. Fit accepted: use it; `fallback_active = False`.
+2. Fit rejected and a previously accepted fit exists: **keep the last accepted $\hat\theta$**; `fallback_active = True`.
+3. Fit rejected and none exists (cold start): the prior $(\alpha_0,\beta_0)$ with $\hat p=0.5$, until the first accepted fit; `fallback_active = True`.
+
+Result: finite, valid probabilities from step $0$; every outcome not structurally disabled by a mask has strictly positive probability (§3.2).
 
 ---
 
 ## 2. State-Conditioned Opponent Policy Estimator $\hat\pi_{\text{opp}}(a_{-i}\mid q_1,q_2,h)$
 
-When the ego quotes at time-to-go $h$, **the rival's current action $a_{-i,t}$ is unknown** (simultaneous move). The planner therefore never conditions on a realized rival action; it averages over a *predictive* distribution conditioned only on the public state $(q_1,q_2,h)$.
+When the ego quotes, **the rival's current action is unknown** (simultaneous move; `act` sees only the pre-action observation). The planner therefore never conditions on the realized rival action; it averages over a predictive distribution conditioned on the public state $(q_1,q_2,h)=(q_{\text{self}},q_{\text{opp}},\text{time\_remaining})$. In `update`, the rival's *realized* id (from `joint_action`) is used only as a training observation, indexed by the **pre-step** state, so it can never leak into the action chosen in the same period.
 
-### 2.1 Estimator with hierarchical smoothing
+### 2.1 Effective actions
 
-Let $\mathcal A=\mathcal A_{\text{legal}}(q_{-i})$, $N(\cdot)$ be recency-weighted counts (§2.4), and $\tau=\kappa\,|\mathcal A|$ with $\kappa=0.5$. Smooth through a back-off chain, each level using the next-coarser level as its prior:
+By A2 §4, the rival's ids that differ only on a disabled side have the same effect. Let $\mathcal A_{\text{eff}}(q_2)$ be the canonical representatives: all 9 ids for $q_2\in\{-1,0,1\}$; $\{0,1,2\}$ at $q_2=+2$ (bid disabled, ask index $=\text{id}\bmod3$); $\{0,3,6\}$ at $q_2=-2$ (ask disabled, bid index $=\lfloor\text{id}/3\rfloor$). `canon(q, id)` maps any id to its representative. Counts and probabilities live on $\mathcal A_{\text{eff}}$; the planner then spreads each effective action's mass over its alias rows, which have identical transitions, so this is exactly "aggregating over equivalent effects".
 
-$$\hat\pi^{(0)}(a)=\tfrac1{|\mathcal A|},\qquad
-\hat\pi^{(1)}(a\mid q_2)=\frac{N(q_2,a)+\tau\,\hat\pi^{(0)}(a)}{n(q_2)+\tau},$$
-$$\hat\pi^{(2)}(a\mid q_1,q_2)=\frac{N(q_1,q_2,a)+\tau\,\hat\pi^{(1)}(a)}{n(q_1,q_2)+\tau},\qquad
-\hat\pi_{\text{opp}}(a\mid q_1,q_2,h)=\frac{N(q_1,q_2,h,a)+\tau\,\hat\pi^{(2)}(a)}{n(q_1,q_2,h)+\tau},$$
+### 2.2 Estimator with hierarchical smoothing
 
-where $n(\cdot)=\sum_{a\in\mathcal A}N(\cdot,a)$ and the coarser counts pool over $h$ and over $q_1$. $\hat\pi_{\text{opp}}(a)=0$ for every illegal $a\notin\mathcal A$.
+Let $\mathcal A=\mathcal A_{\text{eff}}(q_2)$, $N(\cdot)$ be recency-weighted counts, $n(\cdot)=\sum_{a\in\mathcal A}N(\cdot,a)$ and $\tau=\kappa|\mathcal A|$ ($\kappa=0.5$). Back off from fine to coarse, each level using the next coarser as its prior:
 
-- **Full support.** $\hat\pi^{(0)}>0$ on $\mathcal A$ and $\tau>0$ imply $\hat\pi_{\text{opp}}>0$ on every legal rival action in every state, including never-visited states.
-- **Cold start.** With all counts zero, $\hat\pi_{\text{opp}}$ is uniform over $\mathcal A$.
-- **Reduces to plain Laplace/Dirichlet.** With back-off disabled, $\hat\pi_{\text{opp}}=\dfrac{N+\kappa}{n+\kappa|\mathcal A|}$.
-- **Why back-off.** The full table has $25\cdot H\cdot 9$ cells; rare joint states (e.g. $(2,2)$) and late time layers would otherwise be dominated by the prior. Pooling over $h$ then over $q_1$ shares strength while the finest level takes over once data accumulates.
+$$\hat\pi^{(0)}(a)=\tfrac1{|\mathcal A|},\qquad \hat\pi^{(1)}(a\mid q_2)=\frac{N(q_2,a)+\tau\,\hat\pi^{(0)}(a)}{n(q_2)+\tau},\qquad \hat\pi^{(2)}(a\mid q_1,q_2)=\frac{N(q_1,q_2,a)+\tau\,\hat\pi^{(1)}(a)}{n(q_1,q_2)+\tau},$$
+$$\hat\pi_{\text{opp}}(a\mid q_1,q_2,h)=\frac{N(q_1,q_2,h,a)+\tau\,\hat\pi^{(2)}(a)}{n(q_1,q_2,h)+\tau},\qquad\hat\pi_{\text{opp}}(a)=0\ \text{for } a\notin\mathcal A.$$
 
-### 2.2 Legal rival action sets
+The coarser counts pool over $h$ and over $q_1$.
 
-From `environment.md` (see A2): interior $q_{-i}\in\{-1,0,1\}$ → 9 actions; $q_{-i}=+2$ → bid disabled, 3 ask-only actions; $q_{-i}=-2$ → ask disabled, 3 bid-only actions.
+- **Full support and cold start.** Every effective action has positive probability in every state, including never-visited ones; with no data it is uniform over $\mathcal A$. (A uniformly exploring rival gives each effective boundary quote $1/3$, matching A2 §4.)
+- **Why back-off.** The full table has $25\cdot H\cdot 9$ cells; rare joint states (e.g. $(2,2)$) and late layers would otherwise be dominated by the prior.
+- **What is counted.** Every step, because `joint_action` is always revealed, including no-arrival steps. The rival's id is an observation of its policy independent of the customer.
 
-### 2.3 What is counted (observability, assumption A6)
+### 2.3 Non-stationarity and non-exactness
 
-Counts are indexed by the **pre-step** state in which the rival chose.
-
-- **Mode F (full revelation):** the transition record carries the rival's chosen id every step. Update $N(q_1,q_2,h,a_{-i})\mathrel{+}=1$ directly.
-- **Mode P (partial revelation):** only the rival's *active-side* offset on arrival steps is revealed. Keep separate bid and ask counts $N^{\text{bid}}(\cdot,b)$, $N^{\text{ask}}(\cdot,k)$, updated only when the customer's side reveals that side (a customer sell reveals the bid, a customer buy the ask). Which side is revealed depends on the customer's coin flip, which is independent of the rival's quotes, so each marginal is unbiased. Predict with the product form $\hat\pi(a=(b,k))\propto\hat\pi^{\text{bid}}(b)\,\hat\pi^{\text{ask}}(k)$, restricted to legal ids (a boundary rival has only one factor). The product form assumes the rival's bid and ask offsets are independent, which is an additional approximation.
-
-### 2.4 Non-stationarity and the non-exactness caveat
-
-Smoothed empirical frequencies treat the rival as a **stationary Markov policy** over $(q_1,q_2,h)$. Against an adaptive rival (e.g. a Q-agent whose policy drifts across episodes, or another planner), the result is a **local stationary best-response approximation, not an exact equilibrium forecast**, and the doc makes no exactness claim. To track drift, apply exponential forgetting at each episode boundary, $N\leftarrow\zeta N$ with $\zeta\in(0,1]$ (default $0.99$; the tables have only $\approx 25\cdot 9\cdot H$ entries, so this is cheap), or use a sliding window.
+Smoothed empirical frequencies treat the rival as a **stationary Markov policy** over $(q_1,q_2,h)$. Against an adaptive rival (e.g. a Q-learner whose policy drifts), this is a **local stationary best-response approximation**, not an equilibrium forecast; no exactness is claimed. To track drift, apply forgetting $N\leftarrow\zeta N$ ($\zeta=0.99$) at each episode boundary. In frozen evaluation the counts are not updated (A2 §6, B1 §5).
 
 ---
 
 ## 3. Joint-Inventory Transition Model and Expected One-Step Reward
 
-Fix ego $i=1$ (A7) at $s=(q_1,q_2,h)$ with a legal ego action $a_1$ and a legal rival action $a_2$. Their offsets give $\delta_i^{\text{ask}},\delta_i^{\text{bid}}$; masks give $m_i^{\text{ask}}=\mathbb I(q_i>-2)$, $m_i^{\text{bid}}=\mathbb I(q_i<+2)$. Define
-
-$$W^{a}_i=m_i^{\text{ask}}e^{\hat\alpha-\hat\beta\delta_i^{\text{ask}}},\qquad W^{b}_i=m_i^{\text{bid}}e^{\hat\alpha-\hat\beta\delta_i^{\text{bid}}}.$$
+Fix the ego (inventory $q_1$) and rival (inventory $q_2$) at $(q_1,q_2,h)$ with ego id $a_1$ and rival id $a_2$. Offsets give $\delta_i^{\text{ask}},\delta_i^{\text{bid}}$; pre-trade masks give $m_i^{\text{ask}}=\mathbb I(q_i>-2)$ and $m_i^{\text{bid}}=\mathbb I(q_i<+2)$. Define $W^a_i=m_i^{\text{ask}}e^{\hat\alpha-\hat\beta\delta_i^{\text{ask}}}$ and $W^b_i=m_i^{\text{bid}}e^{\hat\alpha-\hat\beta\delta_i^{\text{bid}}}$. A disabled side has weight exactly $0$, which is how aliases come out identical.
 
 ### 3.1 Five mutually exclusive outcomes given $(a_1,a_2)$
 
-| # | Event | Probability | Next joint inventory $(q_1',q_2')$ | $\bar r_h(q_1,a_1,q_1')$ |
+A customer **buy** is executed by a dealer **selling at its ask**; a customer **sell** by a dealer **buying at its bid**.
+
+| # | Event | Probability | Next $(q_1',q_2')$ | $\bar r_h(q_1,a_1,q_1')$ |
 |---|---|---|---|---|
-| 1 | Customer BUY, **ego sells** at $S+\delta_1^{\text{ask}}$ | $P_{\text{sell},1}=\hat p\hat\rho\,\dfrac{W^a_1}{1+W^a_1+W^a_2}$ | $(q_1-1,\;q_2)$ | $\delta_1^{\text{ask}}-f-\lambda(q_1-1)^2+\mathbb I(h{=}1)L(q_1-1)$ |
-| 2 | Customer BUY, **rival sells** at $S+\delta_2^{\text{ask}}$ | $P_{\text{sell},2}=\hat p\hat\rho\,\dfrac{W^a_2}{1+W^a_1+W^a_2}$ | $(q_1,\;q_2-1)$ | $-\lambda q_1^2+\mathbb I(h{=}1)L(q_1)$ |
-| 3 | Customer SELL, **ego buys** at $S-\delta_1^{\text{bid}}$ | $P_{\text{buy},1}=\hat p(1-\hat\rho)\,\dfrac{W^b_1}{1+W^b_1+W^b_2}$ | $(q_1+1,\;q_2)$ | $\delta_1^{\text{bid}}-f-\lambda(q_1+1)^2+\mathbb I(h{=}1)L(q_1+1)$ |
-| 4 | Customer SELL, **rival buys** at $S-\delta_2^{\text{bid}}$ | $P_{\text{buy},2}=\hat p(1-\hat\rho)\,\dfrac{W^b_2}{1+W^b_1+W^b_2}$ | $(q_1,\;q_2+1)$ | $-\lambda q_1^2+\mathbb I(h{=}1)L(q_1)$ |
-| 5 | No trade (`no_arrival`, or arrival chose the outside option) | $P_{\text{none}}=1-\sum_{k=1}^{4}P_k$ | $(q_1,\;q_2)$ | $-\lambda q_1^2+\mathbb I(h{=}1)L(q_1)$ |
+| 1 | Customer BUY, **ego sells** at $S+\delta_1^{\text{ask}}$ | $\hat p\hat\rho\,\dfrac{W^a_1}{1+W^a_1+W^a_2}$ | $(q_1-1,\,q_2)$ | $\delta_1^{\text{ask}}-f-\lambda(q_1-1)^2+\mathbb I(h{=}1)L(q_1-1)$ |
+| 2 | Customer BUY, **rival sells** | $\hat p\hat\rho\,\dfrac{W^a_2}{1+W^a_1+W^a_2}$ | $(q_1,\,q_2-1)$ | $-\lambda q_1^2+\mathbb I(h{=}1)L(q_1)$ |
+| 3 | Customer SELL, **ego buys** at $S-\delta_1^{\text{bid}}$ | $\hat p(1-\hat\rho)\,\dfrac{W^b_1}{1+W^b_1+W^b_2}$ | $(q_1+1,\,q_2)$ | $\delta_1^{\text{bid}}-f-\lambda(q_1+1)^2+\mathbb I(h{=}1)L(q_1+1)$ |
+| 4 | Customer SELL, **rival buys** | $\hat p(1-\hat\rho)\,\dfrac{W^b_2}{1+W^b_1+W^b_2}$ | $(q_1,\,q_2+1)$ | $-\lambda q_1^2+\mathbb I(h{=}1)L(q_1)$ |
+| 5 | No trade (no arrival, or outside option) | $1-\sum_{k=1}^4P_k$ | $(q_1,\,q_2)$ | $-\lambda q_1^2+\mathbb I(h{=}1)L(q_1)$ |
 
-**Customer side and winner change both inventories.** A customer BUY lowers the *winner's* inventory by one; a customer SELL raises it by one. The loser's inventory is unchanged. Consequently, when the ego does not trade, the rival's execution still moves $q_2\to q_2\pm1$, which changes the rival's masks and quoting incentives at $h-1$ (this is visible numerically in §4: $V_1(0,\pm2)=0.0921>V_1(0,0)=0.0841$).
+**Customer side and winner change both inventories.** A buy lowers the *winner's* inventory by one; a sell raises it by one; the loser is unchanged. When the ego does not trade, the rival's fill still moves $q_2\to q_2\pm1$, which changes the rival's masks and quoting incentives at $h-1$. Numerically, at $h=1$ the ego's value at the same $q_1=+1$ depends on the rival's inventory ($V_1(1,-2)=0.0748$ versus $V_1(1,-1)=0.0318$) because a rival at $-2$ cannot sell, so the ego's asks face no competition.
 
-### 3.2 Properties (what A/B can verify)
+### 3.2 Properties A/B can verify
 
 - **Normalization.** Let $\Pi^a=\frac{W^a_1+W^a_2}{1+W^a_1+W^a_2}\in[0,1)$ and $\Pi^b$ likewise. Then $\sum_{k=1}^4P_k=\hat p[\hat\rho\Pi^a+(1-\hat\rho)\Pi^b]<\hat p<1$, so
   $$P_{\text{none}}=(1-\hat p)+\hat p\big[\hat\rho(1-\Pi^a)+(1-\hat\rho)(1-\Pi^b)\big]\ \ge\ 1-\hat p>0.$$
-  So all five probabilities are non-negative and sum to one. Test: build the five from this decomposition independently and assert equality with $1-\sum$.
-- **Masks.** A disabled side has $W=0$: that dealer's fill probability is exactly $0$ and the next state stays inside the $5\times5$ grid. All other outcomes are strictly positive.
-- **Reward invariance.** Given $a_1$, the reward depends on the outcome only through $q_1'\in\{q_1-1,q_1,q_1+1\}$, so rival fills and no-trade share the same $\bar r$; $\bar r_h(q_1,a_1,q_1')$ is well defined.
+  All five probabilities are non-negative and sum to one. This also covers the corner states: both asks are disabled only at $(-2,-2)$ and both bids only at $(+2,+2)$ (A2 §4), where $\Pi^a=0$ (resp. $\Pi^b=0$), so a customer on that side is simply unserved and falls into no-trade.
+- **Masks.** A disabled side has weight $0$, so that dealer's fill probability on that side is exactly $0$ and the next state stays inside the $5\times5$ grid. All other outcomes are strictly positive.
+- **Reward.** Given $a_1$, the reward depends on the outcome only through $q_1'\in\{q_1-1,q_1,q_1+1\}$, so rival fills and no-trade share a reward, but land in different joint states.
 
 ### 3.3 Marginalizing the unknown rival action
 
-$$P(q_1',q_2'\mid q_1,q_2,h,a_1)=\sum_{a_2\in\mathcal A_{\text{legal}}(q_2)}\hat\pi_{\text{opp}}(a_2\mid q_1,q_2,h)\;P(q_1',q_2'\mid q_1,q_2,a_1,a_2).$$
+$$P(q_1',q_2'\mid q_1,q_2,h,a_1)=\sum_{a_2\in\mathcal A_{\text{eff}}(q_2)}\hat\pi_{\text{opp}}(a_2\mid q_1,q_2,h)\;P(q_1',q_2'\mid q_1,q_2,a_1,a_2).$$
 
-Since $\hat\pi_{\text{opp}}$ is a probability vector on legal $a_2$ and each conditional row sums to one, the marginal row sums to one.
+Each conditional row sums to one and $\hat\pi_{\text{opp}}$ is a probability vector on $\mathcal A_{\text{eff}}$, so the marginal row sums to one.
 
-### 3.4 Numerical trace (illustrative parameters)
+### 3.4 Numerical trace (anchored on the A2 packet)
 
-All worked numbers use $\hat\alpha=1.0,\ \hat\beta=1.5,\ \hat p=0.8,\ \hat\rho=0.5,\ f=0.05,\ \lambda=0.5,\ c=0.4,\ \gamma=0.95$, chosen so the myopic and dynamic choices differ. The weights are $e^{\alpha-\beta\delta}=0.606531,\ 0.135335,\ 0.030197$ for $\delta=1,2,3$.
+Illustrative fill parameters (**not** the simulator truth in the packet): $\hat\alpha=1.5,\ \hat\beta=1.5,\ \hat p=0.9,\ \hat\rho=0.5$. The weights $e^{\hat\alpha-\hat\beta\delta}$ are $1.000000,\ 0.223130,\ 0.049787$ for $\delta=1,2,3$. Economics are the A2 fixture's: $f=.05,\lambda=.1,c=.2,\gamma=.95,H=3$.
 
-**(a) One $(a_1,a_2)$ pair, interior state.** $(q_1,q_2)=(0,0)$; ego quotes $\delta^{\text{bid}}=\delta^{\text{ask}}=1$; rival quotes $2/2$. Ask side: $W^a_1=0.606531$, $W^a_2=0.135335$, denominator $1.741866$.
+**(a) One $(a_1,a_2)$ pair at a boundary.** A2 packet example 1: `dealer_0` has $q=+1$, quotes id 0 (offsets 1/1); `dealer_1` has $q=-2$ (ask disabled), quotes id 8 (offsets 3/3). Ask side: only the ego is active, $W^a_1=1.000000$, $W^a_2=0$. Bid side: both active, $W^b_1=1.000000$, $W^b_2=0.049787$, denominator $2.049787$.
 
 | Outcome | Probability | Next $(q_1',q_2')$ |
 |---|---|---|
-| ego sells | $0.4\times0.348207=0.139283$ | $(-1,0)$ |
-| rival sells | $0.4\times0.077696=0.031078$ | $(0,-1)$ |
-| ego buys | $0.139283$ (symmetric bid side) | $(1,0)$ |
-| rival buys | $0.031078$ | $(0,1)$ |
-| none | $1-0.340722=0.659278$ | $(0,0)$ |
+| ego sells | $0.45\times\frac{1}{2}=0.225000$ | $(0,-2)$ |
+| rival sells | $0$ (ask disabled) | n/a |
+| ego buys | $0.45\times0.487858=0.219535$ | $(2,-2)$ |
+| rival buys | $0.45\times0.024288=0.010930$ | $(1,-1)$ |
+| none | $1-0.455465=0.544535$ | $(1,-2)$ |
 | **Sum** | **1.000000** | |
 
-**(b) Boundary case.** $q_1=+2$ (bid disabled), ego quotes ask $\delta=1$ only; rival interior at $2/2$: ego sells $0.139283$, rival sells $0.031078$, **ego buys $0$**, rival buys $0.4\times0.119203=0.047681$, none $0.781958$; sum $=1.000000$.
+(The packet's realized outcome, `dealer_1` fills at its bid of 97, is the "rival buys" row.)
 
-**(c) Marginalization over the rival** (uniform $\hat\pi_{\text{opp}}$ at cold start, $q_2=0$ so 9 rival actions; the ask side depends only on the rival's ask offset, uniform on $\{1,2,3\}$):
+**(b) Aliases.** At $q_1=+2$ the ids $1,4,7$ all mean "ask offset 2, no bid"; their rows in the base tensor and their $Q_h$ values are identical (asserted exactly in the reference code), and likewise $\{0,3,6\}$ and $\{2,5,8\}$; at $q_1=-2$ the groups are $\{0,1,2\},\{3,4,5\},\{6,7,8\}$.
 
-| Rival ask offset | $P_{\text{sell},1}$ | $P_{\text{sell},2}$ |
-|---|---|---|
-| 1 | 0.109627 | 0.109627 |
-| 2 | 0.139283 | 0.031078 |
-| 3 | 0.148230 | 0.007380 |
-| **average** | **0.132380** | **0.049362** |
+**(c) Marginalization over the rival** (cold-start uniform; $q_2=-2$ so three effective ids, with bid offsets 1, 2, 3 each with probability $1/3$; ego plays id 0):
 
-Marginal next-state distribution for the tight ego quote: $(-1,0)$: $0.132380$; $(1,0)$: $0.132380$; $(0,-1)$: $0.049362$; $(0,1)$: $0.049362$; $(0,0)$: $0.636516$; **sum $=1.000000$**.
+| Rival bid offset | ego sells | ego buys | rival buys | none |
+|---|---|---|---|---|
+| 1 (id 0) | 0.225000 | 0.150000 | 0.150000 | 0.475000 |
+| 2 (id 3) | 0.225000 | 0.202417 | 0.045165 | 0.527417 |
+| 3 (id 6) | 0.225000 | 0.219535 | 0.010930 | 0.544535 |
+| **average** | **0.225000** | **0.190651** | **0.068698** | **0.515651** |
 
-### 3.5 Reference-price assumptions and terminal liquidation
+Marginal next-state distribution for ego id 0: $(0,-2)$: $0.225000$; $(2,-2)$: $0.190651$; $(1,-1)$: $0.068698$; $(1,-2)$: $0.515651$; **sum $=1.000000$**.
 
-Taking $\mathbb E_{\Delta S}$ in the step reward (A3, A4), the $S$-terms cancel: a sale gives $X_1'-X_1=S+\delta-f$ and $q_1'S_{\text{next}}-q_1S=-S+(q_1-1)\Delta S$, whose expectation is $\delta-f$; a no-trade step contributes $q_1\Delta S$, with mean $0$. Hence the expected rewards in the table above are **exact**, and expected rewards and the optimal policy are invariant to the level of $S$. (The planner is risk-neutral; Q-learning's TD targets are noisy samples of the same expectation.)
+### 3.5 Reference-price assumption, expected reward and terminal liquidation
 
-At $h=1$ the linear liquidation $L(q_1')=-c|q_1'|$ is included **once** inside $r_1$, and $V_0\equiv0$, so no separate terminal charge is applied afterward.
+By A2 §6, a fill happens at the old price, then $S$ moves, wealth is marked at $S_{\text{next}}$, the penalty is charged on the post-execution inventory $q'$ and $L(q')=-c|q'|$ is added only when $h=1$. For a sell: $W_{\text{pre}}-W_{\text{before}}=(S+\delta-f)+(q-1)(S+\Delta S)-qS=\delta-f+q'\Delta S$; likewise for a buy and for no trade ($q\Delta S$). Hence the realized reward is
+
+$$r_h=\underbrace{(\delta-f)\,\mathbb I(\text{fill})}_{\text{edge}}+q'\Delta S-\lambda q'^2+\mathbb I(h{=}1)\,L(q'),\qquad\bar r_h=\mathbb E_{\Delta S}[r_h]\ \text{drops the }q'\Delta S\text{ term (A4)}.$$
+
+So expected rewards and the optimal policy are invariant to the price level $S$, and the table in §3.1 is exact. The reference code checks the realized formula against both A2 packets:
+
+| Packet / dealer | $q\to q'$, $h$ | realized $r$ | packet reward |
+|---|---|---|---|
+| ex. 1, `dealer_0` (no fill) | $1\to1$, $h=3$ | $-0.1+1\cdot(+1)=0.9$ | 0.9 |
+| ex. 1, `dealer_1` (buys at offset 3) | $-2\to-1$, $h=3$ | $3-0.05-0.1+(-1)(+1)=1.85$ | 1.85 |
+| ex. 2, `dealer_0` (no arrival, terminal) | $1\to1$, $h=1$ | $-0.1+1-0.2=0.7$ | 0.7 |
+| ex. 2, `dealer_1` (no arrival, terminal) | $-1\to-1$, $h=1$ | $-0.1-1-0.2=-1.3$ | $-1.3$ |
+
+At $h=1$ the liquidation term is included **once** inside $r_1$, and $V_0\equiv0$. B's `next_state_key` after a terminal step is $(0,0,0)$ because inventory is liquidated; since $V_0\equiv0$ for every inventory, the planner is indifferent to it.
 
 ---
 
 ## 4. Finite-Horizon Backward Induction and Worked Examples
 
-Using the same $\gamma$, legal masks, step reward, and boundary $V_0\equiv 0$ as Team B's Q-learning specification:
+With the same $\gamma$, legal ids, step reward and boundary $V_0\equiv0$ as B1:
 
-$$V_0(q_1,q_2)=0\quad\forall (q_1,q_2),$$
-$$Q_h(q_1,q_2,a_1)=\sum_{(q_1',q_2')}P(q_1',q_2'\mid q_1,q_2,h,a_1)\Big[\bar r_h(q_1,a_1,q_1')+\gamma V_{h-1}(q_1',q_2')\Big],\quad a_1\in\mathcal A_{\text{legal}}(q_1),$$
-$$V_h(q_1,q_2)=\max_{a_1\in\mathcal A_{\text{legal}}(q_1)}Q_h(q_1,q_2,a_1),\qquad \pi^*_h(q_1,q_2)\in\arg\max_{a_1}Q_h(q_1,q_2,a_1).$$
+$$V_0(q_1,q_2)=0\quad\forall(q_1,q_2),$$
+$$Q_h(q_1,q_2,a_1)=\sum_{(q_1',q_2')}P(q_1',q_2'\mid q_1,q_2,h,a_1)\Big[\bar r_h(q_1,a_1,q_1')+\gamma V_{h-1}(q_1',q_2')\Big],\quad a_1\in\{0,\dots,8\},$$
+$$V_h(q_1,q_2)=\max_{a_1\in\{0..8\}}Q_h(q_1,q_2,a_1),\qquad \pi^*_h(q_1,q_2)\in\arg\max_{a_1}Q_h(q_1,q_2,a_1)\ \text{(exact ties broken as in §5.4)}.$$
 
-**Timing / discount alignment with Q-learning.**
+**Timing and discount alignment with B1.**
 
-| | Q-learner (Team B) | Planner |
+| | Q-learner (B1 §3) | Planner |
 |---|---|---|
-| Step $h>1$ | target $y=r+\gamma\max_{a'\in\text{legal}(s')}Q(s',a')$, $s'$ has $h-1$ | $\sum P\,[\bar r_h+\gamma V_{h-1}]$, $V_{h-1}=\max_{a'}Q_{h-1}$ |
-| Step $h=1$ (`done`) | $y=r$ (liquidation inside $r$) | $V_0\equiv0$, so $Q_1=\sum P\,\bar r_1$ (liquidation inside $\bar r_1$) |
+| State key | $(q_{\text{self}},q_{\text{opp}},\text{time\_remaining})$ | same; $Q_h[q_1,q_2,\text{id}]$ has the same indexing as B's table |
+| Step $h>1$ | $y=r+\gamma\max_{b\in\text{legal}(s')}Q(s',b)$, $s'$ has $h-1$ | $\sum P\,[\bar r_h+\gamma V_{h-1}]$, $V_{h-1}=\max_{a'}Q_{h-1}$ |
+| Step $h=1$ (`done`) | $y=r$ (liquidation inside $r$) | $V_0\equiv0$ so $Q_1=\sum P\,\bar r_1$ |
 | Discount | $\gamma$ once per step | $\gamma$ once per step |
+| Legal set | all nine ids before terminal, empty at terminal | all nine ids, none at $h=0$ |
 
-For a stationary rival, Q-learning's TD target is an unbiased sample of the planner's Bellman backup, so the two share a fixed point; the planner simply computes the expectation exactly under its estimated model.
+For a stationary rival, B's TD target is an unbiased sample of the planner's Bellman backup, so they share a fixed point. B's learned values for alias ids may differ between aliases; the planner's do not. Compare **effective groups**.
 
-### Worked Example A: one-step terminal layer ($h=1$)
+### Worked Example A: terminal layer ($h=1$)
 
-State $(q_1,q_2)=(1,0)$, $h=1$. Ego quotes $\delta^{\text{bid}}=2,\ \delta^{\text{ask}}=1$ (id 3), rival marginalized as in §3.4(c). Rewards use $L(q')=-0.4|q'|$:
+State from A2 packet example 2: $(q_1,q_2)=(1,-1)$, $h=1$. Ego plays id 3 (bid offset 2, ask offset 1); rival marginalized uniformly over its nine ids. Rewards use $L(q')=-0.2|q'|$:
 
 | Next $(q_1',q_2')$ | Event | Prob. | $\bar r_1$ | Prob. × $\bar r_1$ |
 |---|---|---|---|---|
-| $(0,0)$ | ego sells | 0.1324 | $1-0.05-0.5(0)^2-0.4(0)=0.95$ | $+0.1258$ |
-| $(1,-1)$ | rival sells | 0.0494 | $-0.5(1)^2-0.4(1)=-0.90$ | $-0.0445$ |
-| $(1,0)$ | none | 0.7141 | $-0.90$ | $-0.6427$ |
-| $(1,1)$ | rival buys | 0.0641 | $-0.90$ | $-0.0577$ |
-| $(2,0)$ | ego buys | 0.0400 | $2-0.05-0.5(2)^2-0.4(2)=-0.85$ | $-0.0340$ |
+| $(0,-1)$ | ego sells | 0.190651 | $1-0.05-0.1(0)^2-0.2(0)=0.95$ | $+0.181118$ |
+| $(1,-2)$ | rival sells | 0.068698 | $-0.1(1)^2-0.2(1)=-0.30$ | $-0.020609$ |
+| $(1,-1)$ | none | 0.579679 | $-0.30$ | $-0.173904$ |
+| $(1,0)$ | rival buys | 0.096481 | $-0.30$ | $-0.028944$ |
+| $(2,-1)$ | ego buys | 0.064491 | $2-0.05-0.1(2)^2-0.2(2)=1.15$ | $+0.074165$ |
 
-Probabilities sum to $1$. Since $V_0\equiv0$: $\;Q_1(1,0,a_1)=-0.6531$. No separate terminal charge is subtracted, matching Team B's target $y=r$ when `done`. Note that rival-fill and no-trade share the reward but land in *different* joint states, which only matters once $h\ge2$.
+Probabilities sum to $1$. Since $V_0\equiv0$: $Q_1(1,-1,\text{id }3)=\mathbf{0.0318}$. No separate terminal charge is subtracted, matching B's target $y=r$ when `done`. All nine ids at $(1,-1)$, $h=1$ ($Q_1$ by [bid index × ask index]):
 
-Over all 9 actions at $(1,0)$, $h=1$ ($Q_1$ by [bid offset × ask offset]):
-
-| bid \ ask | 1 | 2 | 3 |
+| bid idx \ ask idx | 0 | 1 | 2 |
 |---|---|---|---|
-| 1 | −0.7809 | −0.9116 | −0.9884 |
-| 2 | −0.6531 | −0.7839 | −0.8606 |
-| **3** | **−0.6449** | −0.7757 | −0.8524 |
+| 0 | 0.0241 | −0.0691 | −0.1612 |
+| 1 | **0.0318** | −0.0614 | −0.1535 |
+| 2 | −0.0217 | −0.1150 | −0.2071 |
 
-The optimum (widest bid to avoid buying while already long, tightest ask to sell) gives $V_1(1,0)=-0.6449$.
-
-The full terminal layer $V_1(q_1,q_2)$ (rows $q_1=-2..2$, columns $q_2=-2..2$) is the continuation input for Example B:
+The optimum is id 3, so $V_1(1,-1)=0.0318$. The full terminal layer $V_1(q_1,q_2)$ (rows $q_1=-2..2$, columns $q_2=-2..2$) is the continuation input for Example B:
 
 | $q_1\backslash q_2$ | −2 | −1 | 0 | 1 | 2 |
 |---|---|---|---|---|---|
-| −2 | −2.4227 | −2.4227 | −2.4227 | −2.4227 | −2.3696 |
-| −1 | −0.6428 | −0.6449 | −0.6449 | −0.6449 | −0.6104 |
-| 0 | 0.0921 | 0.0841 | 0.0841 | 0.0841 | 0.0921 |
-| 1 | −0.6104 | −0.6449 | −0.6449 | −0.6449 | −0.6428 |
-| 2 | −2.3696 | −2.4227 | −2.4227 | −2.4227 | −2.4227 |
+| −2 | −0.5236 | −0.5236 | −0.5236 | −0.5236 | −0.4737 |
+| −1 | 0.0573 | 0.0318 | 0.0318 | 0.0318 | 0.0748 |
+| 0 | 0.2702 | 0.2478 | 0.2478 | 0.2478 | 0.2702 |
+| 1 | 0.0748 | 0.0318 | 0.0318 | 0.0318 | 0.0573 |
+| 2 | −0.4737 | −0.5236 | −0.5236 | −0.5236 | −0.5236 |
 
-Carrying $|q_1'|=1$ into the last step costs about $0.73$ in value relative to being flat ($0.0841-(-0.6449)$), because of the holding penalty $\lambda$ and liquidation cost $c$. The effect of $q_2$ appears at the boundary: when the rival is at $\pm2$ it can quote only one side, so $V_1(0,\pm2)=0.0921$.
+Holding $|q_1'|=2$ into the last step costs about $0.74$ against being flat ($-0.4737$ versus $0.2702$ at $q_2=-2$), through $\lambda q'^2$ and the liquidation cost.
 
-### Worked Example B: two-step inventory trade-off ($h=2\to h=1$)
+### Worked Example B: two-step inventory trade-off ($h=2\to h=1$), where myopic and dynamic choices differ
 
-State $(q_1,q_2)=(0,0)$, $h=2$, $\gamma=0.95$, rival uniform. Marginal next-state distributions:
+State $(q_1,q_2)=(1,-2)$ (the A2 example-1 state), $h=2$, $\gamma=0.95$, rival marginalized as in §3.4(c). Compare id 0 (tight both sides, bid 1/ask 1) with id 3 (wide bid 2, tight ask 1). Both sell with the same probability $0.225$ (the rival cannot ask), but tight quoting buys a second unit far more often. Marginal next-state distributions, rewards at $h=2$ (no liquidation; a buy at offset $\delta$ earns $\delta-0.05-0.1\cdot2^2$), and the continuation values from the table above:
 
-| Ego quote (bid/ask) | $(-1,0)$ | $(1,0)$ | $(0,-1)$ | $(0,1)$ | $(0,0)$ |
+| Next $(q_1',q_2')$ | $V_1$ | tight (id 0): prob. | $\bar r_2$ | wide bid (id 3): prob. | $\bar r_2$ |
 |---|---|---|---|---|---|
-| **tight** 1/1 | 0.1324 | 0.1324 | 0.0494 | 0.0494 | 0.6365 |
-| **balanced** 2/2 | 0.0400 | 0.0400 | 0.0641 | 0.0641 | 0.7917 |
+| $(0,-2)$ ego sells | 0.2702 | 0.225000 | 0.95 | 0.225000 | 0.95 |
+| $(1,-2)$ none | 0.0748 | 0.515651 | −0.10 | 0.614028 | −0.10 |
+| $(1,-1)$ rival buys | 0.0318 | 0.068698 | −0.10 | 0.096481 | −0.10 |
+| $(2,-2)$ ego buys | −0.4737 | 0.190651 | 0.55 | 0.064491 | 1.55 |
 
-(Arithmetic below uses unrounded probabilities; the 4-decimal displays can differ from a hand calculation in the last digit.) Immediate expected reward at $h=2$ (no liquidation; a fill at offset $\delta$ earns $\delta-0.05-0.5\cdot1^2$, i.e. $0.45$ for $\delta=1$, $1.45$ for $\delta=2$):
+| | tight (id 0) | wide bid (id 3) |
+|---|---|---|
+| Immediate $\mathbb E[\bar r_2]$ | **0.2602** | 0.2427 |
+| Continuation $\sum P\,V_1$ | 0.0112 | 0.0792 |
+| $Q_2=\mathbb E[\bar r_2]+0.95\sum P\,V_1$ | 0.2708 | **0.3179** |
 
-- tight: $\mathbb E[\bar r_2]=(0.1324+0.1324)(0.45)=\mathbf{0.1191}$
-- balanced: $\mathbb E[\bar r_2]=(0.0400+0.0400)(1.45)=\mathbf{0.1161}$
+(Arithmetic uses unrounded probabilities; 4-decimal displays can differ from a hand calculation in the last digit.)
 
-Continuation $\sum P\,V_1$ using the table above ($V_1(\pm1,0)=-0.6449$; $V_1(0,0)=V_1(0,\pm1)=0.0841$):
+**Myopic and dynamic choices differ.** A myopic spread-maximizer picks the tight quote (higher immediate reward, $0.2602>0.2427$), but the dynamic planner picks the wide bid: tight quoting leaves the ego at $q_1'=+2$ with probability $0.191$ (versus $0.064$), a state worth $-0.4737$ at the last step. The decomposition is immediate gap $-0.0175$ against continuation gap $+0.95\times0.0680=+0.0646$, a net $+0.0471$ for the dynamic choice. Full grids at $(1,-2)$, $h=2$:
 
-- tight: $0.2648(-0.6449)+0.7352(0.0841)=-0.1089$
-- balanced: $0.0800(-0.6449)+0.9200(0.0841)=+0.0257$
-
-$$Q_2(0,0,\text{tight})=0.1191+0.95(-0.1089)=\mathbf{0.0157},\qquad Q_2(0,0,\text{balanced})=0.1161+0.95(0.0257)=\mathbf{0.1405}.$$
-
-**Myopic and dynamic choices differ.** The tight quote has the higher *immediate* expected reward ($0.1191>0.1161$), so a myopic spread-maximizer picks it; the dynamic planner picks the balanced quote because tight quoting leaves the ego carrying $\pm1$ inventory into the final period with probability $0.265$ versus $0.080$. Decomposition: immediate gap $-0.0030$ against continuation gap $+0.95\times0.1346=+0.1279$.
-
-Full grids at $(0,0)$, $h=2$ (rows: bid offset, columns: ask offset):
-
-| Immediate $\mathbb E[\bar r_2]$ | 1 | 2 | 3 | | $Q_2$ (dynamic) | 1 | 2 | 3 |
+| Immediate $\mathbb E[\bar r_2]$ | ask 0 | ask 1 | ask 2 | | $Q_2$ (dynamic) | ask 0 | ask 1 | ask 2 |
 |---|---|---|---|---|---|---|---|---|
-| **1** | **0.1191** | 0.1176 | 0.0834 | | **1** | 0.0157 | 0.0781 | 0.0648 |
-| **2** | 0.1176 | 0.1161 | 0.0819 | | **2** | 0.0781 | **0.1405** | 0.1273 |
-| **3** | 0.0834 | 0.0819 | 0.0476 | | **3** | 0.0648 | 0.1273 | 0.1140 |
+| **bid 0** | **0.2602** | 0.1922 | 0.0890 | | **bid 0** | 0.2708 | 0.1763 | 0.0619 |
+| **bid 1** | 0.2427 | 0.1747 | 0.0715 | | **bid 1** | **0.3179** | 0.2234 | 0.1089 |
+| **bid 2** | 0.1795 | 0.1115 | 0.0083 | | **bid 2** | 0.2794 | 0.1849 | 0.0704 |
 
-Myopic argmax = offsets $(1,1)$; dynamic argmax = offsets $(2,2)$.
+Myopic argmax is id 0; dynamic argmax is id 3 (bid index 1, ask index 0).
 
 ---
 
@@ -276,139 +289,144 @@ Myopic argmax = offsets $(1,1)$; dynamic argmax = offsets $(2,2)$.
 
 ### 5.1 Size
 
-- Joint inventory grid $5\times5=25$; $25H$ states over $H$ layers ($75$ for $H=3$, $1{,}250$ for $H=50$).
-- Legal actions: $9$ for $q\in\{-1,0,1\}$, $3$ for $q\in\{\pm2\}$, so $\sum_q|\mathcal A_{\text{legal}}(q)|=33$.
-- Base tensor $P(\cdot\mid q_1,q_2,a_1,a_2)$: dense $5\times5\times9\times9\times5=10{,}125$ entries ($\approx81$ KB); only $33\times33\times5=5{,}445$ are legal-reachable.
-- Per backward layer: marginalization over $a_2$ is $10{,}125$ multiply-adds (dense) and the Bellman backup $25\times9\times5=1{,}125$; total $\approx1.1\times10^4\,H$ operations.
-- **Measured** (vectorized NumPy, base tensor cached, development sandbox): about $1$ ms for $H=3$ and about $3$ ms for $H=50$ per full plan.
+- Joint inventory grid $5\times5=25$; $25H$ decision states over $H$ layers ($75$ for $H=3$, $1{,}250$ for $H=50$).
+- Because all nine ids are legal, the Q-table has $25\cdot9=225$ entries per layer ($225H$, matching B1's unmasked count). The number of **effective** ego state-actions is smaller: $15\cdot9+10\cdot3=165$ per layer, because boundary inventories have only three distinct quotes.
+- Base tensor $P(\cdot\mid q_1,q_2,a_1,a_2)$: $5\times5\times9\times9\times5=10{,}125$ entries (about $81$ KB).
+- Per backward layer: marginalizing over the rival is $\le10{,}125$ multiply-adds and the Bellman backup is $25\times9\times5=1{,}125$, so about $1.1\times10^{4}\,H$ operations.
+- **Measured** (vectorized NumPy, cached base tensor, development sandbox): about $0.4$ ms for $H=3$ and about $3$ ms for $H=50$ per full plan.
 
 ### 5.2 Caching and recomputation
 
-1. **Static tensors:** the reward tensor $R[\text{terminal},q_1,a_1,o]$ depends only on $(f,\lambda,c)$; build once.
-2. **Fill tensor cache:** the base tensor depends only on $\hat\psi=(\hat p,\hat\rho,\hat\alpha,\hat\beta)$; rebuild (about $0.1$ ms) only when $\hat\psi$ changes.
-3. **Plan cache:** re-run backward induction only when $\hat\psi$ or $\hat\pi_{\text{opp}}$ is refreshed (every $K_{\text{fit}}$ steps and at episode boundaries; version-stamped dirty flag). Decision lookup is $O(1)$: $\arg\max_{a}Q[h,q_1,q_2,a]$ over legal ids (ties → lowest id).
-4. Opponent tensors are $[H,5,5,9]$; recomputing them from counts is negligible against fitting.
+1. **Reward tensor** $R[\text{terminal},q_1,a_1,o]$ depends only on `PublicConfig`; build once at `reset`.
+2. **Fill tensor** depends only on $(\hat p,\hat\rho,\hat\alpha,\hat\beta)$; rebuild (about $0.1$ ms) only when these change.
+3. **Plan cache:** re-run backward induction only when $\hat\psi$ or $\hat\pi_{\text{opp}}$ is refreshed (every $K_{\text{fit}}$ steps and at episode ends; dirty flag), so `act` is a table lookup (A5).
 
 ### 5.3 Approximation risks
 
-1. **Non-stationary / adaptive rival.** Counts lag policy shifts; mitigated by forgetting $\zeta$, but a learning rival remains a moving target. If both sides plan, strategies can cycle; the planner is a best response to a *forecast*, not an equilibrium.
-2. **Sparse joint states.** Boundary states such as $(2,2)$ and late layers are rarely visited; back-off (§2.1) reduces but does not eliminate dependence on the prior.
-3. **Partial revelation (Mode P).** The product-form rival estimator ignores correlation between a rival's bid and ask offsets.
-4. **Model misspecification.** If true customer choice deviates from linear-offset MNL (e.g. a different price sensitivity per side, heterogeneity), the planner optimizes a projected parametric model.
-5. **Estimation uncertainty is ignored.** The plan uses point estimates $\hat\psi$ (no posterior averaging); with few observations the prior dominates by design.
-6. **Horizon mismatch.** The plan assumes the episode ends exactly at $h=0$; if the environment truncates differently, the terminal behavior no longer matches.
+1. **Non-stationary or adaptive rival.** Counts lag policy shifts; forgetting $\zeta$ helps but a learning rival remains a moving target, and two planners can cycle. The planner is a best response to a forecast, not an equilibrium.
+2. **Sparse joint states.** Corner states such as $(2,2)$ and late layers are rarely visited; back-off reduces but does not remove dependence on the prior.
+3. **Misspecification.** If the true customer choice deviates from linear-offset MNL, the planner optimizes a projected parametric model.
+4. **Point estimates.** The plan ignores estimation uncertainty (no posterior averaging); with little data the prior dominates by design.
+5. **Dynamics assumptions.** The planning state omits the reference price and uses $\mathbb E[\Delta S]=0$ with price-independent arrivals (A4); if A rejects translation invariance, the key must be revised jointly with B.
+6. **Horizon.** The plan assumes the episode ends exactly at $h=0$; truncation is out of scope (A2 rejects `truncated=true` for integrated learning).
 
-### 5.4 Proposed shared planner interface (for Team B's runner)
+### 5.4 Planner interface (A2 signatures)
 
 ```python
-class ModelBasedPlannerAgent:
-    def __init__(self, agent_id: int, config: dict) -> None:
-        """config: H, gamma, f, lam, c (from environment), K_fit=25, N_min=20,
-        lambda_reg=1e-2, prior=(0.0, 0.5), kappa=0.5, zeta=0.99, opp_mode='F'|'P',
-        estimate_side_share=False."""
+class PlannerAgent:
+    def __init__(
+        self,
+        *,
+        K_fit=25,
+        N_min=20,
+        lam_reg=1e-2,
+        prior=(0.0, 1.0),
+        kappa=0.5,
+        zeta=0.99,
+        beta_bounds=(0.05, 10.0),
+        intercept_max=5.0,
+        estimate_side_share=False,
+        allow_unapproved_fixture=False,
+    ):
+        """Hyperparameters only. Economics, offsets and horizon come from PublicConfig."""
 
-    def reset(self, seed: int | None = None) -> None:
-        """Start of experiment: clear statistics, counts, plan; prior fallback active."""
+    def reset(self, *, dealer_id, public_config, seed_bundle, mode, checkpoint=None):
+        """Start of a run, not of an episode: learned estimates persist across episodes.
+        Refuses unapproved configs unless allow_unapproved_fixture is set (fixture review)."""
 
-    def select_action(self, obs: dict, legal_mask: np.ndarray) -> int:
-        """obs needs: both inventories and time_remaining (h). Returns an id in {0..8}
-        with legal_mask[id] == True. Rebuilds the plan first if the dirty flag is set."""
+    def act(self, observation) -> int:
+        """Own pre-action observation only. Returns an id in legal_action_ids; exact ties
+        (aliases) are broken uniformly with the `greedy_tie_break` stream."""
 
-    def observe(self, transition: dict) -> None:
-        """transition: pre-step obs, action, reward, next_obs, done, and info with
-        opportunity_occurred, order_side, winner (0/1/2), active-side offsets of both
-        dealers, and (Mode F) rival action id or (Mode P) revealed rival offset.
-        Only post-action observables; no simulator parameters."""
+    def update(self, observation, action_id, result) -> None:
+        """Consumes the shared StepResult. No-op in mode == 'frozen_evaluation'."""
 
     def get_diagnostics(self) -> dict:
-        """p_arr_hat, rho_hat, alpha_hat, beta_hat, fallback_active, n_fit_obs,
-        last_fit_step, opp_mass (min n(q1,q2,h)), plan_version, V (array [H+1,5,5])."""
+        """p_arr_hat, rho_hat, fill_intercept_hat, fill_sensitivity_hat, fallback_active,
+        n_fit_obs, plan_version, min_opp_mass."""
 ```
+
+- **Inputs.** `act` uses the own observation $(q_{\text{self}},q_{\text{opp}},\text{time\_remaining},\text{legal ids})$; `update` uses `result["feedback"]` and `result["terminal"]`. The planner never reads `audit_only`, simulator truth, or the other agent's observation.
+- **Modes.** `training` updates counts, the fill model and the plan; `frozen_evaluation` updates nothing (A2 §6).
+- **Seeds.** Only `AgentSeeds["greedy_tie_break"]` is used. The planner is otherwise deterministic and uses no exploration stream, so it does not interfere with B's exploration schedule.
+- **Parity hook.** A `q_table()` method exposes $Q_h[q_1,q_2,\text{id}]$ for comparison with B's table (§7).
 
 ---
 
 ## 6. Pseudocode
 
-The reference file implements `outcome_probs`, `marginal_transitions`, `backward_loop` (scalar) and `build_base`, `build_rewards`, `plan` (vectorized).
-
 ```text
-state: S[pattern, d1, d2, y] (MNL counts); n_steps, n_arr, n_buy
-       N_opp[...]  (counts indexed by PRE-step state), last_good_theta, theta_hat, p_hat, rho_hat
-       base_tensor, R, Q[h,q1,q2,a], V[h,q1,q2], dirty, t
+state: cells[(m_ego, m_riv, d_ego, d_riv, y)]  (MNL counts), n_steps, n_arr, n_buy,
+       N[h, q1, q2, effective_id] (rival counts), theta_hat, last_good_theta, p_hat, rho_hat,
+       Q[h, q1, q2, id], dirty, t
 
-observe(tr):
-    n_steps += 1;  n_arr += tr.z;  n_buy += (tr.z and tr.side == buy)
-    if tr.z and any_dealer_active_on(tr.side):           # T_est
-        S[pattern(tr), tr.d1, tr.d2, tr.y] += 1
-    update_opponent_counts(tr)                           # mode F: full id; mode P: revealed side only
+update(obs, a, result):                       # training mode only
+    fb = result.feedback;  ss = fb.shared_state
+    n_steps += 1
+    N[ss.time_remaining, q_ego, q_riv, canon(q_riv, fb.joint_action[rival])] += 1     # pre-step state
+    if fb.opportunity_occurred:
+        n_arr += 1;  n_buy += (fb.order_side == "buy")
+        side = "ask" if fb.order_side == "buy" else "bid"
+        m_e, m_r = fb.action_masks[ego][side], fb.action_masks[rival][side]       # PRE-trade masks
+        if m_e or m_r:                                                            # T_est
+            y = {ego: 1, rival: 2, "no_trade": 0}[fb.outcome]
+            cells[(m_e, m_r, offset_e if m_e else 0, offset_r if m_r else 0, y)] += 1
     t += 1
-    if t % K_fit == 0 or tr.done:
-        if tr.done: N_opp *= zeta                        # forgetting at episode boundary
-        refit(); dirty = True
+    if result.terminal: N *= zeta                                                 # forgetting
+    if t % K_fit == 0 or result.terminal: refit();  dirty = True
 
 refit():
-    p_hat   = (n_arr + 1) / (n_steps + 2)
-    rho_hat = 0.5  (or (n_buy + 1) / (n_arr + 2) if estimate_side_share)
-    ok = n_obs(S) >= N_min and offsets_vary(S)
-    if ok:
-        theta, success = LBFGSB(-ell_reg, init = last_good_theta or prior, grad = analytic)
-        ok = success and beta_min <= theta.beta <= beta_max and abs(theta.alpha) <= alpha_max
+    p_hat = (n_arr + 1) / (n_steps + 2);  rho_hat = 0.5  (or (n_buy + 1) / (n_arr + 2))
+    ok = n_obs(cells) >= N_min and number_of_distinct_active_offsets(cells) > 1
+    if ok: theta, converged = damped_newton(-ell_reg, init = prior);  ok = converged and bounds_ok(theta)
     if ok:                theta_hat = last_good_theta = theta;  fallback_active = False
     elif last_good_theta: theta_hat = last_good_theta;          fallback_active = True
-    else:                 theta_hat = prior; p_hat = 0.5;       fallback_active = True
+    else:                 theta_hat = prior;  p_hat = 0.5;      fallback_active = True
 
-ell_reg(theta):                                          # via sufficient statistics
-    total = -(lambda_reg / 2) * ||theta - prior||^2
-    for each cell (pattern, d1, d2, y) with count c > 0:
-        w_i = mask_i(pattern) * exp(alpha - beta * d_i);  den = 1 + w_1 + w_2
-        total += c * log( (w_y if y > 0 else 1) / den )
-    return total
-
-opponent_tensor(ego):                                    # pi[h,q1,q2,a2], zero on illegal a2
+opponent_tensor():                            # pi[h, q1, q2, a2], zero on non-effective ids
     for h, q1, q2 in grid:
-        A = legal_ids(q2);  tau = kappa * len(A)
-        p1 = (N[q2,A]      + tau * uniform(A)) / (n[q2]      + tau)     # pool over q1,h
-        p2 = (N[q1,q2,A]   + tau * p1        ) / (n[q1,q2]   + tau)     # pool over h
-        pi = (N[q1,q2,h,A] + tau * p2        ) / (n[q1,q2,h] + tau)
-        # mode P: build pi_bid and pi_ask this way, then pi[(b,k)] ∝ pi_bid[b] * pi_ask[k] on legal ids
+        A = effective_ids(q2);  tau = kappa * len(A)
+        p1 = (N[q2][A]         + tau * uniform(A)) / (n[q2]         + tau)         # pool over q1, h
+        p2 = (N[q1, q2][A]     + tau * p1        ) / (n[q1, q2]     + tau)         # pool over h
+        pi = (N[h, q1, q2][A]  + tau * p2        ) / (n[h, q1, q2]  + tau)
 
-build_base(theta_hat, p_hat, rho_hat):                   # [q1,q2,a1,a2,o]
-    W_ask[q,id] = (q > -2) * exp(alpha - beta * delta(ask_idx(id)))
-    W_bid[q,id] = (q < +2) * exp(alpha - beta * delta(bid_idx(id)))
-    sell_i = p*rho     * W_ask_i / (1 + W_ask_1 + W_ask_2)
-    buy_i  = p*(1-rho) * W_bid_i / (1 + W_bid_1 + W_bid_2)
+build_base(theta_hat, p_hat, rho_hat):        # [q1, q2, a1, a2, o]; o = (sell1, sell2, buy1, buy2, none)
+    W_ask[q, id] = (q > -2) * exp(alpha - beta * offset[id mod 3])
+    W_bid[q, id] = (q < +2) * exp(alpha - beta * offset[id div 3])
+    sell_i = p * rho       * W_ask_i / (1 + W_ask_1 + W_ask_2)
+    buy_i  = p * (1 - rho) * W_bid_i / (1 + W_bid_1 + W_bid_2)
     none   = 1 - (sell_1 + sell_2 + buy_1 + buy_2)
 
-plan(H):
+plan():
     V[0] = 0
     for h in 1..H:
-        pi = opponent_tensor(ego)[h]
-        Pm = einsum(pi[q1,q2,a2], base[q1,q2,a1,a2,o]) -> [q1,q2,a1,o]     # average over rival action
-        r  = R[1 if h == 1 else 0]                                          # liquidation only at h = 1
-        Q[h,q1,q2,a1] = sum_o Pm[q1,q2,a1,o] * ( r[q1,a1,o] + gamma * V[h-1][next(q1,q2,o)] )
-        Q[h,q1,q2,a1] = -inf where a1 is illegal at q1
-        V[h] = max_a1 Q[h];   policy[h] = argmax_a1 Q[h]
+        Pm = sum over a2 of pi[h, q1, q2, a2] * base[q1, q2, a1, a2, o]                # rival averaged out
+        r  = R[1 if h == 1 else 0]            # liquidation only inside r_1 (h == 1)
+        Q[h, q1, q2, a1] = sum_o Pm[q1, q2, a1, o] * (r[q1, a1, o] + gamma * V[h-1][next(q1, q2, o)])
+        Q[h, q1, q2, a1] = Q[h, q1, q2, canon(q1, a1)]                                # aliases equal
+        V[h] = max over a1 of Q[h];  policy[h] = argmax over a1
 
-select_action(obs, legal_mask):
-    (q1, q2) = ego_first(obs);  h = obs.time_remaining
-    if dirty: plan(H); dirty = False
-    a = argmax over ids with legal_mask[id] of Q[h,q1,q2,id]               # tie -> lowest id
-    return a
+act(obs):
+    if dirty: plan();  dirty = False
+    best = max(Q[h, q1, q2, a] for a in obs.legal_action_ids)
+    return uniform_choice_with(greedy_tie_break_rng, [a for a in legal if Q[h, q1, q2, a] == best])
 ```
 
 ---
 
 ## 7. Reviewer Acceptance Checklist and Test Plan
 
-| Requirement | Where it is met | Test |
+| Requirement | Where it is met | Test (in `planner_reference.py`) |
 |---|---|---|
-| A/B can trace one transition and verify probabilities sum to one | §3.4 (a), (b), (c) with 6-decimal sums; §3.2 proof | `planner_reference.py` asserts the traces; unit test: random legal $(q,a_1,a_2)$, sum $=1$, all $\ge0$, $P_{\text{none}}\ge1-\hat p$ |
-| Same dynamic objective as Q-learning ($\gamma$, masks, $V_0=0$, $Q_h=\mathbb E[r_h+\gamma V_{h-1}]$, liquidation once in $r_1$) | §3.5, §4 and the alignment table | Parity test: with a known stationary rival, the planner's $Q_h$ matches Q-learning's converged table up to sampling error |
-| Defined sparse-data behavior | §1.4 ladder; §2.1 full support / cold-start uniform | Cold start: $\hat\pi_{\text{opp}}$ uniform, $\hat\psi$ = prior; zero-variance offsets and forced solver failure trigger fallback |
-| Defined terminal behavior | §3.5, Example A | $h=1$ values use $V_0=0$ and exactly one liquidation term |
-| Does not plan with the rival's current action | §2 intro; counts use pre-step state | Static check: planning code never reads the current step's rival action |
-| Joint (not own-only) next inventory | §3.1 table; $V_1(0,\pm2)\ne V_1(0,0)$ | Assert $\sum_{q_2'}P(q_1',q_2')$ equals the own-inventory marginal |
-| No exactness promise for the opponent approximation | §2.4, §5.3 | Doc review |
-| Dynamic ≠ myopic | Example B | Reference script asserts myopic id $\ne$ dynamic id |
+| A/B can trace one transition and verify probabilities sum to one | §3.4 (a), (c), anchored on the A2 packet; §3.2 proof | `test_probabilities_sum_to_one_and_masks`, `test_doc_numbers`: all five probabilities $\ge0$, sum $=1$, $P_{\text{none}}\ge1-\hat p$ |
+| Same dynamic objective as Q-learning ($\gamma$, ids, $V_0=0$, $Q_h=\mathbb E[r_h+\gamma V_{h-1}]$, liquidation once in $r_1$) | §3.5, §4 and the alignment table | `check_packet`: realized rewards, next-state keys, terminal $(0,0,0)$ for both packets and both dealers |
+| Defined sparse-data behavior | §1.4 ladder; §2.2 full support and cold-start uniform | `test_fit_recovery_and_fallback` (recovery from simulated feedback; prior and `fallback_active` when data are short), `test_estimator` |
+| Defined terminal behavior | §3.5, Example A | $h=1$ values use $V_0=0$ and one liquidation term |
+| Does not plan with the rival's current action | §2 intro; counts use the pre-step state | `act` reads only the own observation; the rival id enters only via `update` |
+| Joint (not own-only) next inventory | §3.1; $V_1(1,-2)\ne V_1(1,-1)$ | Transition tables carry both $q_1'$ and $q_2'$; loop and vectorized planner agree (`test_loop_equals_vectorised`) |
+| Alias handling matches A2 §4 | §0.1, §2.1, §3.4(b) | `test_alias_ids_identical`, estimator aliasing in `test_estimator` |
+| Consumes the A2 packet's pre-trade masks and choice categories | §1.1–§1.3 | `check_packet`: example 1 yields the cell $(\text{both active},1,3,y{=}2)$; example 2 (no arrival) yields none |
+| No exactness promise for the opponent approximation | §2.3, §5.3 | Doc review |
+| Dynamic differs from myopic | Example B | Asserted: myopic id $0$, dynamic id $3$ |
 
-**Items to confirm with the other design docs before merge:** action-id layout (A2) and the rival-quote revelation mode (A6).
+**Still pending (not claimed here):** parity of $Q_h$ with B's converged Q-table on a stationary rival (compare effective groups, not raw alias ids); a run against A's real simulator and B's real stub; confirmation of A4 and of the P1-A3 parameters. The numbers in this document use the A2 fixture economics and illustrative fill parameters; none are experimental results.
