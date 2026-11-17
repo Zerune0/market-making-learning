@@ -1,0 +1,324 @@
+{
+  "schema_version": 1,
+  "issue": 12,
+  "status": "draft_for_team_review",
+  "approved_for_integration": false,
+  "state": {
+    "fields": [
+      "q_self_inventory",
+      "q_opponent_inventory",
+      "time_remaining"
+    ],
+    "inventory_values": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "horizon": null,
+    "terminal_time_remaining": 0,
+    "key_order": "self,opponent,time",
+    "dense_shape": [
+      "5",
+      "5",
+      "H+1",
+      "9"
+    ],
+    "q_initial_value": 0.0,
+    "current_rival_action_observable": false,
+    "markov_sufficiency_approved": false
+  },
+  "actions": {
+    "id_formula": "3 * bid_index + ask_index",
+    "quote_convention": "bid=S-d_bid; ask=S+d_ask",
+    "offset_values": null,
+    "offset_units": null,
+    "enumeration": [
+      {
+        "id": 0,
+        "bid_index": 0,
+        "ask_index": 0
+      },
+      {
+        "id": 1,
+        "bid_index": 0,
+        "ask_index": 1
+      },
+      {
+        "id": 2,
+        "bid_index": 0,
+        "ask_index": 2
+      },
+      {
+        "id": 3,
+        "bid_index": 1,
+        "ask_index": 0
+      },
+      {
+        "id": 4,
+        "bid_index": 1,
+        "ask_index": 1
+      },
+      {
+        "id": 5,
+        "bid_index": 1,
+        "ask_index": 2
+      },
+      {
+        "id": 6,
+        "bid_index": 2,
+        "ask_index": 0
+      },
+      {
+        "id": 7,
+        "bid_index": 2,
+        "ask_index": 1
+      },
+      {
+        "id": 8,
+        "bid_index": 2,
+        "ask_index": 2
+      }
+    ],
+    "legal_ids_by_self_inventory": {
+      "-2": null,
+      "-1": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "0": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "1": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "2": null
+    },
+    "terminal_legal_ids": [],
+    "boundary_proposal": "environment side-disable with nine IDs; not approved",
+    "boundary_duplicate_action_rule": null,
+    "mask_contract_version": null,
+    "interface_approved_by_A_B_C": false,
+    "empty_nonterminal_mask": "error"
+  },
+  "learning": {
+    "alpha_draft": 0.1,
+    "alpha_kind": "constant",
+    "alpha_candidates": [
+      0.05,
+      0.1,
+      0.2
+    ],
+    "gamma_draft": 0.95,
+    "shared_gamma_candidates": [
+      0.9,
+      0.95,
+      1.0
+    ],
+    "gamma_is_shared_objective": true,
+    "bootstrap": "maximum over next legal actions only",
+    "terminal_bootstrap": 0.0,
+    "reward_source": "environment; final reward includes liquidation once",
+    "additional_liquidation_charge": false
+  },
+  "exploration": {
+    "kind": "epsilon_greedy",
+    "uniform_over": "legal action IDs",
+    "schedule": "linear in per-dealer global training decision index; floor after decay",
+    "reset_each_episode": false,
+    "intensities": {
+      "low": {
+        "start": 0.1,
+        "end": 0.01
+      },
+      "high": {
+        "start": 0.3,
+        "end": 0.05
+      }
+    },
+    "decay_fraction_draft": 0.8,
+    "decay_decisions": null,
+    "start_candidates": [
+      0.1,
+      0.2,
+      0.3
+    ],
+    "floor_candidates": [
+      0.01,
+      0.05
+    ],
+    "decay_fraction_candidates": [
+      0.5,
+      0.8,
+      1.0
+    ],
+    "tie_breaking": "uniform over sorted legal maximizing IDs",
+    "tie_tolerance": 0.0,
+    "exploration_flag": "random branch, including a greedy action selected randomly"
+  },
+  "randomness": {
+    "master_seed": null,
+    "generator": null,
+    "seed_derivation": null,
+    "independent_stream_dimensions": [
+      "run",
+      "dealer",
+      "phase",
+      "purpose"
+    ],
+    "purposes": [
+      "exploration_gate",
+      "exploratory_action",
+      "greedy_tie_break",
+      "environment_arrival",
+      "environment_side",
+      "environment_price",
+      "environment_allocation"
+    ],
+    "record_library_version": true
+  },
+  "modes": {
+    "initial_stub": {
+      "policy_learning_enabled": false
+    },
+    "training": {
+      "q_updates": true,
+      "epsilon_schedule": true
+    },
+    "frozen_evaluation": {
+      "q_updates": false,
+      "epsilon": 0.0,
+      "training_visit_updates": false,
+      "estimator_updates": false,
+      "separate_evaluation_visits": true,
+      "held_out_seeds": true
+    }
+  },
+  "budgets": {
+    "training_episodes": null,
+    "training_decisions_per_dealer": null,
+    "evaluation_episodes": null,
+    "independent_training_seeds": null,
+    "tuning_budget": null,
+    "checkpoint_selection_rule": null
+  },
+  "logging": {
+    "transition_fields": [
+      "run_id",
+      "episode",
+      "dealer",
+      "step",
+      "mode",
+      "state",
+      "legal_ids",
+      "action_id",
+      "exploration_flag",
+      "epsilon",
+      "reward",
+      "next_state",
+      "next_legal_ids",
+      "terminal",
+      "termination_reason",
+      "visit_count_before",
+      "visit_count_after",
+      "alpha",
+      "gamma",
+      "old_q",
+      "target",
+      "td_error",
+      "new_q"
+    ],
+    "metadata_fields": [
+      "code_revision",
+      "config",
+      "mask_contract_version",
+      "seed_lineage",
+      "rng_version",
+      "checkpoint",
+      "completed_training_budget",
+      "run_status"
+    ],
+    "coverage": {
+      "separate_train_eval": true,
+      "denominator": "approved reachable legal nonterminal state-action pairs",
+      "unknown_reachability": "label structural upper bound and conditional coverage separately",
+      "low_visit_threshold": null
+    }
+  },
+  "unresolved_decisions": [
+    {
+      "decision": "observations, Markov state, horizon and time convention",
+      "owner": "A; B/C review",
+      "status": "pending"
+    },
+    {
+      "decision": "offset grid, ID order, exact boundary masks and duplicate actions",
+      "owner": "A/B/C",
+      "status": "pending"
+    },
+    {
+      "decision": "reward timing, fees, inventory penalty, liquidation, termination/truncation",
+      "owner": "A; B/C review",
+      "status": "pending"
+    },
+    {
+      "decision": "shared gamma and interaction/tuning budgets",
+      "owner": "A/B/C",
+      "status": "pending"
+    },
+    {
+      "decision": "alpha, exploration, RNG implementation and seed manifest",
+      "owner": "B; A/C review",
+      "status": "pending"
+    },
+    {
+      "decision": "frozen evaluation, checkpoints, coverage thresholds and logs",
+      "owner": "B/C; A review",
+      "status": "pending"
+    }
+  ],
+  "validation_examples": [
+    {
+      "old_q": 2,
+      "alpha": 0.5,
+      "reward": 1,
+      "gamma": 0.9,
+      "next_legal_max": 3,
+      "terminal": false,
+      "expected_new_q": 2.85
+    },
+    {
+      "old_q": 2,
+      "alpha": 0.5,
+      "reward": 1,
+      "gamma": 0.9,
+      "next_legal_max": null,
+      "terminal": true,
+      "expected_new_q": 1.5
+    }
+  ]
+}
