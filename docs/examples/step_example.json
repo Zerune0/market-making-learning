@@ -1,0 +1,185 @@
+{
+  "contract_version": "1.0.0-draft.1",
+  "status": "hand_calculated_fixture_for_review",
+  "approved_for_integration": false,
+  "review_status": {"A": "draft_prepared", "B": "pending", "C": "design_confirmed_implementation_pending"},
+  "review_evidence": {
+    "C": {
+      "source": "Role C feedback relayed by Role A",
+      "review_link": null,
+      "contract_version": "1.0.0-draft.1",
+      "confirmed_design_items": [
+        "feedback_and_expected_c_view",
+        "mode_f_full_post_action_observability",
+        "boundary_nine_id_alias_groups",
+        "single_terminal_liquidation_and_zero_planner_boundary",
+        "reference_price_state_reduction_under_agent_api_section_3_assumptions"
+      ],
+      "pending_implementation_items": [
+        "PR_83_planner_signatures_and_dealer_ID_alignment",
+        "PR_83_boundary_opponent_count_aggregation",
+        "executable_example_consumer_checks"
+      ]
+    }
+  },
+  "public_config": {
+    "contract_version": "1.0.0-draft.1",
+    "approved_for_integration": false,
+    "offsets": [1, 2, 3],
+    "offset_units": "currency_per_asset_unit",
+    "inventory_bounds": [-2, 2],
+    "horizon": 3,
+    "gamma": 0.95,
+    "fee": 0.05,
+    "inventory_penalty": 0.1,
+    "liquidation_rule": "negative_cost_times_absolute_inventory",
+    "liquidation_cost": 0.2,
+    "mask_policy_version": "side-disable-nine-ids-draft.1"
+  },
+  "examples": [
+    {
+      "name": "customer_sells_to_dealer_1_at_lower_boundary",
+      "before": {
+        "dealer_0": {
+          "dealer_id": "dealer_0", "q_self_inventory": 1, "q_opponent_inventory": -2,
+          "time_remaining": 3, "reference_price": 100,
+          "side_mask": {"bid": true, "ask": true},
+          "legal_action_ids": [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        },
+        "dealer_1": {
+          "dealer_id": "dealer_1", "q_self_inventory": -2, "q_opponent_inventory": 1,
+          "time_remaining": 3, "reference_price": 100,
+          "side_mask": {"bid": true, "ask": false},
+          "legal_action_ids": [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        }
+      },
+      "joint_action": {"dealer_0": 0, "dealer_1": 8},
+      "after": {
+        "observations": {
+          "dealer_0": {
+            "dealer_id": "dealer_0", "q_self_inventory": 1, "q_opponent_inventory": -1,
+            "time_remaining": 2, "reference_price": 101,
+            "side_mask": {"bid": true, "ask": true},
+            "legal_action_ids": [0, 1, 2, 3, 4, 5, 6, 7, 8]
+          },
+          "dealer_1": {
+            "dealer_id": "dealer_1", "q_self_inventory": -1, "q_opponent_inventory": 1,
+            "time_remaining": 2, "reference_price": 101,
+            "side_mask": {"bid": true, "ask": true},
+            "legal_action_ids": [0, 1, 2, 3, 4, 5, 6, 7, 8]
+          }
+        },
+        "rewards": {"dealer_0": 0.9, "dealer_1": 1.85},
+        "terminal": false,
+        "truncated": false,
+        "termination_reason": null,
+        "feedback": {
+          "step_t": 0,
+          "shared_state": {"inventories": {"dealer_0": 1, "dealer_1": -2}, "time_remaining": 3, "reference_price": 100},
+          "joint_action": {"dealer_0": 0, "dealer_1": 8},
+          "action_masks": {"dealer_0": {"bid": true, "ask": true}, "dealer_1": {"bid": true, "ask": false}},
+          "realized_quotes": {
+            "dealer_0": {"bid_offset": 1, "ask_offset": 1, "bid_price": 99, "ask_price": 101},
+            "dealer_1": {"bid_offset": 3, "ask_offset": 3, "bid_price": 97, "ask_price": null}
+          },
+          "opportunity_occurred": true,
+          "order_side": "sell",
+          "outcome": "dealer_1",
+          "execution_price": 97,
+          "quantity": 1
+        }
+      },
+      "audit_only": {
+        "cash_before": {"dealer_0": -99, "dealer_1": 202},
+        "cash_after_execution": {"dealer_0": -99, "dealer_1": 104.95},
+        "inventory_after_execution": {"dealer_0": 1, "dealer_1": -1},
+        "wealth_before": {"dealer_0": 1, "dealer_1": 2},
+        "wealth_pre_liquidation": {"dealer_0": 2, "dealer_1": 3.95},
+        "fees": {"dealer_0": 0, "dealer_1": 0.05},
+        "penalties": {"dealer_0": 0.1, "dealer_1": 0.1},
+        "liquidation_adjustments": {"dealer_0": 0, "dealer_1": 0},
+        "cash_after_liquidation": {"dealer_0": -99, "dealer_1": 104.95},
+        "wealth_after_liquidation": {"dealer_0": 2, "dealer_1": 3.95},
+        "price_move": 1,
+        "simulator_truth": {"fill_intercept": 0, "fill_sensitivity": 0.5, "arrival_probability": 0.8}
+      },
+      "expected_b_views": {
+        "dealer_0": {"state_key": [1, -2, 3], "next_state_key": [1, -1, 2], "reward": 0.9, "terminal": false},
+        "dealer_1": {"state_key": [-2, 1, 3], "next_state_key": [-1, 1, 2], "reward": 1.85, "terminal": false}
+      },
+      "expected_c_view": {"active_dealers": ["dealer_0", "dealer_1"], "outcome": "dealer_1", "include_in_conditional_fill_likelihood": true}
+    },
+    {
+      "name": "terminal_no_arrival_with_long_and_short_inventory",
+      "before": {
+        "dealer_0": {
+          "dealer_id": "dealer_0", "q_self_inventory": 1, "q_opponent_inventory": -1,
+          "time_remaining": 1, "reference_price": 100,
+          "side_mask": {"bid": true, "ask": true},
+          "legal_action_ids": [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        },
+        "dealer_1": {
+          "dealer_id": "dealer_1", "q_self_inventory": -1, "q_opponent_inventory": 1,
+          "time_remaining": 1, "reference_price": 100,
+          "side_mask": {"bid": true, "ask": true},
+          "legal_action_ids": [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        }
+      },
+      "joint_action": {"dealer_0": 0, "dealer_1": 8},
+      "after": {
+        "observations": {
+          "dealer_0": {
+            "dealer_id": "dealer_0", "q_self_inventory": 0, "q_opponent_inventory": 0,
+            "time_remaining": 0, "reference_price": 101,
+            "side_mask": {"bid": false, "ask": false},
+            "legal_action_ids": []
+          },
+          "dealer_1": {
+            "dealer_id": "dealer_1", "q_self_inventory": 0, "q_opponent_inventory": 0,
+            "time_remaining": 0, "reference_price": 101,
+            "side_mask": {"bid": false, "ask": false},
+            "legal_action_ids": []
+          }
+        },
+        "rewards": {"dealer_0": 0.7, "dealer_1": -1.3},
+        "terminal": true,
+        "truncated": false,
+        "termination_reason": "horizon",
+        "feedback": {
+          "step_t": 2,
+          "shared_state": {"inventories": {"dealer_0": 1, "dealer_1": -1}, "time_remaining": 1, "reference_price": 100},
+          "joint_action": {"dealer_0": 0, "dealer_1": 8},
+          "action_masks": {"dealer_0": {"bid": true, "ask": true}, "dealer_1": {"bid": true, "ask": true}},
+          "realized_quotes": {
+            "dealer_0": {"bid_offset": 1, "ask_offset": 1, "bid_price": 99, "ask_price": 101},
+            "dealer_1": {"bid_offset": 3, "ask_offset": 3, "bid_price": 97, "ask_price": 103}
+          },
+          "opportunity_occurred": false,
+          "order_side": null,
+          "outcome": null,
+          "execution_price": null,
+          "quantity": 0
+        }
+      },
+      "audit_only": {
+        "cash_before": {"dealer_0": -99, "dealer_1": 101},
+        "cash_after_execution": {"dealer_0": -99, "dealer_1": 101},
+        "inventory_after_execution": {"dealer_0": 1, "dealer_1": -1},
+        "wealth_before": {"dealer_0": 1, "dealer_1": 1},
+        "wealth_pre_liquidation": {"dealer_0": 2, "dealer_1": 0},
+        "fees": {"dealer_0": 0, "dealer_1": 0},
+        "penalties": {"dealer_0": 0.1, "dealer_1": 0.1},
+        "liquidation_adjustments": {"dealer_0": -0.2, "dealer_1": -0.2},
+        "cash_after_liquidation": {"dealer_0": 1.8, "dealer_1": -0.2},
+        "wealth_after_liquidation": {"dealer_0": 1.8, "dealer_1": -0.2},
+        "price_move": 1,
+        "simulator_truth": {"fill_intercept": 0, "fill_sensitivity": 0.5, "arrival_probability": 0.8}
+      },
+      "expected_b_views": {
+        "dealer_0": {"state_key": [1, -1, 1], "next_state_key": [0, 0, 0], "reward": 0.7, "terminal": true},
+        "dealer_1": {"state_key": [-1, 1, 1], "next_state_key": [0, 0, 0], "reward": -1.3, "terminal": true}
+      },
+      "expected_c_view": {"active_dealers": [], "outcome": null, "include_in_conditional_fill_likelihood": false}
+    }
+  ]
+}
