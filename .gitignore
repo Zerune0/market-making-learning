@@ -231,3 +231,12 @@ results/*
 .env.*
 !.env.example
 *.pem
+
+# B2 local environment and deliberately small review artifacts
+.venv-b2/
+!results/examples/
+results/examples/*
+!results/examples/b2/
+!results/examples/b2/**
+!results/validation/
+!results/validation/three_machine_scaffold.csv

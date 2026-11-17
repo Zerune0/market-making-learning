@@ -1,0 +1,36 @@
+{
+  "mode": "fixture/stub",
+  "total_actions": 3,
+  "unique_pairs": 3,
+  "conditional_legal_pairs": 27,
+  "global_coverage": null,
+  "visits": [
+    {
+      "state_key": [
+        1,
+        0,
+        1
+      ],
+      "action": 6,
+      "count": 1
+    },
+    {
+      "state_key": [
+        1,
+        0,
+        3
+      ],
+      "action": 8,
+      "count": 1
+    },
+    {
+      "state_key": [
+        2,
+        0,
+        2
+      ],
+      "action": 8,
+      "count": 1
+    }
+  ]
+}
