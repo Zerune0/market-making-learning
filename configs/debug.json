@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "config_id": "p1-a3-debug-v1",
+  "rules_version": "p1-a3-accounting-v1",
+  "execution_mode": "deterministic_fixture_replay",
+  "status": "candidate_for_team_review",
+  "approved_for_integration": false,
+  "parameter_review": {
+    "A": "prepared_proposal",
+    "B": "pending_explicit_parameter_acceptance",
+    "C": "pending_explicit_parameter_acceptance",
+    "approval_evidence": [],
+    "scope": "A2 interface approval does not approve these A3 parameter values."
+  },
+  "public_config": {
+    "contract_version": "1.0.0-draft.1",
+    "approved_for_integration": false,
+    "offsets": [1, 2, 3],
+    "offset_units": "currency_per_asset_unit",
+    "inventory_bounds": [-2, 2],
+    "horizon": 3,
+    "gamma": 0.95,
+    "fee": 0.05,
+    "inventory_penalty": 0.1,
+    "liquidation_rule": "negative_cost_times_absolute_inventory",
+    "liquidation_cost": 0.2,
+    "mask_policy_version": "side-disable-nine-ids-draft.1"
+  },
+  "initial_state": {
+    "reference_price": 100,
+    "cash": {"dealer_0": 0, "dealer_1": 0},
+    "inventories": {"dealer_0": 0, "dealer_1": 0}
+  },
+  "simulator_private": {
+    "arrival_probability": 0.8,
+    "customer_buy_probability": 0.5,
+    "choice_model": "masked_mnl_with_outside_option",
+    "fill_intercept": 0,
+    "fill_sensitivity": 0.5,
+    "outside_weight": 1,
+    "price_increments": [0],
+    "price_increment_probabilities": [1],
+    "price_move_timing": "after_execution_before_reward",
+    "price_move_independent_of_order_event": true
+  },
+  "debug_replay": [
+    {"joint_action": {"dealer_0": 0, "dealer_1": 8}, "opportunity_occurred": true, "order_side": "sell", "outcome": "dealer_0", "price_increment": 0},
+    {"joint_action": {"dealer_0": 0, "dealer_1": 8}, "opportunity_occurred": false, "order_side": null, "outcome": null, "price_increment": 0},
+    {"joint_action": {"dealer_0": 0, "dealer_1": 8}, "opportunity_occurred": false, "order_side": null, "outcome": null, "price_increment": 0}
+  ]
+}
