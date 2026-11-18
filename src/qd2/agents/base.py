@@ -1,26 +1,28 @@
-"""Provisional Issue #44 signatures, pending A2 contract publication."""
+"""A2 contract 1.0.0-draft.1 agent protocol; no learner implementation."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from random import Random
 from typing import Any, Protocol, runtime_checkable
 
-
-@dataclass(frozen=True)
-class Decision:
-    action: int
-    exploration: bool
+DEALERS = ("dealer_0", "dealer_1")
 
 
 @runtime_checkable
 class Agent(Protocol):
-    def act(
-        self, observation: Mapping[str, Any], legal_actions: Sequence[int], rng: Random
-    ) -> Decision: ...
+    def reset(
+        self,
+        *,
+        dealer_id: str,
+        public_config: Mapping[str, Any],
+        seed_bundle: Mapping[str, int],
+        mode: str,
+        checkpoint=None,
+    ) -> None: ...
 
-    def update(self, transition: Mapping[str, Any]) -> None: ...
+    def act(self, observation: Mapping[str, Any]) -> int: ...
 
-    def reset(self) -> None: ...
+    def update(
+        self, observation: Mapping[str, Any], action_id: int, result: Mapping[str, Any]
+    ) -> None: ...
 
 
 def legal_ids(actions: Sequence[int]) -> tuple[int, ...]:

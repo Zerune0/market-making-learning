@@ -1,9 +1,9 @@
 {
-  "fixture_version": "b2-fixture-v1",
+  "fixture_version": "b2-a2-fixture-v2",
   "market_seed": 101,
   "agent_seed": 202,
   "agent": "random",
-  "run_id": "b2-fixture-v1",
+  "run_id": "b2-a2-fixture-v2",
   "float_abs_tolerance": 1e-12,
   "float_rel_tolerance": 0.0
 }
