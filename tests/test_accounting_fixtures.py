@@ -62,6 +62,13 @@ def test_debug_replay_discount_and_terminal_once():
     assert [
         s["audit"]["dealer_0"]["liquidation_adjustment"] for s in replay["trace"]
     ] == [0, 0, Decimal("-0.2")]
+    rival = replay["trace"][1]["audit"]["dealer_1"]
+    assert rival["cash_after_execution"] == Decimal("102.95")
+    assert rival["inventory_after_execution"] == -1
+    assert rival["reward"] == Decimal("2.85")
+    assert [
+        s["audit"]["dealer_1"]["liquidation_adjustment"] for s in replay["trace"]
+    ] == [0, 0, Decimal("-0.2")]
     with pytest.raises(ValueError, match="Invalid decision time"):
         CHECK.calculate(
             config,
@@ -116,10 +123,10 @@ def test_mnl_mass_masks_and_literal_reference():
         {"dealer_0": 0, "dealer_1": 0},
     )
     assert probs["buy"]["dealer_0"] == pytest.approx(
-        0.274068619061197, rel=0, abs=1e-12
+        0.21194155761708544, rel=0, abs=1e-12
     )
     assert probs["buy"]["no_trade"] == pytest.approx(
-        0.451862761877606, rel=0, abs=1e-12
+        0.5761168847658291, rel=0, abs=1e-12
     )
 
 
@@ -251,3 +258,13 @@ def test_fingerprint_tracks_parameters_not_review_metadata():
     assert CHECK.parameter_fingerprint(config) == original
     config["public_config"]["horizon"] += 1
     assert CHECK.parameter_fingerprint(config) != original
+
+
+def test_proposal_identity_detects_changed_literal_expectation():
+    original = CHECK.proposal_identity(CONFIGS, FIXTURES)
+    changed = copy.deepcopy(FIXTURES)
+    changed["cases"][0]["expected"]["dealer_0"]["reward"] += 0.01
+    updated = CHECK.proposal_identity(CONFIGS, changed)
+    assert updated["parameter_fingerprints"] == original["parameter_fingerprints"]
+    assert updated["fixture_fingerprint"] != original["fixture_fingerprint"]
+    assert updated["proposal_fingerprint"] != original["proposal_fingerprint"]

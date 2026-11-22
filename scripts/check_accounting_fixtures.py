@@ -113,6 +113,11 @@ def validate_config(config):
         inventory(initial["inventories"][dealer])
 
 
+def canonical_fingerprint(value):
+    data = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
 def parameter_fingerprint(config):
     public = {
         k: v
@@ -132,8 +137,18 @@ def parameter_fingerprint(config):
     payload["public_config"] = public
     if "debug_replay" in config:
         payload["debug_replay"] = config["debug_replay"]
-    data = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
-    return hashlib.sha256(data.encode()).hexdigest()
+    return canonical_fingerprint(payload)
+
+
+def proposal_identity(configs, fixtures):
+    """Bind numerical settings AND literal expectations; ignore JSON formatting."""
+    identity = {
+        "parameter_fingerprints": {
+            path: parameter_fingerprint(config) for path, config in configs.items()
+        },
+        "fixture_fingerprint": canonical_fingerprint(fixtures),
+    }
+    return {**identity, "proposal_fingerprint": canonical_fingerprint(identity)}
 
 
 def quotes(config, before, actions):
@@ -341,9 +356,7 @@ def main():
     }
     report = {
         "scope": "Forced accounting fixtures only; no simulator or training run",
-        "parameter_fingerprints": {
-            p: parameter_fingerprint(c) for p, c in configs.items()
-        },
+        **proposal_identity(configs, fixtures),
         "cases": [],
     }
     for case in fixtures["cases"]:
@@ -365,6 +378,8 @@ def main():
     )
     for path, fingerprint in report["parameter_fingerprints"].items():
         print(path, fingerprint)
+    print("fixtures/accounting_cases.json", report["fixture_fingerprint"])
+    print("Combined proposal", report["proposal_fingerprint"])
     print("Parameter approval and real-simulator compatibility remain pending.")
 
 

@@ -1,5 +1,5 @@
 {
-  "fixture_version": "p1-a3-accounting-v1",
+  "fixture_version": "p1-a3-accounting-fixtures-v2",
   "status": "hand_calculated_reference_cases_for_review",
   "approved_for_integration": false,
   "absolute_tolerance": 1e-10,
@@ -229,10 +229,10 @@
     }
   ],
   "debug_replay_expectation": {
-    "rewards": [{"dealer_0": 0.85, "dealer_1": 0}, {"dealer_0": -0.1, "dealer_1": 0}, {"dealer_0": -0.3, "dealer_1": 0}],
-    "discounted_return": {"dealer_0": 0.48425, "dealer_1": 0},
-    "final_cash": {"dealer_0": 0.75, "dealer_1": 0},
+    "rewards": [{"dealer_0": 0.85, "dealer_1": 0}, {"dealer_0": -0.1, "dealer_1": 2.85}, {"dealer_0": -0.3, "dealer_1": -0.3}],
+    "discounted_return": {"dealer_0": 0.48425, "dealer_1": 2.43675},
+    "final_cash": {"dealer_0": 0.75, "dealer_1": 2.75},
     "final_inventories": {"dealer_0": 0, "dealer_1": 0},
-    "arithmetic": "G_0=0.85+0.95*(-0.1)+0.95^2*(-0.3)=0.48425. Last reward includes L(1)=-0.2 once; no terminal bootstrap or additional cost."
+    "arithmetic": "Dealer_0 buys at 99 on step 1, as before: G_0=0.85+0.95*(-0.1)+0.95^2*(-0.3)=0.48425. On step 2 dealer_1 sells at 103: cash=102.95, q=-1, W=2.95, penalty=0.1, reward=2.85. Step 3 has no arrival; each dealer receives -0.1 penalty and -0.2 liquidation adjustment once. Dealer_1 closing flow=-100.2, final cash=2.75; G_1=0+0.95*2.85+0.95^2*(-0.3)=2.43675. Both finish with q=0; no terminal bootstrap or additional cost."
   }
 }

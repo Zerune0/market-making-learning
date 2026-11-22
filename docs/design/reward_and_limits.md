@@ -64,7 +64,7 @@ acceptance. A change must update the affected fixtures and configuration identit
 | Liquidation coefficient c | 0.2 | 0.2 | Currency per inventory unit; L(q) = -c abs(q). |
 | Arrival probability | Underlying law 0.8; events forced by replay | 0.8 | Probability per period, separate from conditional execution probability. |
 | Customer buy / sell share | Underlying law 0.5 / 0.5; replay forces side | 0.5 / 0.5 | Conditional on an arrival; customer perspective. |
-| MNL intercept / sensitivity | 0 / 0.5 | 0 / 0.5 | Intercept dimensionless, sensitivity inverse offset units. A1 proposal for simulator truth; not C's fitted estimates or prior. |
+| MNL intercept / sensitivity | 0 / 0.5 | **0 / 1.0, revised proposal** | Intercept dimensionless, sensitivity inverse offset units. Exact diagnostic below motivates higher base sensitivity. Debug retains its accounting law; neither is C's fitted estimate or prior. |
 | Outside-option weight | 1 | 1 | Utility normalization; outside option remains available. |
 | Price increments | [0], probability [1] | [-1, 0, 1], probabilities [0.25, 0.5, 0.25] | Currency per asset unit; after execution, independent of the order event. |
 
@@ -77,6 +77,82 @@ streams. B still owns the shared seed-derivation implementation and run budgets.
 C's fill prior, fit cadence and exploration settings are learner decisions,
 not true environment parameters. Do not initialize C from `simulator_private`.
 Keep C2's illustrative fill values separate from this proposed environment.
+
+### 2.1 Exact oracle policy and headroom diagnostic
+
+The original base sensitivity 0.5 gives a weak quote-width comparison on this
+grid. **Base v2 proposes sensitivity 1.0**, with every other economic parameter
+unchanged. Debug v2 retains 0.5 because forced arithmetic does not measure
+fill-model learning. Both configurations still require B/C parameter approval.
+
+[The diagnostic](../../scripts/oracle_headroom.py) independently enumerates all
+25 inventory pairs, all nine own IDs, and both dealers' possible fills, outside
+rejection and no arrival. It performs exact finite-horizon backward induction
+for every h=1..50. Rival inventory evolves even when our dealer does not trade.
+It integrates the independent zero-mean price move analytically, uses the same
+gamma, fees, penalty, masks and single terminal cost, and sets V_0=0. There is
+no approximate best-response iteration, sampled trajectory or fitted parameter.
+The oracle receives truth only as an explicitly labeled diagnostic.
+
+Three fixed, nonlearning opponents are evaluated: uniform over the nine legal
+IDs (aliases aggregate at boundaries), always 3/3, and always 2/2. Each respects
+disabled sides. This is an optimal dynamic response **against the specified
+fixed Markov opponent**, not a dynamic competitive equilibrium or a best response
+to an adapting learner. No production-matrix or parameter-search expansion is
+authorized by this small two-setting design check.
+
+Starting at q_self=q_rival=0, H=50, define V* as optimal expected discounted
+penalized reward and Vwide as the return from always choosing ID 8 (3/3), against
+the same opponent. Values have currency units per episode per dealer.
+
+| Sensitivity | Fixed rival | Flat optimal bid/ask | V* | Vwide | (V*-Vwide)/V* | (V*-Vwide)/Vwide |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.5 | Uniform legal IDs | 3/3 | 4.169463321 | 3.609078700 | 13.440% | 15.527% |
+| 0.5 | Always 3/3 | 3/3 | 4.596718972 | 4.001990002 | 12.938% | 14.861% |
+| 0.5 | Always 2/2 | 3/3 | 4.210270619 | 3.644588999 | 13.436% | 15.521% |
+| 1.0 | Uniform legal IDs | 2/2 | 1.907931527 | 0.867823425 | 54.515% | 119.853% |
+| 1.0 | Always 3/3 | 2/2 | 2.114874325 | 0.957906996 | 54.706% | 120.781% |
+| 1.0 | Always 2/2 | 2/2 | 1.964370955 | 0.891292634 | 54.627% | 120.396% |
+
+The first percentage is the fraction of oracle value missed by always quoting
+widest; the second is the uplift relative to that baseline. These denominators
+explain the approximate 13%/55% observation. The flat quote shown is optimal for
+**every tested h=1..50 and rival inventory -2..2**, for each listed opponent; this
+does not assert a result for arbitrary horizons or opponent policies.
+
+The wider gap is not all a benefit of learning inventory control: at sensitivity
+1.0, a fixed 2/2 quote already improves on fixed 3/3. We therefore also evaluate
+all nine constant policies, choosing the best once at the start of an episode.
+Against the uniform rival at H=50, the best constant is 2/2, with value
+1.047436693. Its gap to the oracle is 0.860494834, or **45.101% of oracle value**.
+For the other two rivals that fraction is 43.735% and 44.763%. At sensitivity
+0.5, 3/3 is already the best constant policy for all three rivals at H=50.
+
+The H=50 policy at rival inventory zero is the same across the three rivals:
+
+| Own inventory | Optimal offsets at sensitivity 0.5 | Optimal offsets at sensitivity 1.0 |
+| --- | --- | --- |
+| -2 | bid 1, ask disabled | bid 1, ask disabled |
+| -1 | 2/3 | 1/3 |
+| 0 | 3/3 | 2/2 |
+| +1 | 3/2 | 3/1 |
+| +2 | bid disabled, ask 1 | bid disabled, ask 1 |
+
+This supports 1.0 as a more informative proposed design: flat quotes have an
+interior optimum and inventory changes the preferred quotes. It does **not**
+establish that C learns accurately, that parameters are identifiable from a
+finite sample, or that either learner outperforms the other. Absolute oracle
+value is lower at 1.0 because fills are less frequent; a larger percentage gap
+alone is not a claim of a better economic outcome. Exploration, fit diagnostics
+and learning performance still need their planned empirical checks.
+
+Saved evidence: [p1_a3_oracle_headroom.json](../../results/validation/p1_a3_oracle_headroom.json).
+It records all assumptions and parameter identities, the full-horizon summary,
+and readable policy/value samples at h=1,2,3,5,10,25,50. All intermediate horizons
+are computed; tests compare every state/action value with C2's independent
+NumPy planner, and separately compare all nine constant-policy evaluations.
+There is no Monte Carlo uncertainty; comparisons use absolute tolerance 1e-10
+and ties within 1e-12. These numerical checks are not a formal correctness proof.
 
 ## 3. Event order and common reward
 
@@ -92,7 +168,8 @@ For each period, before reducing time remaining:
 5. Move the reference price, including on no-arrival and rejected-arrival steps.
 6. Mark pre-liquidation wealth and compute the inventory penalty using q_prime.
 7. If h=1, liquidate both dealers and include only the net adjustment L in reward.
-8. Reduce h by one and publish A2's result and Mode F post-action feedback.
+8. Reduce h by one and publish A2's result, including joint actions and realized
+   quotes in post-action feedback on every completed step.
 
 Write X for cash, q for inventory, and W=X+q*S for marked wealth. A customer
 sell means the dealer buys; a customer buy means the dealer sells:
@@ -190,8 +267,10 @@ arrival and side probabilities for unconditional probabilities.
 
 No arrival is excluded from C's conditional fill likelihood. An outside rejection
 is included when at least one dealer is active. Both-disabled opportunities carry
-no fill-model information. All periods still count for arrival estimation, and
-Mode F reveals joint actions/quotes after every completed step.
+no fill-model information. All periods still count for arrival estimation.
+Both dealers observe joint actions and realized quotes after every completed
+step, including no-arrival steps; neither sees the current rival action before
+choosing its own action. This uses A2's existing feedback fields.
 
 ## 6. Price state and the proposal to C
 
@@ -232,22 +311,41 @@ For the last two rows, final inventory is zero and final wealth equals final
 cash. In the first row, final wealth remains 0.95 because inventory remains +1.
 The table does not equate negative cash with loss or a long holding with profit.
 
-The deterministic debug sequence buys one unit, then has two no-arrival steps
-at S=100. Dealer 0 rewards are `[0.85, -0.1, -0.3]`; final cash is 0.75 and
-inventory zero. Its discounted return is
+The three-step deterministic debug replay keeps S=100 and exercises both ledgers:
+
+1. Dealer 0 buys at 99: cash -99.05, q=+1, reward 0.85; dealer 1 remains flat.
+2. Dealer 1 sells at 103: cash 102.95, q=-1, wealth 2.95 and reward 2.85.
+   Dealer 0 receives the holding penalty -0.1 without a fill.
+3. No arrival; both receive reward -0.3, comprising holding penalty -0.1 and
+   liquidation adjustment -0.2 exactly once. Closing cash flows are +99.8 for
+   dealer 0 and -100.2 for dealer 1; both final inventories are zero.
+
+Dealer 0 rewards `[0.85, -0.1, -0.3]` give final cash 0.75 and discounted return
 `0.85 + 0.95*(-0.1) + 0.95**2*(-0.3) = 0.48425`.
-The final -0.3 includes the last penalty -0.1 and L=-0.2 once.
+Dealer 1 rewards `[0, 2.85, -0.3]` give final cash 2.75 and discounted return
+`0 + 0.95*2.85 + 0.95**2*(-0.3) = 2.43675`.
 
 From the repository root:
 
 ```sh
-python scripts/check_accounting_fixtures.py --output results/validation/p1_a3_accounting_check.json
+python -S scripts/check_accounting_fixtures.py --output results/validation/p1_a3_accounting_check.json
+python -S scripts/oracle_headroom.py --output results/validation/p1_a3_oracle_headroom.json
+python -m pip install -r requirements.txt
 python -m pytest -q
 python -m ruff check .
 python -m ruff format --check .
 ```
 
-The standalone checker requires only Python's standard library. It calculates
+The standalone accounting checker and oracle diagnostic require only Python's
+standard library; `-S` runs them without site packages. The **test suite requires
+NumPy and pytest**: it imports C2's `docs/design/planner_reference.py`, which
+imports NumPy. [requirements.txt](../../requirements.txt) declares
+`numpy==2.5.4` and `pytest==9.2.0`.
+[CI](../../.github/workflows/python-ci.yml) installs that requirements file and
+runs `pip check` before formatting, linting and pytest. No dependency change is
+needed; NumPy is already installed by that CI step.
+
+The accounting checker calculates
 the ledger independently with decimal arithmetic and compares against the
 literal expected numbers, using absolute tolerance 1e-10 and no relative
 tolerance. Discrete inventories and terminal flags are exact. Tests separately
@@ -256,9 +354,9 @@ inventory/action pair's normalized masked choice probabilities, reject forced
 illegal fills and verify replay/discounting and reference-price shifts.
 
 Measured validation on Python 3.13.5: all 17 cases and debug replay pass;
-44 repository tests pass; Ruff lint/format checks pass. C's default agent rejects
+54 repository tests pass; Ruff lint/format checks pass. C's default agent rejects
 both unapproved configs, while its explicit fixture mode accepts their public
-subsets. This is fixture and reference-code evidence, not an executed real
+subsets. This is fixture and exact fixed-opponent reference-code evidence, not an executed real
 simulator, Q-learning run, all-pairing smoke test, training reproduction or formal
 correctness proof. B2's separate API alignment remains an integration dependency.
 
@@ -270,10 +368,24 @@ public config (excluding its approval flag), and debug replay when present.
 Review metadata and approval flags are excluded so adding review evidence does
 not change the numerical proposal's identity.
 
+Each parameter fingerprint covers its configuration, **not fixture expectations**.
+The checker now also hashes the complete parsed `fixtures/accounting_cases.json`
+(including expected numbers, tolerances and replay expectations). A combined
+proposal fingerprint hashes the config-path-to-parameter-fingerprint mapping
+plus that fixture fingerprint. Editing an expected number therefore changes
+the combined identity even if the configs do not change. JSON whitespace and
+object key order do not affect these hashes. Because the fixture hash includes
+the entire fixture document, even a fixture metadata edit changes that hash.
+Implementation and diagnostic-output versions are tracked separately by the
+Git commit; the saved oracle diagnostic also records its script's SHA-256.
+
 | File | Parameter fingerprint |
 | --- | --- |
-| configs/debug.json | `f3ae0127a84aaff4584471355f03f2eda7c4bdd29670775a30272ce1fd7a7a64` |
-| configs/base.json | `6f5ea26c9142db3488750ac9440f80685b7c154b72c3eb058c2d80132058fe59` |
+| configs/debug.json (v2) | `d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5` |
+| configs/base.json (v2) | `e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5` |
+
+Fixture fingerprint: `a157c019d4ae108fd18b703ef4d1a21060d9c23c34eebd8ddce859dcc55559a1`.
+Combined proposal fingerprint: `78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922`.
 
 | Acceptance item | Owner | Evidence / status |
 | --- | --- | --- |
@@ -283,8 +395,9 @@ not change the numerical proposal's identity.
 | Choose learner priors, exploration/seed details and experiment budgets | B/C with A review | Outside this numerical environment proposal; do not infer settings from simulator truth. |
 | Run actual simulator/learner compatibility checks | A/B/C, later integration tasks | Pending; no runnable simulator on the reviewed main revision. |
 
-B and C should name the accepted configuration fingerprint and common horizon,
-gamma, lambda and liquidation convention in their review. If values change,
+B and C should name the accepted configuration and combined proposal fingerprints,
+including the base sensitivity revision, and the common horizon, gamma, lambda
+and liquidation convention in their review. If values change,
 update configs and affected literal expectations, rerun targeted checks, and
 request acceptance of the changed identity. Record approval links before
 promoting a configuration. **Do not close A3 as fully accepted or authorize

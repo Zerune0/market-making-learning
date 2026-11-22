@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "config_id": "p1-a3-debug-v1",
+  "config_id": "p1-a3-debug-v2",
   "rules_version": "p1-a3-accounting-v1",
   "execution_mode": "deterministic_fixture_replay",
   "status": "candidate_for_team_review",
@@ -45,7 +45,7 @@
   },
   "debug_replay": [
     {"joint_action": {"dealer_0": 0, "dealer_1": 8}, "opportunity_occurred": true, "order_side": "sell", "outcome": "dealer_0", "price_increment": 0},
-    {"joint_action": {"dealer_0": 0, "dealer_1": 8}, "opportunity_occurred": false, "order_side": null, "outcome": null, "price_increment": 0},
+    {"joint_action": {"dealer_0": 0, "dealer_1": 8}, "opportunity_occurred": true, "order_side": "buy", "outcome": "dealer_1", "price_increment": 0},
     {"joint_action": {"dealer_0": 0, "dealer_1": 8}, "opportunity_occurred": false, "order_side": null, "outcome": null, "price_increment": 0}
   ]
 }
