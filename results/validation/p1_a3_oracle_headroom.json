@@ -1,0 +1,2394 @@
+{
+  "diagnostic_version": "p1-a3-oracle-headroom-v1",
+  "scope": "Exact finite-horizon response to a fixed Markov opponent; not a dynamic Nash equilibrium or learning result",
+  "units": "Expected discounted penalized reward, currency per episode per dealer",
+  "uncertainty": "No sampling uncertainty: exhaustive finite-state expectation; floating-point comparison tolerance 1e-10",
+  "tie_absolute_tolerance": 1e-12,
+  "price_handling": "Independent zero-mean price increments integrated analytically; terminal adjustment once in h=1 reward, V_0=0",
+  "opponents": {
+    "uniform_legal_ids": "Fixed uniform distribution over all nine IDs; boundary aliases aggregate to equal thirds",
+    "fixed_widest": "Always ID 8 (3/3), respecting disabled sides",
+    "fixed_middle": "Always ID 4 (2/2), respecting disabled sides"
+  },
+  "baselines": "Same rival, objective, masks and horizon; widest always ID 8; best constant chosen ex ante from all nine fixed IDs",
+  "percentage_denominators": "gap_fraction_of_oracle=(V*-Vwide)/V*; uplift_fraction_of_baseline=(V*-Vwide)/Vwide; null if denominator nonpositive",
+  "parameter_fingerprints": {
+    "configs/base.json": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+    "configs/debug.json": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5"
+  },
+  "fixture_fingerprint": "a157c019d4ae108fd18b703ef4d1a21060d9c23c34eebd8ddce859dcc55559a1",
+  "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+  "oracle_source_sha256": "a01497b3b054702ddc9c4078afe3cdc2a3ab85fb6d228e8a0e68c406a67a9bb3",
+  "scenarios": [
+    {
+      "sensitivity": 0.5,
+      "opponent": "uniform_legal_ids",
+      "initial_inventories": [
+        0,
+        0
+      ],
+      "evaluated_horizons": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "curve_horizons": [
+        1,
+        2,
+        3,
+        5,
+        10,
+        25,
+        50
+      ],
+      "flat_optimal_ids_over_all_h_and_rival_inventories": [
+        8
+      ],
+      "final_horizon": {
+        "horizon": 50,
+        "oracle_return": 4.16946332054092,
+        "widest_return": 3.609078700194052,
+        "widest_headroom": {
+          "absolute_gap": 0.5603846203468685,
+          "gap_fraction_of_oracle": 0.13440209860730173,
+          "uplift_fraction_of_baseline": 0.1552708230820065
+        },
+        "best_constant_ids": [
+          8
+        ],
+        "best_constant_return": 3.609078700194052,
+        "best_constant_headroom": {
+          "absolute_gap": 0.5603846203468685,
+          "gap_fraction_of_oracle": 0.13440209860730173,
+          "uplift_fraction_of_baseline": 0.1552708230820065
+        },
+        "optimal_ids_at_rival_inventory_zero": {
+          "-2": [
+            0,
+            1,
+            2
+          ],
+          "-1": [
+            5
+          ],
+          "0": [
+            8
+          ],
+          "1": [
+            7
+          ],
+          "2": [
+            0,
+            3,
+            6
+          ]
+        }
+      },
+      "horizon_curve": [
+        {
+          "horizon": 1,
+          "oracle_return": 0.2943102779767771,
+          "widest_return": 0.2943102779767771,
+          "widest_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.2943102779767771,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 2,
+          "oracle_return": 0.5676919064218737,
+          "widest_return": 0.5668084428995793,
+          "widest_headroom": {
+            "absolute_gap": 0.0008834635222944032,
+            "gap_fraction_of_oracle": 0.00155623765690587,
+            "uplift_fraction_of_baseline": 0.0015586633074393444
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.5668084428995793,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0008834635222944032,
+            "gap_fraction_of_oracle": 0.00155623765690587,
+            "uplift_fraction_of_baseline": 0.0015586633074393444
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 3,
+          "oracle_return": 0.821140332844618,
+          "widest_return": 0.8185188502659425,
+          "widest_headroom": {
+            "absolute_gap": 0.002621482578675449,
+            "gap_fraction_of_oracle": 0.00319249033791098,
+            "uplift_fraction_of_baseline": 0.0032027149745222252
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.8185188502659425,
+          "best_constant_headroom": {
+            "absolute_gap": 0.002621482578675449,
+            "gap_fraction_of_oracle": 0.00319249033791098,
+            "uplift_fraction_of_baseline": 0.0032027149745222252
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 5,
+          "oracle_return": 1.2726210727849743,
+          "widest_return": 1.2638422495057577,
+          "widest_headroom": {
+            "absolute_gap": 0.00877882327921653,
+            "gap_fraction_of_oracle": 0.006898222469320862,
+            "uplift_fraction_of_baseline": 0.006946138477843738
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 1.2638422495057577,
+          "best_constant_headroom": {
+            "absolute_gap": 0.00877882327921653,
+            "gap_fraction_of_oracle": 0.006898222469320862,
+            "uplift_fraction_of_baseline": 0.006946138477843738
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 10,
+          "oracle_return": 2.1336040629080832,
+          "widest_return": 2.090332922184988,
+          "widest_headroom": {
+            "absolute_gap": 0.043271140723095236,
+            "gap_fraction_of_oracle": 0.02028077349277122,
+            "uplift_fraction_of_baseline": 0.02070059762435578
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 2.090332922184988,
+          "best_constant_headroom": {
+            "absolute_gap": 0.043271140723095236,
+            "gap_fraction_of_oracle": 0.02028077349277122,
+            "uplift_fraction_of_baseline": 0.02070059762435578
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 25,
+          "oracle_return": 3.4479842412884656,
+          "widest_return": 3.1766771755076904,
+          "widest_headroom": {
+            "absolute_gap": 0.27130706578077524,
+            "gap_fraction_of_oracle": 0.07868570352844519,
+            "uplift_fraction_of_baseline": 0.08540592914903777
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 3.1766771755076904,
+          "best_constant_headroom": {
+            "absolute_gap": 0.27130706578077524,
+            "gap_fraction_of_oracle": 0.07868570352844519,
+            "uplift_fraction_of_baseline": 0.08540592914903777
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 50,
+          "oracle_return": 4.16946332054092,
+          "widest_return": 3.609078700194052,
+          "widest_headroom": {
+            "absolute_gap": 0.5603846203468685,
+            "gap_fraction_of_oracle": 0.13440209860730173,
+            "uplift_fraction_of_baseline": 0.1552708230820065
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 3.609078700194052,
+          "best_constant_headroom": {
+            "absolute_gap": 0.5603846203468685,
+            "gap_fraction_of_oracle": 0.13440209860730173,
+            "uplift_fraction_of_baseline": 0.1552708230820065
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        }
+      ],
+      "scenario_parameter_fingerprint": "6f5ea26c9142db3488750ac9440f80685b7c154b72c3eb058c2d80132058fe59"
+    },
+    {
+      "sensitivity": 0.5,
+      "opponent": "fixed_widest",
+      "initial_inventories": [
+        0,
+        0
+      ],
+      "evaluated_horizons": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "curve_horizons": [
+        1,
+        2,
+        3,
+        5,
+        10,
+        25,
+        50
+      ],
+      "flat_optimal_ids_over_all_h_and_rival_inventories": [
+        8
+      ],
+      "final_horizon": {
+        "horizon": 50,
+        "oracle_return": 4.596718972264077,
+        "widest_return": 4.00199000228886,
+        "widest_headroom": {
+          "absolute_gap": 0.5947289699752174,
+          "gap_fraction_of_oracle": 0.12938118983642988,
+          "uplift_fraction_of_baseline": 0.14860830977465556
+        },
+        "best_constant_ids": [
+          8
+        ],
+        "best_constant_return": 4.00199000228886,
+        "best_constant_headroom": {
+          "absolute_gap": 0.5947289699752174,
+          "gap_fraction_of_oracle": 0.12938118983642988,
+          "uplift_fraction_of_baseline": 0.14860830977465556
+        },
+        "optimal_ids_at_rival_inventory_zero": {
+          "-2": [
+            0,
+            1,
+            2
+          ],
+          "-1": [
+            5
+          ],
+          "0": [
+            8
+          ],
+          "1": [
+            7
+          ],
+          "2": [
+            0,
+            3,
+            6
+          ]
+        }
+      },
+      "horizon_curve": [
+        {
+          "horizon": 1,
+          "oracle_return": 0.32707523872159877,
+          "widest_return": 0.32707523872159877,
+          "widest_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.32707523872159877,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 2,
+          "oracle_return": 0.6310836943692977,
+          "widest_return": 0.6302000138648349,
+          "widest_headroom": {
+            "absolute_gap": 0.0008836805044627472,
+            "gap_fraction_of_oracle": 0.0014002588124953754,
+            "uplift_fraction_of_baseline": 0.0014022222866092774
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.6302000138648349,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0008836805044627472,
+            "gap_fraction_of_oracle": 0.0014002588124953754,
+            "uplift_fraction_of_baseline": 0.0014022222866092774
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 3,
+          "oracle_return": 0.9121943238276143,
+          "widest_return": 0.9095484805896893,
+          "widest_headroom": {
+            "absolute_gap": 0.0026458432379250496,
+            "gap_fraction_of_oracle": 0.002900525873503526,
+            "uplift_fraction_of_baseline": 0.002908963397101895
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.9095484805896893,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0026458432379250496,
+            "gap_fraction_of_oracle": 0.002900525873503526,
+            "uplift_fraction_of_baseline": 0.002908963397101895
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 5,
+          "oracle_return": 1.409776458087984,
+          "widest_return": 1.4006187387637674,
+          "widest_headroom": {
+            "absolute_gap": 0.009157719324216496,
+            "gap_fraction_of_oracle": 0.006495866257148808,
+            "uplift_fraction_of_baseline": 0.006538338429128402
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 1.4006187387637674,
+          "best_constant_headroom": {
+            "absolute_gap": 0.009157719324216496,
+            "gap_fraction_of_oracle": 0.006495866257148808,
+            "uplift_fraction_of_baseline": 0.006538338429128402
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 10,
+          "oracle_return": 2.3471830693210514,
+          "widest_return": 2.2995813667407723,
+          "widest_headroom": {
+            "absolute_gap": 0.04760170258027907,
+            "gap_fraction_of_oracle": 0.020280353587438064,
+            "uplift_fraction_of_baseline": 0.02070016015469181
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 2.2995813667407723,
+          "best_constant_headroom": {
+            "absolute_gap": 0.04760170258027907,
+            "gap_fraction_of_oracle": 0.020280353587438064,
+            "uplift_fraction_of_baseline": 0.02070016015469181
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 25,
+          "oracle_return": 3.7842038719285105,
+          "widest_return": 3.487558955287767,
+          "widest_headroom": {
+            "absolute_gap": 0.29664491664074344,
+            "gap_fraction_of_oracle": 0.07839031053302287,
+            "uplift_fraction_of_baseline": 0.08505803642142776
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 3.487558955287767,
+          "best_constant_headroom": {
+            "absolute_gap": 0.29664491664074344,
+            "gap_fraction_of_oracle": 0.07839031053302287,
+            "uplift_fraction_of_baseline": 0.08505803642142776
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 50,
+          "oracle_return": 4.596718972264077,
+          "widest_return": 4.00199000228886,
+          "widest_headroom": {
+            "absolute_gap": 0.5947289699752174,
+            "gap_fraction_of_oracle": 0.12938118983642988,
+            "uplift_fraction_of_baseline": 0.14860830977465556
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 4.00199000228886,
+          "best_constant_headroom": {
+            "absolute_gap": 0.5947289699752174,
+            "gap_fraction_of_oracle": 0.12938118983642988,
+            "uplift_fraction_of_baseline": 0.14860830977465556
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        }
+      ],
+      "scenario_parameter_fingerprint": "6f5ea26c9142db3488750ac9440f80685b7c154b72c3eb058c2d80132058fe59"
+    },
+    {
+      "sensitivity": 0.5,
+      "opponent": "fixed_middle",
+      "initial_inventories": [
+        0,
+        0
+      ],
+      "evaluated_horizons": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "curve_horizons": [
+        1,
+        2,
+        3,
+        5,
+        10,
+        25,
+        50
+      ],
+      "flat_optimal_ids_over_all_h_and_rival_inventories": [
+        8
+      ],
+      "final_horizon": {
+        "horizon": 50,
+        "oracle_return": 4.210270619362724,
+        "widest_return": 3.644588998720304,
+        "widest_headroom": {
+          "absolute_gap": 0.5656816206424202,
+          "gap_fraction_of_oracle": 0.13435754415426224,
+          "uplift_fraction_of_baseline": 0.15521136151183126
+        },
+        "best_constant_ids": [
+          8
+        ],
+        "best_constant_return": 3.644588998720304,
+        "best_constant_headroom": {
+          "absolute_gap": 0.5656816206424202,
+          "gap_fraction_of_oracle": 0.13435754415426224,
+          "uplift_fraction_of_baseline": 0.15521136151183126
+        },
+        "optimal_ids_at_rival_inventory_zero": {
+          "-2": [
+            0,
+            1,
+            2
+          ],
+          "-1": [
+            5
+          ],
+          "0": [
+            8
+          ],
+          "1": [
+            7
+          ],
+          "2": [
+            0,
+            3,
+            6
+          ]
+        }
+      },
+      "horizon_curve": [
+        {
+          "horizon": 1,
+          "oracle_return": 0.29731809231210754,
+          "widest_return": 0.29731809231210754,
+          "widest_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.29731809231210754,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 2,
+          "oracle_return": 0.5735238361106099,
+          "widest_return": 0.5726253499736875,
+          "widest_headroom": {
+            "absolute_gap": 0.0008984861369223385,
+            "gap_fraction_of_oracle": 0.0015666064431000498,
+            "uplift_fraction_of_baseline": 0.001569064549733302
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.5726253499736875,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0008984861369223385,
+            "gap_fraction_of_oracle": 0.0015666064431000498,
+            "uplift_fraction_of_baseline": 0.001569064549733302
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 3,
+          "oracle_return": 0.829515738575303,
+          "widest_return": 0.8268510128955542,
+          "widest_headroom": {
+            "absolute_gap": 0.0026647256797488472,
+            "gap_fraction_of_oracle": 0.003212387126404046,
+            "uplift_fraction_of_baseline": 0.003222739814295237
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 0.8268510128955542,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0026647256797488472,
+            "gap_fraction_of_oracle": 0.003212387126404046,
+            "uplift_fraction_of_baseline": 0.003222739814295237
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              3,
+              4,
+              5
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              1,
+              4,
+              7
+            ]
+          }
+        },
+        {
+          "horizon": 5,
+          "oracle_return": 1.2852054818300023,
+          "widest_return": 1.276278979268362,
+          "widest_headroom": {
+            "absolute_gap": 0.008926502561640293,
+            "gap_fraction_of_oracle": 0.00694558394579041,
+            "uplift_fraction_of_baseline": 0.006994162488484679
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 1.276278979268362,
+          "best_constant_headroom": {
+            "absolute_gap": 0.008926502561640293,
+            "gap_fraction_of_oracle": 0.00694558394579041,
+            "uplift_fraction_of_baseline": 0.006994162488484679
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 10,
+          "oracle_return": 2.153191636240311,
+          "widest_return": 2.1091701593605245,
+          "widest_headroom": {
+            "absolute_gap": 0.044021476879786636,
+            "gap_fraction_of_oracle": 0.02044475565428656,
+            "uplift_fraction_of_baseline": 0.020871467711800658
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 2.1091701593605245,
+          "best_constant_headroom": {
+            "absolute_gap": 0.044021476879786636,
+            "gap_fraction_of_oracle": 0.02044475565428656,
+            "uplift_fraction_of_baseline": 0.020871467711800658
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 25,
+          "oracle_return": 3.4795996807127167,
+          "widest_return": 3.204731901292064,
+          "widest_headroom": {
+            "absolute_gap": 0.2748677794206529,
+            "gap_fraction_of_oracle": 0.07899408111347811,
+            "uplift_fraction_of_baseline": 0.08576935228492387
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 3.204731901292064,
+          "best_constant_headroom": {
+            "absolute_gap": 0.2748677794206529,
+            "gap_fraction_of_oracle": 0.07899408111347811,
+            "uplift_fraction_of_baseline": 0.08576935228492387
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 50,
+          "oracle_return": 4.210270619362724,
+          "widest_return": 3.644588998720304,
+          "widest_headroom": {
+            "absolute_gap": 0.5656816206424202,
+            "gap_fraction_of_oracle": 0.13435754415426224,
+            "uplift_fraction_of_baseline": 0.15521136151183126
+          },
+          "best_constant_ids": [
+            8
+          ],
+          "best_constant_return": 3.644588998720304,
+          "best_constant_headroom": {
+            "absolute_gap": 0.5656816206424202,
+            "gap_fraction_of_oracle": 0.13435754415426224,
+            "uplift_fraction_of_baseline": 0.15521136151183126
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              5
+            ],
+            "0": [
+              8
+            ],
+            "1": [
+              7
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        }
+      ],
+      "scenario_parameter_fingerprint": "6f5ea26c9142db3488750ac9440f80685b7c154b72c3eb058c2d80132058fe59"
+    },
+    {
+      "sensitivity": 1.0,
+      "opponent": "uniform_legal_ids",
+      "initial_inventories": [
+        0,
+        0
+      ],
+      "evaluated_horizons": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "curve_horizons": [
+        1,
+        2,
+        3,
+        5,
+        10,
+        25,
+        50
+      ],
+      "flat_optimal_ids_over_all_h_and_rival_inventories": [
+        4
+      ],
+      "final_horizon": {
+        "horizon": 50,
+        "oracle_return": 1.9079315266569843,
+        "widest_return": 0.8678234253408125,
+        "widest_headroom": {
+          "absolute_gap": 1.040108101316172,
+          "gap_fraction_of_oracle": 0.5451495961904962,
+          "uplift_fraction_of_baseline": 1.198525035098816
+        },
+        "best_constant_ids": [
+          4
+        ],
+        "best_constant_return": 1.0474366928585492,
+        "best_constant_headroom": {
+          "absolute_gap": 0.860494833798435,
+          "gap_fraction_of_oracle": 0.4510092850691378,
+          "uplift_fraction_of_baseline": 0.8215244316580766
+        },
+        "optimal_ids_at_rival_inventory_zero": {
+          "-2": [
+            0,
+            1,
+            2
+          ],
+          "-1": [
+            2
+          ],
+          "0": [
+            4
+          ],
+          "1": [
+            6
+          ],
+          "2": [
+            0,
+            3,
+            6
+          ]
+        }
+      },
+      "horizon_curve": [
+        {
+          "horizon": 1,
+          "oracle_return": 0.1367224106486373,
+          "widest_return": 0.08650136631150461,
+          "widest_headroom": {
+            "absolute_gap": 0.05022104433713269,
+            "gap_fraction_of_oracle": 0.3673212321145775,
+            "uplift_fraction_of_baseline": 0.5805809373724694
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.1367224106486373,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 2,
+          "oracle_return": 0.2629278008617185,
+          "widest_return": 0.1661055375220082,
+          "widest_headroom": {
+            "absolute_gap": 0.09682226333971031,
+            "gap_fraction_of_oracle": 0.36824657956437246,
+            "uplift_fraction_of_baseline": 0.5828960598431693
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.2608699882746711,
+          "best_constant_headroom": {
+            "absolute_gap": 0.002057812587047403,
+            "gap_fraction_of_oracle": 0.007826531010806527,
+            "uplift_fraction_of_baseline": 0.007888268791121818
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 3,
+          "oracle_return": 0.37897706023716227,
+          "widest_return": 0.23928833050553927,
+          "widest_headroom": {
+            "absolute_gap": 0.139688729731623,
+            "gap_fraction_of_oracle": 0.3685941561850904,
+            "uplift_fraction_of_baseline": 0.5837674132980311
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.37302985676951794,
+          "best_constant_headroom": {
+            "absolute_gap": 0.005947203467644324,
+            "gap_fraction_of_oracle": 0.01569277956803662,
+            "uplift_fraction_of_baseline": 0.015942969067269306
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 5,
+          "oracle_return": 0.5828766748703488,
+          "widest_return": 0.3681184630378218,
+          "widest_headroom": {
+            "absolute_gap": 0.21475821183252697,
+            "gap_fraction_of_oracle": 0.3684453694776796,
+            "uplift_fraction_of_baseline": 0.5833942966627619
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.5641676680999128,
+          "best_constant_headroom": {
+            "absolute_gap": 0.018709006770435965,
+            "gap_fraction_of_oracle": 0.03209771050556702,
+            "uplift_fraction_of_baseline": 0.03316213925099062
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 10,
+          "oracle_return": 0.9670924743261469,
+          "widest_return": 0.6052189466017501,
+          "widest_headroom": {
+            "absolute_gap": 0.36187352772439674,
+            "gap_fraction_of_oracle": 0.37418709930148497,
+            "uplift_fraction_of_baseline": 0.5979216773636781
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.8833165624700493,
+          "best_constant_headroom": {
+            "absolute_gap": 0.08377591185609756,
+            "gap_fraction_of_oracle": 0.08662657820232875,
+            "uplift_fraction_of_baseline": 0.09484245559919313
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 25,
+          "oracle_return": 1.5692953784656398,
+          "widest_return": 0.8788394572810382,
+          "widest_headroom": {
+            "absolute_gap": 0.6904559211846016,
+            "gap_fraction_of_oracle": 0.4399783053332425,
+            "uplift_fraction_of_baseline": 0.7856451089721673
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 1.1304751356158909,
+          "best_constant_headroom": {
+            "absolute_gap": 0.43882024284974896,
+            "gap_fraction_of_oracle": 0.27962883780286174,
+            "uplift_fraction_of_baseline": 0.3881732813262422
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 50,
+          "oracle_return": 1.9079315266569843,
+          "widest_return": 0.8678234253408125,
+          "widest_headroom": {
+            "absolute_gap": 1.040108101316172,
+            "gap_fraction_of_oracle": 0.5451495961904962,
+            "uplift_fraction_of_baseline": 1.198525035098816
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 1.0474366928585492,
+          "best_constant_headroom": {
+            "absolute_gap": 0.860494833798435,
+            "gap_fraction_of_oracle": 0.4510092850691378,
+            "uplift_fraction_of_baseline": 0.8215244316580766
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        }
+      ],
+      "scenario_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5"
+    },
+    {
+      "sensitivity": 1.0,
+      "opponent": "fixed_widest",
+      "initial_inventories": [
+        0,
+        0
+      ],
+      "evaluated_horizons": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "curve_horizons": [
+        1,
+        2,
+        3,
+        5,
+        10,
+        25,
+        50
+      ],
+      "flat_optimal_ids_over_all_h_and_rival_inventories": [
+        4
+      ],
+      "final_horizon": {
+        "horizon": 50,
+        "oracle_return": 2.114874325055786,
+        "widest_return": 0.9579069957062267,
+        "widest_headroom": {
+          "absolute_gap": 1.1569673293495595,
+          "gap_fraction_of_oracle": 0.5470619769895977,
+          "uplift_fraction_of_baseline": 1.207807578956633
+        },
+        "best_constant_ids": [
+          4
+        ],
+        "best_constant_return": 1.189928955279289,
+        "best_constant_headroom": {
+          "absolute_gap": 0.9249453697764971,
+          "gap_fraction_of_oracle": 0.4373524037898086,
+          "uplift_fraction_of_baseline": 0.7773114232348456
+        },
+        "optimal_ids_at_rival_inventory_zero": {
+          "-2": [
+            0,
+            1,
+            2
+          ],
+          "-1": [
+            2
+          ],
+          "0": [
+            4
+          ],
+          "1": [
+            6
+          ],
+          "2": [
+            0,
+            3,
+            6
+          ]
+        }
+      },
+      "horizon_curve": [
+        {
+          "horizon": 1,
+          "oracle_return": 0.1507376631876647,
+          "widest_return": 0.09599042157649364,
+          "widest_headroom": {
+            "absolute_gap": 0.054747241611171074,
+            "gap_fraction_of_oracle": 0.3631955043844092,
+            "uplift_fraction_of_baseline": 0.5703406726632995
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.1507376631876647,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 2,
+          "oracle_return": 0.29009980296904253,
+          "widest_return": 0.18435168136735405,
+          "widest_headroom": {
+            "absolute_gap": 0.10574812160168848,
+            "gap_fraction_of_oracle": 0.36452324517081175,
+            "uplift_fraction_of_baseline": 0.573621682304954
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.2877588997549922,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0023409032140503383,
+            "gap_fraction_of_oracle": 0.008069303012591648,
+            "uplift_fraction_of_baseline": 0.008134946359759728
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 3,
+          "oracle_return": 0.4182990369097021,
+          "widest_return": 0.2655586065368149,
+          "widest_headroom": {
+            "absolute_gap": 0.1527404303728872,
+            "gap_fraction_of_oracle": 0.36514650261042597,
+            "uplift_fraction_of_baseline": 0.5751665606503794
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.41155943613288587,
+          "best_constant_headroom": {
+            "absolute_gap": 0.006739600776816235,
+            "gap_fraction_of_oracle": 0.016111920377839904,
+            "uplift_fraction_of_baseline": 0.01637576540619063
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 5,
+          "oracle_return": 0.6434266693009028,
+          "widest_return": 0.4083192164677404,
+          "widest_headroom": {
+            "absolute_gap": 0.23510745283316237,
+            "gap_fraction_of_oracle": 0.3653989864744211,
+            "uplift_fraction_of_baseline": 0.5757932601532048
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.6222947624385836,
+          "best_constant_headroom": {
+            "absolute_gap": 0.02113190686231914,
+            "gap_fraction_of_oracle": 0.03284275873314269,
+            "uplift_fraction_of_baseline": 0.033958034259375144
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 10,
+          "oracle_return": 1.0674882690672236,
+          "widest_return": 0.6696651587130027,
+          "widest_headroom": {
+            "absolute_gap": 0.3978231103542209,
+            "gap_fraction_of_oracle": 0.3726721144222415,
+            "uplift_fraction_of_baseline": 0.5940627269884818
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.9727143072460547,
+          "best_constant_headroom": {
+            "absolute_gap": 0.09477396182116893,
+            "gap_fraction_of_oracle": 0.08878220451451226,
+            "uplift_fraction_of_baseline": 0.09743247438139636
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 25,
+          "oracle_return": 1.7352426969911912,
+          "widest_return": 0.9668825312158873,
+          "widest_headroom": {
+            "absolute_gap": 0.7683601657753039,
+            "gap_fraction_of_oracle": 0.442796945411495,
+            "uplift_fraction_of_baseline": 0.7946778858534812
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 1.2510253942732648,
+          "best_constant_headroom": {
+            "absolute_gap": 0.4842173027179264,
+            "gap_fraction_of_oracle": 0.27904874837250765,
+            "uplift_fraction_of_baseline": 0.38705633389577504
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 50,
+          "oracle_return": 2.114874325055786,
+          "widest_return": 0.9579069957062267,
+          "widest_headroom": {
+            "absolute_gap": 1.1569673293495595,
+            "gap_fraction_of_oracle": 0.5470619769895977,
+            "uplift_fraction_of_baseline": 1.207807578956633
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 1.189928955279289,
+          "best_constant_headroom": {
+            "absolute_gap": 0.9249453697764971,
+            "gap_fraction_of_oracle": 0.4373524037898086,
+            "uplift_fraction_of_baseline": 0.7773114232348456
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        }
+      ],
+      "scenario_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5"
+    },
+    {
+      "sensitivity": 1.0,
+      "opponent": "fixed_middle",
+      "initial_inventories": [
+        0,
+        0
+      ],
+      "evaluated_horizons": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "curve_horizons": [
+        1,
+        2,
+        3,
+        5,
+        10,
+        25,
+        50
+      ],
+      "flat_optimal_ids_over_all_h_and_rival_inventories": [
+        4
+      ],
+      "final_horizon": {
+        "horizon": 50,
+        "oracle_return": 1.9643709553620579,
+        "widest_return": 0.8912926341304588,
+        "widest_headroom": {
+          "absolute_gap": 1.073078321231599,
+          "gap_fraction_of_oracle": 0.5462707124143044,
+          "uplift_fraction_of_baseline": 1.2039573537803212
+        },
+        "best_constant_ids": [
+          4
+        ],
+        "best_constant_return": 1.085050103556015,
+        "best_constant_headroom": {
+          "absolute_gap": 0.8793208518060429,
+          "gap_fraction_of_oracle": 0.44763482651064407,
+          "uplift_fraction_of_baseline": 0.8103965419884858
+        },
+        "optimal_ids_at_rival_inventory_zero": {
+          "-2": [
+            0,
+            1,
+            2
+          ],
+          "-1": [
+            2
+          ],
+          "0": [
+            4
+          ],
+          "1": [
+            6
+          ],
+          "2": [
+            0,
+            3,
+            6
+          ]
+        }
+      },
+      "horizon_curve": [
+        {
+          "horizon": 1,
+          "oracle_return": 0.140589212173345,
+          "widest_return": 0.08906134020422003,
+          "widest_headroom": {
+            "absolute_gap": 0.051527871969124964,
+            "gap_fraction_of_oracle": 0.3665136974065382,
+            "uplift_fraction_of_baseline": 0.5785660967033527
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.140589212173345,
+          "best_constant_headroom": {
+            "absolute_gap": 0.0,
+            "gap_fraction_of_oracle": 0.0,
+            "uplift_fraction_of_baseline": 0.0
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 2,
+          "oracle_return": 0.2704315819718929,
+          "widest_return": 0.17102753413295374,
+          "widest_headroom": {
+            "absolute_gap": 0.09940404783893914,
+            "gap_fraction_of_oracle": 0.3675755883026659,
+            "uplift_fraction_of_baseline": 0.5812166347534673
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.2682858875370301,
+          "best_constant_headroom": {
+            "absolute_gap": 0.002145694434862788,
+            "gap_fraction_of_oracle": 0.00793433377572668,
+            "uplift_fraction_of_baseline": 0.007997790918341276
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 3,
+          "oracle_return": 0.38983780841529275,
+          "widest_return": 0.24636678454897273,
+          "widest_headroom": {
+            "absolute_gap": 0.14347102386632002,
+            "gap_fraction_of_oracle": 0.3680274739116142,
+            "uplift_fraction_of_baseline": 0.5823472678306636
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.3836443421308108,
+          "best_constant_headroom": {
+            "absolute_gap": 0.006193466284481974,
+            "gap_fraction_of_oracle": 0.015887289921053777,
+            "uplift_fraction_of_baseline": 0.0161437706863671
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              1
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              3
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 5,
+          "oracle_return": 0.5995760902719403,
+          "widest_return": 0.3789051927994741,
+          "widest_headroom": {
+            "absolute_gap": 0.22067089747246615,
+            "gap_fraction_of_oracle": 0.36804485878077614,
+            "uplift_fraction_of_baseline": 0.5823907976612255
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.5801200262308033,
+          "best_constant_headroom": {
+            "absolute_gap": 0.019456064041136978,
+            "gap_fraction_of_oracle": 0.03244969964081223,
+            "uplift_fraction_of_baseline": 0.0335379975891339
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 10,
+          "oracle_return": 0.994552357470927,
+          "widest_return": 0.6222795578397753,
+          "widest_headroom": {
+            "absolute_gap": 0.3722727996311517,
+            "gap_fraction_of_oracle": 0.3743119171501577,
+            "uplift_fraction_of_baseline": 0.5982404450557326
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 0.9075257571947364,
+          "best_constant_headroom": {
+            "absolute_gap": 0.08702660027619058,
+            "gap_fraction_of_oracle": 0.087503286903359,
+            "uplift_fraction_of_baseline": 0.0958943584644909
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 25,
+          "oracle_return": 1.6142164354709243,
+          "widest_return": 0.9017107721015645,
+          "widest_headroom": {
+            "absolute_gap": 0.7125056633693598,
+            "gap_fraction_of_oracle": 0.4413941326037215,
+            "uplift_fraction_of_baseline": 0.7901709566014883
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 1.1622810623699362,
+          "best_constant_headroom": {
+            "absolute_gap": 0.4519353731009881,
+            "gap_fraction_of_oracle": 0.27997198093770026,
+            "uplift_fraction_of_baseline": 0.38883484187505757
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "horizon": 50,
+          "oracle_return": 1.9643709553620579,
+          "widest_return": 0.8912926341304588,
+          "widest_headroom": {
+            "absolute_gap": 1.073078321231599,
+            "gap_fraction_of_oracle": 0.5462707124143044,
+            "uplift_fraction_of_baseline": 1.2039573537803212
+          },
+          "best_constant_ids": [
+            4
+          ],
+          "best_constant_return": 1.085050103556015,
+          "best_constant_headroom": {
+            "absolute_gap": 0.8793208518060429,
+            "gap_fraction_of_oracle": 0.44763482651064407,
+            "uplift_fraction_of_baseline": 0.8103965419884858
+          },
+          "optimal_ids_at_rival_inventory_zero": {
+            "-2": [
+              0,
+              1,
+              2
+            ],
+            "-1": [
+              2
+            ],
+            "0": [
+              4
+            ],
+            "1": [
+              6
+            ],
+            "2": [
+              0,
+              3,
+              6
+            ]
+          }
+        }
+      ],
+      "scenario_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5"
+    }
+  ]
+}
