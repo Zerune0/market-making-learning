@@ -1,0 +1,2 @@
+# Runtime and unittest checks use Python 3.13 standard library only.
+# No third-party dependencies; intentionally no numerical/model libraries.
