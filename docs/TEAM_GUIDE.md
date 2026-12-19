@@ -1,4 +1,4 @@
-# QD team setup and daily workflow (Mac / Windows)
+# market-making-learning team setup and daily workflow (Mac / Windows)
 
 Use GitHub Desktop for Git. Use a terminal only for Python and Conda commands. The research README remains the source for the research design.
 
@@ -12,9 +12,9 @@ Use GitHub Desktop for Git. Use a terminal only for Python and Conda commands. T
 
 ## 1. Install tools and access the repository
 
-Install GitHub Desktop, VS Code, and Miniconda from their official websites. In VS Code, install Microsoft's Python and Jupyter extensions. Sign in to GitHub Desktop with the GitHub account invited to QD; accept the invitation if still pending.
+Install GitHub Desktop, VS Code, and Miniconda from their official websites. In VS Code, install Microsoft's Python and Jupyter extensions. Sign in to GitHub Desktop with the GitHub account invited to market-making-learning; accept the invitation if still pending.
 
-**Expected Result:** You can open the private repository https://github.com/Zerune0/QD while signed in.
+**Expected Result:** You can open the private repository https://github.com/Zerune0/market-making-learning while signed in.
 
 Mac: choose the Miniconda installer matching Apple Silicon or Intel. Windows: use the Windows installer; open Miniconda/Anaconda Prompt for the commands below. Mac: use Terminal after reopening it following installation.
 
@@ -28,28 +28,28 @@ conda --version
 
 ## 2. Clone once, or update your existing clone
 
-In Desktop: File → Clone Repository → URL → https://github.com/Zerune0/QD → choose a local folder → Clone. If you already have QD locally, use File → Add Local Repository instead of creating another copy.
+In Desktop: File → Clone Repository → URL → https://github.com/Zerune0/market-making-learning → choose a local folder → Clone. For an existing clone, including a folder still named `QD`, use File → Add Local Repository. In Repository Settings → Remote, verify that the primary remote points to `https://github.com/Zerune0/market-making-learning.git`. Keep the local folder name.
 
 Before switching branches, save and commit your existing work on its current task branch. If Desktop asks about moving changes, keep them on their original branch. Do not discard changes to make the prompt disappear.
 
 Select main in Current Branch. Click Fetch origin, then Pull origin if offered. Choose Repository → Open in Visual Studio Code (configure the external editor in Desktop settings if needed).
 
-**Expected Result:** Current Repository is QD, Current Branch is main, and Desktop offers Fetch origin with no pending pull. VS Code shows README.md, requirements.txt, pyproject.toml, src, tests, data, notebooks, results, and .github/workflows/python-ci.yml.
+**Expected Result:** Current Repository points to market-making-learning, Current Branch is main, and Desktop offers Fetch origin with no pending pull. VS Code shows README.md, requirements.txt, pyproject.toml, src, tests, data, notebooks, results, and .github/workflows/python-ci.yml.
 
 ## 3. Create the shared Python environment
 
-Open the terminal described in Step 1. Change into your local QD folder. Replace the example path with the local path shown in Desktop → Repository → Show in Finder / Explorer.
+Open the terminal described in Step 1. Change into your local market-making-learning folder. Replace the example path with the local path shown in Desktop → Repository → Show in Finder / Explorer.
 
 Mac example:
 
 ~~~text
-cd "/Users/your-name/Documents/GitHub/QD"
+cd "/Users/your-name/Documents/GitHub/market-making-learning"
 ~~~
 
 Windows example (Miniconda/Anaconda Prompt):
 
 ~~~text
-cd /d "C:\Users\your-name\Documents\GitHub\QD"
+cd /d "C:\Users\your-name\Documents\GitHub\market-making-learning"
 ~~~
 
 **Expected Result:** The terminal is in the folder containing requirements.txt and pyproject.toml.
@@ -104,7 +104,7 @@ python -m ipykernel install --user --name qfc-research --display-name "Python (q
 
 **Expected Output:** Installed kernelspec qfc-research in a user Jupyter kernels folder.
 
-In VS Code, open the QD folder. Open the Command Palette (Mac: Cmd+Shift+P; Windows: Ctrl+Shift+P), choose Python: Select Interpreter, and select the qfc-research Python 3.13 interpreter. For each notebook, use Select Kernel → Python Environments / Jupyter Kernel and choose the same environment.
+In VS Code, open the market-making-learning folder. Open the Command Palette (Mac: Cmd+Shift+P; Windows: Ctrl+Shift+P), choose Python: Select Interpreter, and select the qfc-research Python 3.13 interpreter. For each notebook, use Select Kernel → Python Environments / Jupyter Kernel and choose the same environment.
 
 In a notebook cell, run:
 
@@ -117,13 +117,13 @@ print(sys.executable)
 
 **Expected Output:** Python 3.13.x and the qfc-research environment path. Selecting a VS Code interpreter alone does not verify the notebook kernel. Keep any scratch notebook uncommitted unless it belongs to the task.
 
-Optional browser notebooks: run python -m jupyterlab from the activated environment and QD folder.
+Optional browser notebooks: run python -m jupyterlab from the activated environment and market-making-learning folder.
 
 **Expected Result:** JupyterLab opens locally; select Python (qfc-research). Stop its server with Ctrl+C when finished. Do not share its token URL.
 
 ## 5. Run the same checks as CI
 
-From the QD root with qfc-research active:
+From the market-making-learning root with qfc-research active:
 
 ~~~text
 python -m pip check
@@ -140,11 +140,11 @@ If formatting fails, run python -m ruff format . on your task branch, inspect th
 
 ## 6. Start each task in Desktop
 
-Save/commit current work on its original branch. Switch to main → Fetch origin → Pull origin if offered → Branch → New Branch → `feature/ISSUE-short-task`. Example: feature/44-inventory-tests. Click Create Branch, then Publish branch.
+Save/commit current work on its original branch. Switch to main → Fetch origin → Pull origin if offered → Branch → New Branch → `feature/ISSUE-short-task`. Example: feature/44-agent-interface-stub. Click Create Branch, then Publish branch.
 
 **Expected Result:** Current Branch shows your new feature branch, based on updated main, and the branch appears on GitHub. Create a new branch for each task rather than reusing a merged branch.
 
-Put reusable code in src/qfc_research, tests in tests, exploratory notebooks in notebooks, inputs in data/raw or data/processed, and experiment outputs in results. Follow .gitignore and the team's data-sharing plan; ignored local files are not automatically shared.
+Use the existing `src/qd2` package for market-making modules. Keep the existing `src/qfc_research` package intact. Put tests in `tests`, exploratory notebooks in `notebooks`, inputs in `data/raw` or `data/processed`, and experiment outputs in `results`. Follow .gitignore and the team's data-sharing plan; ignored local files are not automatically shared.
 
 **Expected Result:** The task changes only relevant files and has tests appropriate to its behavior. Existing research content is preserved.
 

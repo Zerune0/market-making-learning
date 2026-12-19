@@ -7,7 +7,7 @@ At each discrete time step $t$, at most one unit customer order (buy or sell) ar
 
 Let $m_{i,t} \in \{0, 1\}$ denote whether Dealer $i$ is **available** (unmasked) on the active customer order side at step $t$, and let $\mathcal{C}_t = \{i \in \{1, 2\} : m_{i,t} = 1\}$ be the active dealer choice set. The customer chooses among the available dealers in $\mathcal{C}_t$ and the **outside option (`no_trade`)**, which always remains available.
 
-We model this discrete decision via an **inventory-constrained multinomial logit (MNL)** choice model. Conditional on a customer arrival opportunity, an available dealer $i \in \mathcal{C}_t$ with active-side quote offset $\delta_{i,t}$ yields latent utility $U_{i,t} = \alpha - \beta \delta_{i,t} + \varepsilon_{i,t}$, while the outside option yields $U_{0,t} = \varepsilon_{0,t}$ (normalized to zero mean):
+We model this discrete decision via an **inventory-constrained multinomial logit (MNL)** choice model. Conditional on a customer arrival opportunity, an available dealer $i \in \mathcal{C}_t$ with active-side quote offset $\delta_{i,t}$ yields latent utility $U_{i,t} = \alpha - \beta \delta_{i,t} + \varepsilon_{i,t}$, while the outside option yields $U_{0,t} = \varepsilon_{0,t}$ (outside deterministic utility normalized to zero):
 
 $$P(y_t = i \mid \delta_{1,t}, \delta_{2,t}, m_{1,t}, m_{2,t}) = \frac{m_{i,t} \exp(\alpha - \beta \delta_{i,t})}{1 + \sum_{j \in \{1, 2\}} m_{j,t} \exp(\alpha - \beta \delta_{j,t})}, \quad i \in \{1, 2\}$$
 
@@ -19,7 +19,7 @@ $$P(y_t = 0 \mid \delta_{1,t}, \delta_{2,t}, m_{1,t}, m_{2,t}) = \frac{1}{1 + \s
 
 ### No Arrival vs. Rejected Trading Opportunity
 It is critical to separate two events that both result in zero inventory change:
-- **No arrival (`no_arrival`):** No customer entered the market during step $t$. No choice occurred, so this observation carries zero information about $(\alpha, \beta)$ and is excluded from the conditional fill likelihood.
+- **No arrival (`opportunity_occurred = false`):** No customer entered the market during step $t$. No choice occurred, so this observation carries zero information about $(\alpha, \beta)$ and is excluded from the conditional fill likelihood.
 - **Rejected trading opportunity (`no_trade`):** A customer arrived, observed the unmasked quotes in $\mathcal{C}_t$, and chose the outside option. This is an informative observation ($y_t = 0$) included in estimation whenever $|\mathcal{C}_t| \ge 1$.
 
 *(Note: $P(y_t = i \mid \cdot)$ is a discrete-step conditional fill probability given an opportunity, not a continuous-time Poisson arrival intensity.)*
@@ -27,36 +27,39 @@ It is critical to separate two events that both result in zero inventory change:
 ---
 
 ## 2. Parameter Identifiability and Required Exploration
-- **Identifiable parameters:** When unmasked quotes $\delta_{1,t}, \delta_{2,t}$ vary across the 3 discrete quote offsets per side and arrival opportunities are separated from `no_arrival`, both $\alpha$ (pinned down by the overall `no_trade` share) and $\beta$ (pinned down by how fill shares shift across spread levels and between single-dealer vs. two-dealer choice sets) are jointly identifiable.
+- **Identifiable parameters:** With informative choices against the outside option, the log odds against the outside option at offset $d$ are $\alpha-\beta d$. Separating intercept and slope requires distinct active offsets. Finite samples can still lack variation in outcomes.
 - **Confounded regimes:**
-  1. *Zero / near-zero quote variation:* If available dealers play nearly constant quotes (e.g., $\delta_{1,t} \approx \delta_{2,t} \approx \bar{\delta}$), the data only identifies the single composite scalar $\alpha - \beta \bar{\delta}$; $\alpha$ and $\beta$ cannot be separated.
+  1. *Zero / near-zero quote variation:* If available dealers play nearly constant quotes (e.g., $\delta_{1,t} \approx \delta_{2,t} \approx \bar{\delta}$), with exactly one offset the data identify only the composite scalar $\alpha - \beta \bar{\delta}$; $\alpha$ and $\beta$ cannot be separated. Nearly equal offsets make separation imprecise.
   2. *Unobserved rival quotes or missing action masks:* Estimating fills without knowing $\delta_{2,t}$ or without knowing when $m_{2,t} = 0$ mis-specifies the denominator and causes omitted-variable / choice-set bias whenever inventory boundaries are reached.
-  3. *Conflating `no_arrival` with `no_trade`:* Treating `no_arrival` periods as `no_trade` biases $\alpha$ downward.
-- **Exploration requirement:** To recover $(\alpha, \beta)$ online without true simulator parameters, the agent must execute exploratory quote variation across all feasible unmasked offsets (aligned with Team B's external exploration schedule) so the estimation buffer covers diverse $(\delta_1, \delta_2)$ pairs.
+  3. *Conflating missing opportunities with `no_trade`:* Treating no-arrival periods as `no_trade` adds spurious rejections and can distort both coefficients.
+- **Exploration requirement:** Use the shared exploration schedule to cover the feasible active offsets. Record their distribution and flag insufficient variation before interpreting a fit.
 
 ---
 
-## 3. Shared Environment Consistency & Post-Action Data Schema (Teams A & B)
-In coordination with Teams A and B, our estimation pipeline relies on four shared environment invariants:
-1. **Post-action quote observability:** Both dealers submit quotes simultaneously, and both dealers' realized bid/ask offsets $(\delta_{1,t}, \delta_{2,t})$ are revealed and logged after each step $t$.
-2. **Explicit separation of `no_arrival` vs. `no_trade`:** The environment logs `opportunity_occurred` separately from `outcome` so `no_arrival` steps are cleanly filtered out of the conditional fill likelihood.
-3. **Consistent inventory bounds & action masks:** Inventory limits $-2 \le q_{i,t} \le 2$ and side-specific action masks $(m_{i,t}^{\text{bid}}, m_{i,t}^{\text{ask}})$ are defined identically across Team A's environment, Team B's runner, and Team C's planner.
+## 3. Shared environment and feedback fields
+
+The [A2 contract](agent_api.md) defines the JSON representation. Unit tests cover the shared examples and the B2 stub. The real simulator is still pending.
+
+1. **Quote observability:** Submit both actions before revealing any current quotes. Both realized quotes become visible after execution.
+2. **Arrival and rejection:** With no arrival, `opportunity_occurred` is false and both `order_side` and `outcome` are null. When a customer arrives and rejects all quotes, `outcome` is `no_trade`.
+3. **Inventory limits:** Each dealer supplies two public side flags. All nine IDs stay legal before the horizon. A disabled side has a null executable price.
 4. **Strict no-leakage estimation:** The estimator uses **only** post-action observable records—never hidden simulator parameters $(\alpha_{\text{true}}, \beta_{\text{true}}, p_{\text{arr, true}})$ or unrevealed pre-step rival quotes.
 
 | Field Name | Description |
 | :--- | :--- |
-| `step_t` / `timestamp` | Discrete period index $t$ and horizon time remaining $T - t$. |
-| `opportunity_occurred` | Boolean indicating whether a customer order arrived (`True`) or `no_arrival` (`False`). |
-| `order_side` | Customer order direction (`buy` or `sell`, or `none` if `no_arrival`). |
-| `shared_state` | Public inventories $(q_{1,t}, q_{2,t}) \in \{-2, -1, 0, 1, 2\}^2$ and reference price $S_t$. |
+| `step_t` | Zero-based period before execution. Remaining decisions are in `shared_state.time_remaining`. |
+| `opportunity_occurred` | Boolean, true when a customer arrives and false otherwise. |
+| `order_side` | Customer direction `buy` or `sell`, or null on no arrival. |
+| `shared_state` | Pre-trade `inventories`, `time_remaining` and `reference_price`. |
 | `action_masks` | Boolean masks $(m_{1,t}^{\text{bid}}, m_{1,t}^{\text{ask}}, m_{2,t}^{\text{bid}}, m_{2,t}^{\text{ask}})$ enforcing $-2 \le q_{i,t} \le 2$. |
 | `realized_quotes` | Both dealers' chosen bid and ask offsets $(\delta_{1,t}, \delta_{2,t})$, revealed **after** simultaneous actions. |
-| `outcome` | Observed execution result: `dealer_1`, `dealer_2`, or `no_trade` (defined when `opportunity_occurred == True`). |
+| `joint_action` | Both submitted IDs, revealed only after both dealers have acted. |
+| `outcome` | Mathematical dealer 1 maps to `dealer_0`, dealer 2 to `dealer_1`, and outside option 0 to `no_trade`. No arrival has a null outcome. |
 
 ### A/B Interface Coordination
-- **Team A alignment (PR #81 / `docs/design/environment.md`):** Confirmed that Team A's environment design exposes both dealers' realized quotes/offsets after simultaneous actions, logs `no_arrival` separately from `no_trade`, enforces inventory limits $-2 \le q \le 2$ by disabling infeasible quote sides, and uses a deterministic 9-action ID space.
-- **Team B compatibility:** The post-action transition record (`shared_state`, `action_masks`, `realized_quotes`, `outcome`) uses the exact observable state/action fields consumed by Team B's Q-learning runner without requiring any hidden simulator parameters.
-- **Remaining open interface detail:** Confirming whether the simulator emits an explicit boolean `action_mask` alongside the 9 action IDs at boundary states ($q = \pm 2$) or derives it deterministically from $q$ (tracked as a pending item for P1-A2 in PR #81).
+- A2 records the pre-trade side flags in `action_masks`. Apply them before the MNL normalization. Do not infer availability from the submitted ID or from the next state.
+- Agent input is the shared `StepResult` after execution. `audit_only` and the simulator configuration remain outside the agent. The B2 stub compatibility test covers both seats.
+- The opponent estimator counts the rival’s submitted ID at every completed training step. The conditional fill fit uses the narrower sample defined below.
 
 ---
 
@@ -69,13 +72,13 @@ where $\delta_t = (\delta_{1,t}, \delta_{2,t})$, $m_t = (m_{1,t}, m_{2,t})$, and
 
 ### How Action Masks Affect the MLE Likelihood
 1. **Dynamic denominator adjustment:** At each step $t \in \mathcal{T}_{\text{est}}$, the log-sum-exp normalizer $\log\left(1 + m_{1,t} e^{\alpha - \beta \delta_{1,t}} + m_{2,t} e^{\alpha - \beta \delta_{2,t}}\right)$ includes **only** the unmasked dealer(s), preventing masked boundary states from artificially depressing estimated fill probabilities.
-2. **Zero-information degenerate steps excluded:** If both dealers are simultaneously at opposing boundaries such that $m_{1,t} = m_{2,t} = 0$ on the arriving order side, then $P_0 = 1$ regardless of $(\alpha, \beta)$ ($\log P_0 = 0$), contributing zero gradient to the likelihood and cleanly excluding degenerate steps from $\mathcal{T}_{\text{est}}$.
-3. **Single-dealer boundary identification:** Steps where one dealer is masked ($m_{2,t} = 0, m_{1,t} = 1$) remain in $\mathcal{T}_{\text{est}}$ as valid binary-logit observations that directly help identify $(\alpha, \beta)$ without rival quote confounding.
+2. **Same and opposite limits:** A customer buy cannot execute at inventories (−2, −2), where both asks are disabled. A customer sell cannot execute at (+2, +2), where both bids are disabled. In these cases the outside option has probability one. Count the arrival but skip it in the conditional fit. At (−2, +2) or (+2, −2), exactly one dealer is available for each direction. Keep that observation, including any rejection.
+3. **One active dealer:** A single available quote gives a binary choice against the outside option. Separating intercept and slope still requires variation in active offsets across observations.
 
-*(Online updates recompute $\hat{\theta}_t$ from observed interaction histories; they do not perform synchronous counterfactual updates across unvisited states.)*
+The expression above is the data likelihood. The [reference estimator](model_planner.md) adds a quadratic penalty and uses counts of observed outcomes. No unchosen actions receive counterfactual observations.
 
 ### Known Limitations
 1. **Parametric specification:** Assumes linear utility in spread offsets and symmetric $\beta$ across both dealers and order sides; if the true simulator uses non-linear fill curves or side-asymmetric sensitivities, MLE estimates represent a best parametric projection.
-2. **Cold-start variance:** Early in an episode before sufficient exploratory quote variation accumulates, $\hat{\theta}_t$ may have high variance or weak identifiability, requiring a regularized prior or fallback rule (specified in P1-C2 / P1-C3).
+2. **Cold start:** Early in training, limited variation can make estimation unreliable. Retain history across episodes and use the documented prior or last accepted fit until the next usable fit.
 3. **Separate arrival estimation:** Because the conditional MNL model conditions on `opportunity_occurred == True`, estimating unconditional transition probabilities for dynamic planning requires separately tracking the empirical arrival rate $\hat{p}_{\text{arr}}$.
 4. **No novelty claim:** Standard MNL discrete-choice MLE combined with dynamic programming is an established structural benchmark used here solely for a controlled comparison against tabular Q-learning.

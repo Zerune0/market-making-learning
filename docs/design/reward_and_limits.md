@@ -353,12 +353,12 @@ compare every fixture reward with C2's `realized_reward`, exercise every
 inventory/action pair's normalized masked choice probabilities, reject forced
 illegal fills and verify replay/discounting and reference-price shifts.
 
-Measured validation on Python 3.13.5: all 17 cases and debug replay pass;
+Original P1-A3 checks on Python 3.13.5: all 17 cases and debug replay pass;
 54 repository tests pass; Ruff lint/format checks pass. C's default agent rejects
 both unapproved configs, while its explicit fixture mode accepts their public
 subsets. This is fixture and exact fixed-opponent reference-code evidence, not an executed real
 simulator, Q-learning run, all-pairing smoke test, training reproduction or formal
-correctness proof. B2's separate API alignment remains an integration dependency.
+correctness proof. B2 fixture compatibility was checked at `f215fe5`. Real-simulator compatibility and parameter approval remain pending.
 
 ## 8. Exact proposal identity and acceptance still needed
 

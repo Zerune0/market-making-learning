@@ -4,7 +4,7 @@
 
 **Status.** Draft for A/B review, written against the **P1-A2 contract `1.0.0-draft.1`** (issue #28, `approved_for_integration = false`) and the **P1-B1 Q-learning design** (issue #12). Nothing here claims A, B or C approval; open items are listed in §0.3 and §7.
 
-**Companion code.** `docs/design/planner_reference.py` is a self-testing reference implementation. Run `python docs/design/planner_reference.py docs/examples/step_example.json` (or `python -m pytest docs/design/planner_reference.py`). It implements the planner twice (a scalar loop and vectorized tensors) and asserts that they agree, that every number quoted in §3–§4 is reproduced, and that its agent ingests both A2 example packets (rewards, next-state keys and the expected C view). It is a reference for review, not integration evidence: it has not been run against B's real stub or A's real simulator.
+**Companion code.** `docs/design/planner_reference.py` is a self-testing reference implementation. Run `python docs/design/planner_reference.py docs/examples/step_example.json` (or `python -m pytest docs/design/planner_reference.py`). It implements the planner twice (a scalar loop and vectorized tensors) and asserts that they agree, that every number quoted in §3–§4 is reproduced, and that its agent ingests both A2 example packets (rewards, next-state keys and the expected C view). The B2 fixture test in `tests/test_agent_stub.py` exercises both seats with this planner. Real-simulator integration and trained-policy evaluation are still pending.
 
 ---
 
@@ -82,7 +82,7 @@ $$\ell_{\text{reg}}(\alpha,\beta)=\sum_{\tau\in\mathcal T_{\text{est}}}\log P(y_
 
 ### 1.4 Prior, sparse data and solver-failure fallback
 
-**Prior.** $(\alpha_0,\beta_0)=(0,\,1.0)$ is a weakly informative placeholder for P1-A3/C to set. The earlier draft used $(0,0.5)$, which coincides exactly with the packet's private `simulator_truth` (`fill_intercept` 0, `fill_sensitivity` 0.5); a prior equal to hidden truth would flatter the planner, so it has been changed. The prior must be chosen without reference to simulator truth.
+**Default prior for the reference code.** With public grid endpoints $d_{min}$ and $d_{max}$, set $\alpha_0=0$ and $\beta_0=\log(2)/(d_{max}-d_{min})$. This assumes the odds of choosing that dealer relative to the outside option halve from the narrowest to the widest quote. On [1, 2, 3] the slope is about 0.3466. This scale convention uses only public offsets. It is a modeling assumption subject to review before the pilots. The previous placeholder (0, 1) happened to match both private coefficients in the revised base proposal. The earlier reference examples still use their separate illustrative parameters. Record any explicit override and its rationale before inspecting pilot outcomes. Rebuild model checkpoints if the prior changes.
 
 A new fit is **accepted** only if all of: $|\mathcal T_{\text{est}}|\ge N_{\min}$ (default $20$); at least two distinct active offsets were observed (otherwise $\alpha$ and $\beta$ are not separately identified); the solver converged; $\hat\beta\in[0.05,10]$ and $|\hat\alpha|\le5$.
 
@@ -320,7 +320,7 @@ class PlannerAgent:
         K_fit=25,
         N_min=20,
         lam_reg=1e-2,
-        prior=(0.0, 1.0),
+        prior=None,  # computed from public offsets at reset unless explicitly supplied
         kappa=0.5,
         zeta=0.99,
         beta_bounds=(0.05, 10.0),
@@ -429,4 +429,4 @@ act(obs):
 | No exactness promise for the opponent approximation | §2.3, §5.3 | Doc review |
 | Dynamic differs from myopic | Example B | Asserted: myopic id $0$, dynamic id $3$ |
 
-**Still pending (not claimed here):** parity of $Q_h$ with B's converged Q-table on a stationary rival (compare effective groups, not raw alias ids); a run against A's real simulator and B's real stub; confirmation of A4 and of the P1-A3 parameters. The numbers in this document use the A2 fixture economics and illustrative fill parameters; none are experimental results.
+**Remaining checks.** Compare effective action groups against B’s learned table on a stationary rival, run both learners with A’s real simulator, and record approval of the price assumptions and P1-A3 parameters. The examples above use fixture economics and illustrative fill parameters. They provide no experimental results.

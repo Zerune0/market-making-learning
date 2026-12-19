@@ -1,6 +1,6 @@
 # P1-A2: Shared environment and agent contract
 
-Contract version: **1.0.0-draft.1**. Status: C design confirmation recorded; B review and implementation checks pending;
+Contract version **1.0.0-draft.1**. C confirmed the design. Fixture checks pass on B’s machine. B’s formal interface review and real-simulator integration remain pending.
 **approved_for_integration = false**. Related issue: #28.
 
 This reconciles the following actual artifacts, not just their issue descriptions:
@@ -11,21 +11,21 @@ This reconciles the following actual artifacts, not just their issue description
 - C: [P1-C1 fill-model/data requirements on upstream main](https://github.com/Zerune0/market-making-learning/blob/2a395344f1af1303ff72e3413891e690931cbb20/docs/design/fill_model_draft.md).
 
 The companion `docs/examples/step_example.json` supplies two complete packets
-with independent expected B/C views. Tests read those packets directly; they do
-not demonstrate that B's real stub or C's real planner already accepts them.
+with independent expected B/C views. `tests/test_agent_stub.py` exercises the B2 stub
+and C’s reference planner from both seats. These checks cover example packets only.
 P1-A3 still owns parameter approval and frozen accounting fixtures.
 
 ## 1. Decisions reconciled for this proposed version
 
 | Requirement | Shared resolution | Review status |
 | --- | --- | --- |
-| A's global dealer order versus B's self/opponent state | Global string IDs `dealer_0`, `dealer_1`; per-agent observations identify the recipient and put its inventory first. | C confirms IDs/signature alignment; B review and implementation checks pending |
-| C's mathematical dealers 1,2 and outside category 0 | Map C dealer 1 -> `dealer_0`, C dealer 2 -> `dealer_1`, and C outcome 0 -> `no_trade`. | C confirms feedback design; adapter check pending |
+| A's global dealer order versus B's self/opponent state | Global string IDs `dealer_0`, `dealer_1`; per-agent observations identify the recipient and put its inventory first. | C confirms IDs/signature alignment; B review pending, example checks passed |
+| C's mathematical dealers 1,2 and outside category 0 | Map C dealer 1 -> `dealer_0`, C dealer 2 -> `dealer_1`, and C outcome 0 -> `no_trade`. | C confirms feedback design; example adapter checked |
 | Side availability versus nine action IDs | Explicit bid/ask side masks plus all nine legal IDs before terminal; disabled-side aliases retained. | C confirmed; B review pending |
-| C's pre-trade data versus A's next-state output | Feedback retains pre-trade `shared_state`, `action_masks` and offset/price quote records; next observations are separate. | C confirmed; B review and consumer checks pending |
-| Arrival versus outside rejection | Boolean opportunity, customer-side direction, and nullable categorical outcome are separate fields. | C confirmed; adapter check pending |
+| C's pre-trade data versus A's next-state output | Feedback retains pre-trade `shared_state`, `action_masks` and offset/price quote records; next observations are separate. | C confirmed; B review pending, example checks passed |
+| Arrival versus outside rejection | Boolean opportunity, customer-side direction, and nullable categorical outcome are separate fields. | C confirmed; example adapter checked |
 | Terminal reward versus liquidation | Environment returns final penalized reward once; terminal masks are empty and bootstrap is zero. | C confirms DP reward timing; B review pending |
-| Rival-action observability | Mode F reveals both submitted actions and quotes after every completed step. | C confirmed; consumer checks pending |
+| Rival-action observability | Mode F reveals both submitted actions and quotes after every completed step. | C confirmed; example consumers checked |
 | Independent random streams | Four environment streams and separate per-agent streams. | Generator and seed derivation pending B confirmation |
 
 C's confirmations come from the review feedback relayed by A, recorded in
@@ -109,7 +109,7 @@ increments remove the last term in expectation.
 Zero mean alone does not establish state sufficiency if fills, costs or the
 opponent policy depend on absolute price. An adapting or history-dependent
 opponent still requires the planner's stated approximation limits. B's
-state-interface confirmation and executable compatibility checks remain pending.
+state-interface confirmation and a real-simulator check remain pending.
 No pre-action observation contains current joint quotes, outcomes or hidden truth.
 
 ## 4. Actions, side masks and aliases
@@ -133,10 +133,10 @@ exploration over nine IDs gives each effective boundary quote probability 1/3;
 greedy policies can still differ because alias Q values differ. B must log both
 ID-level coverage and separately labeled effective-group coverage. C aggregates
 opponent action probabilities over equivalent effects when constructing transitions.
-C confirms this nine-ID convention and will aggregate boundary opponent counts
-by the effective side groups in `docs/design/model_planner.md` in PR #83.
-Its documentation and implementation alignment remain pending. B's confirmation
-is also pending. Changing the rule requires a new mask/contract version and
+C’s reference implementation aggregates boundary opponent counts by effective
+side group as described in `docs/design/model_planner.md`. B’s stub reports both
+raw IDs and effective groups. Formal B confirmation of the integration rule
+is pending. Changing the rule requires a new mask/contract version and
 explicit B/C agreement.
 
 Disabled sides are excluded before choice normalization. Record chosen offsets
@@ -144,8 +144,8 @@ even for disabled sides, but their executable absolute prices are null, not zero
 or infinity. C must apply the masks, not treat those offsets as available quotes.
 An empty nonterminal legal-ID list is an error. Both asks are disabled only at
 (-2,-2), and both bids only at (+2,+2); opposing boundaries leave one dealer
-available on each customer side. This corrects the opposing-boundary sentence
-in C1 section 4 without changing C's source document in this PR.
+available on each customer side. The C1 fill draft uses the same convention
+in [section 4](fill_model_draft.md).
 
 ## 5. Step result and post-action feedback
 
@@ -271,11 +271,11 @@ public-config `approved_for_integration` flags remain false.
 | Rival-action observability | C confirms Mode F: joint_action and realized_quotes are revealed after every completed step. |
 | Terminal reward timing | C confirms liquidation enters the final reward once, with planner boundary V_0 = 0. |
 | Boundary aliases | C confirms the nine-ID convention and effective side groups in section 4. B confirmation remains pending. |
-| Planner signatures and dealer IDs | C will align reset/act/update and dealer_0/dealer_1 in PR #83. Completion is pending. |
-| Boundary opponent counts | C will aggregate counts by effective side group in PR #83. Completion is pending. |
-| Reference-price state reduction | C confirms the reduction under the assumptions in section 3. B confirmation and implementation checks remain pending. |
-| B consumes the example | Pending actual stub check and B review. |
-| C consumes the example | Pending actual estimator/planner adapter check. |
+| Planner signatures and dealer IDs | PR #83 implements reset/act/update. B2 exercises the two dealer identities. |
+| Boundary opponent counts | The reference planner aggregates aliases by effective group. The reference suite checks this mapping. |
+| Reference-price state reduction | C confirms the reduction under the assumptions in section 3. B confirmation and real-simulator checks remain pending. |
+| B consumes the example | `test_a2_examples_both_dealers` passes on the B Mac at `f215fe5`. Formal B review remains separate. |
+| C consumes the example | `test_c_planner_consumes_b2_packets_both_seats` and the C example adapter pass on the same Mac. C’s own machine result remains pending. |
 | Experimental parameters | Horizon, gamma, fees, inventory penalty and liquidation parameters remain subject to P1-A3 approval. Example numbers are not experimental defaults. |
 | Random streams and truncation | Exact seed derivation and any completed-transition truncation policy remain pending. |
 | Final integration approval | Pending remaining reviews and executable compatibility checks. approved_for_integration remains false. |
@@ -285,9 +285,9 @@ approved_for_integration=true. Breaking field, identity or mask changes require
 a new version and regenerated examples. This revision records scoped review
 and clarifies assumptions without changing learner packet fields or arithmetic.
 
-The existing simulator draft PR #79 uses a different result shape, a single
-environment RNG and different feedback field names. It must be adapted after
-review; this P1-A2 document does not certify or modify it. Its earlier
-agent_api.md must be reconciled with this document before merging both branches.
+PR #79 was closed without merging. Its simulator draft uses a different result shape,
+a single environment RNG and different feedback names. Before reusing it, adapt
+these interfaces to A2 and run the real-simulator checks from P2.
+
 No learned policies, production outputs, model estimates or literature claims
 are validated by this contract exercise.

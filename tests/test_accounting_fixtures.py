@@ -268,3 +268,143 @@ def test_proposal_identity_detects_changed_literal_expectation():
     assert updated["parameter_fingerprints"] == original["parameter_fingerprints"]
     assert updated["fixture_fingerprint"] != original["fixture_fingerprint"]
     assert updated["proposal_fingerprint"] != original["proposal_fingerprint"]
+
+
+def _reset_planner(agent, cfg):
+    agent.reset(
+        dealer_id="dealer_0",
+        public_config=cfg,
+        seed_bundle={"greedy_tie_break": 7},
+        mode="training",
+    )
+
+
+def test_default_prior_uses_only_public_grid_and_resets():
+    import math
+
+    cfg = CONFIGS["configs/base.json"]["public_config"]
+    agent = PLANNER.PlannerAgent(allow_unapproved_fixture=True)
+    for offsets in ([1, 2, 3], [1, 3, 5]):
+        _reset_planner(agent, cfg | {"offsets": offsets})
+        a, b = agent.prior
+        assert a == 0 and b > 0
+        assert math.exp(-b * (offsets[-1] - offsets[0])) == pytest.approx(0.5)
+        assert agent.get_diagnostics()["fill_sensitivity_hat"] == b
+    custom = PLANNER.PlannerAgent(prior=(0.2, 0.8), allow_unapproved_fixture=True)
+    _reset_planner(custom, cfg)
+    assert custom.prior == (0.2, 0.8)
+    # Approved-path unit test uses a copy only. No project approvals are implied.
+    _reset_planner(PLANNER.PlannerAgent(), cfg | {"approved_for_integration": True})
+    assert cfg["approved_for_integration"] is False
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"offsets": [1, 1, 3]},
+        {"offsets": [True, 2, 3]},
+        {"offset_units": "invalid"},
+        {"horizon": 0},
+        {"offsets": [1, 2, float("inf")]},
+        {"contract_version": "old"},
+        {"approved_for_integration": "false"},
+        {"fill_sensitivity": 1.0},
+        {"simulator_private": {}},
+    ],
+)
+def test_invalid_public_planner_config_is_rejected(change):
+    cfg = CONFIGS["configs/base.json"]["public_config"]
+    with pytest.raises(ValueError):
+        _reset_planner(
+            PLANNER.PlannerAgent(allow_unapproved_fixture=True), cfg | change
+        )
+
+
+def test_truncated_packet_does_not_change_model():
+    agent = PLANNER.PlannerAgent(allow_unapproved_fixture=True)
+    _reset_planner(agent, CONFIGS["configs/base.json"]["public_config"])
+    with pytest.raises(ValueError, match="truncation"):
+        agent.update(None, 0, {"truncated": True})
+    assert agent.n_steps == 0 and not agent.cells
+
+
+@pytest.mark.parametrize("q0,q1", list(itertools.product((-2, 2), repeat=2)))
+@pytest.mark.parametrize("order_side", ["buy", "sell"])
+def test_fill_sample_at_equal_and_opposite_limits(q0, q1, order_side):
+    cfg = CONFIGS["configs/debug.json"]["public_config"]
+    agent = PLANNER.PlannerAgent(allow_unapproved_fixture=True)
+    _reset_planner(agent, cfg)
+    inv = {"dealer_0": q0, "dealer_1": q1}
+    feedback = {
+        "shared_state": {"inventories": inv, "time_remaining": 3},
+        "joint_action": dict.fromkeys(inv, 0),
+        "action_masks": {d: {"bid": q < 2, "ask": q > -2} for d, q in inv.items()},
+        "realized_quotes": {d: {"bid_offset": 1, "ask_offset": 1} for d in inv},
+        "opportunity_occurred": True,
+        "order_side": order_side,
+        "outcome": "no_trade",
+    }
+    agent.update(None, 0, {"feedback": feedback, "terminal": False})
+    disabled_inventory = -2 if order_side == "buy" else 2
+    n = sum(q != disabled_inventory for q in (q0, q1))
+    assert agent.n_arr == 1
+    assert agent._cells_for_fit() == ([((1,) * n, None, 1)] if n else [])
+
+
+def test_learner_draft_matches_a2_mask_and_aliases():
+    draft = json.loads((ROOT / "configs/learner_draft.json").read_text())
+    actions = draft["actions"]
+    for config in CONFIGS.values():
+        public = config["public_config"]
+        assert actions["mask_contract_version"] == public["mask_policy_version"]
+    assert actions["terminal_legal_ids"] == []
+    assert actions["legal_ids_by_self_inventory"] == {
+        str(q): list(range(9)) for q in range(-2, 3)
+    }
+    assert [row["id"] for row in actions["enumeration"]] == list(range(9))
+    for row in actions["enumeration"]:
+        assert (row["bid_index"], row["ask_index"]) == divmod(row["id"], 3)
+    for q, active_index in [("-2", "bid_index"), ("2", "ask_index")]:
+        groups = actions["effective_groups_by_boundary"][q]
+        assert groups == [
+            [row["id"] for row in actions["enumeration"] if row[active_index] == i]
+            for i in range(3)
+        ]
+
+
+@pytest.mark.parametrize("ids", [[], [-1], [True], [9], [0, 0], [3, 1]])
+def test_planner_rejects_invalid_action_ids(ids):
+    agent = PLANNER.PlannerAgent(allow_unapproved_fixture=True)
+    _reset_planner(agent, CONFIGS["configs/debug.json"]["public_config"])
+    obs = PLANNER._obs(0, 0, 3, "dealer_0")
+    with pytest.raises(ValueError, match="legal action"):
+        agent.act(obs | {"legal_action_ids": ids})
+
+
+@pytest.mark.parametrize(
+    "arrival,side,winner",
+    [
+        (True, "buy", "dealer_1"),
+        (True, None, "no_trade"),
+        (True, "sell", None),
+        (False, None, "no_trade"),
+        ("false", None, None),
+    ],
+)
+def test_invalid_choice_is_rejected_before_counting(arrival, side, winner):
+    agent = PLANNER.PlannerAgent(allow_unapproved_fixture=True)
+    _reset_planner(agent, CONFIGS["configs/debug.json"]["public_config"])
+    feedback = {
+        "shared_state": {
+            "inventories": dict.fromkeys(PLANNER.DEALERS, -2),
+            "time_remaining": 3,
+        },
+        "joint_action": dict.fromkeys(PLANNER.DEALERS, 0),
+        "action_masks": {d: {"bid": True, "ask": False} for d in PLANNER.DEALERS},
+        "opportunity_occurred": arrival,
+        "order_side": side,
+        "outcome": winner,
+    }
+    with pytest.raises(ValueError):
+        agent.update(None, 0, {"feedback": feedback, "terminal": False})
+    assert agent.n_steps == agent.n_arr == 0 and not agent.cells

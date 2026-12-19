@@ -27,7 +27,7 @@ Effective boundary groups are reported separately, never substituted for ID coun
 
 ## Shared A2 API
 
-A2 **is present** on current main `25bf0dd` via PR #85. The stub now uses
+The A2 contract merged in PR #85. The B2 stub merged in PR #86 and uses
 `docs/design/agent_api.md` version `1.0.0-draft.1`:
 
 ```python
@@ -83,17 +83,15 @@ v1 random action example. Exact replay requires the same source/config/version.
 
 - B2 consumes both unchanged A2 example packets from both dealer identities;
   reward/key ownership and terminal cases are checked.
-- C's unchanged `PlannerAgent` consumes B2 packets from both seats, runs act and
+- C's reference `PlannerAgent` consumes B2 packets from both seats, runs act and
   update for three periods, and consumes A2 examples through its own adapter.
 - Audit exclusion, mutation isolation, legality, replay, boundary aliases,
   logging and original fixed-policy arithmetic have executable checks.
-- Full working-tree suite: 14 passed. C reference suite: 8 passed separately.
-- Actual committed main `25bf0dd` was tested in a separate temporary snapshot:
-  A2 example tests plus C reference tests: 14 passed, on this B machine only.
-- This B2 correction is **uncommitted**, based on B2 `642696e` plus main
-  `25bf0dd`. No shared committed revision contains the correction yet. Source
-  fingerprint and local validation are recorded in the machine CSV. A/C results
-  are unavailable. User commit and all three machine reruns remain necessary.
+- On Dec 20 the B Mac reproduced the saved CSV, JSONL and coverage files for
+  `f215fe5` with seeds 101 and 202. That revision passed 60 repository tests and 8
+  separate planner checks. See the [machine log](../../results/validation/three_machine_scaffold.csv).
+- Earlier uncommitted outputs are historical. A and C still need matching
+  results on the shared revision before anyone can claim a three-machine pass.
 
 A2's `approved_for_integration=false` remains unchanged; executable compatibility
 does not approve experimental parameters, production use or all team review gates.
