@@ -49,16 +49,22 @@ All three members read the core literature, write their module methods, review c
 
 ## Deliveries and schedule
 
-The [GitHub Project task table](https://github.com/users/Zerune0/projects/4/views/2) is the source of truth for assignments, dependencies and dates. Each row is a small usable delivery, with its deadline, assignee, reviewer and status visible in the table. Deliveries normally occur every 2–3 days; phases are not required to occupy a full calendar week. A, B and C have dependency-based deadlines rather than compulsory shared checkpoints. Start from available contracts/fixtures, share usable artifacts early, and wait only for inputs needed to finalize integration. The Project README contains the complete dated delivery schedule.
+The [GitHub Project task table](https://github.com/users/Zerune0/projects/4/views/2) is the source of truth for assignments, dependencies and dates. Each row is a small usable delivery, with its deadline, assignee, reviewer and status visible in the table. The four-week work period runs from **December 21, 2026 through January 17, 2027**. All 72 task records, owners and acceptance criteria remain in place. Completed work keeps its historical dates.
 
-- **Start:** November 11, 2026.
-- **Team pauses:** November 26–29 and December 10–20. December 21–22 is light restart/setup only. No delivery deadline on December 25 or January 1.
-- **By December 9:** demonstrate a runnable inventory environment, Q learner and estimated-transition dynamic planner; holiday work must not start these from zero.
-- **Main experiments:** target run completion by January 2, 2027, with January 3 for quality checks and reconciliation.
-- **Planned completion:** January 12, including report, slides, runnable code and independent reproduction.
-- **Protected contingency:** January 13–18, for unexpected failures and fixes only. **Hard final cutoff: January 18, before January 19.**
+**Read deadlines in the owner’s time zone.** A and C use Eastern time (America/New_York, UTC−5). B (Zerune0) uses Beijing time (Asia/Shanghai, UTC+8). Beijing is 13 hours ahead during these four weeks. Each open issue gives both clocks, the suggested start date and the times its inputs are expected in the owner’s zone. A file arriving overnight can be picked up the next workday. No deadlines fall on Dec 25 or Jan 1 in the owner’s zone.
 
-All dates and times use **America/New_York**. Team meetings are Wednesdays, **16:00–17:30 at Busch Student Center**, except during the agreed pause. Holiday venue and member availability require team confirmation. Meeting details are planning information, not a room reservation.
+| Dates | Deliveries and handoffs |
+|---|---|
+| Dec 21–27 | A confirms parameter decisions and releases simulator fixtures. B shares the stub and runner commands before collecting machine reports. C checks the papers, likelihood and oracle. Compare actual outputs on all three computers and combine measured costs. |
+| Dec 27–Jan 3 | Integrate the Q learner and estimated planner. Check both inventory modes, coverage, recovery and timing. Stage the restart from the validated P4 environment and model while B completes the forecast. |
+| Jan 3–6 | Run integrated pilots on all three pairings. On Jan 5 ET, C freezes the model by 10:00 and A verifies compatibility by 15:00. B checks approvals and capacity by **Jan 6, 12:00 Beijing (Jan 5, 23:00 ET)**. |
+| Jan 6–10 | Launch after approval. B releases completed batches, A audits each and C uses approved runs only. B hands off the complete manifest by **Jan 10, 12:00 Beijing (Jan 9, 23:00 ET)**. Report any retry changes by 20:00 Beijing on Jan 10. A locks the audit by 11:00 ET and C finishes primary estimates by 16:00 ET. |
+| Jan 10–13 | Prepare protocols and methods during earlier runs. Deliver diagnostics, B’s reproducibility candidate on Jan 12 Beijing and the complete report draft on Jan 13 ET. |
+| Jan 14–17 | A reproduces from the early candidate. C circulates the report and slides Jan 15 ET. B delivers the package by Jan 16, 20:00 Beijing, and A verifies it by Jan 16, 17:00 ET. C delivers by **Jan 17, 10:00 ET (23:00 Beijing)**. |
+
+Share usable drafts immediately. For same-day handoffs, review preliminary artifacts in advance and recheck changes at delivery. Approval and final claims require actual evidence.
+
+Wednesday check-ins fall on Dec 23 and 30 and Jan 6 and 13. The original 16:00–17:30 ET Busch Student Center slot is 05:00–06:30 the next day in Beijing. A and C can keep that slot and use B’s written update. For live discussion, a suggested alternative is 08:00–08:30 ET / 21:00–21:30 Beijing on the same Wednesday, subject to team availability. No meeting or room has been booked.
 
 ## Delivery and risk controls
 
@@ -66,7 +72,7 @@ A delivery must include a usable artifact, commit or result, an exact example or
 
 Before launching the main matrix, measure actual training, evaluation, estimation/planning and I/O time, peak memory and effective concurrency on available hardware. Forecast the initial three-pairing, two-exploration-level matrix of approximately 30 seeds per setting, including **at least 30% additional compute reserve** for failures/reruns. Thirty seeds is an initial budget, not a precision guarantee. Save checkpoints and failed/retried seed records; audit and analyze batches while runs continue.
 
-If the forecast does not fit, optimize implementation and reduce optional sweeps or extensions first. Do not silently shorten learning or remove inventory, required pairings or fairness controls. Keep January 13–18 free of routine work. Optional asymmetric fees and other extensions come after the main study and must not consume the protected buffer.
+If the forecast does not fit, optimize execution and remeasure on available machines. Report any remaining schedule conflict before launch. Preserve the full task list, learning budgets, inventory, required pairings and fairness controls. Keep optional extensions outside the main study. Reserve the end of January 16 and the morning of January 17 ET for corrections, export and delivery.
 
 ## Reproducibility and final outputs
 
