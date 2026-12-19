@@ -49,16 +49,20 @@ All three members read the core literature, write their module methods, review c
 
 ## Deliveries and schedule
 
-The [GitHub Project task table](https://github.com/users/Zerune0/projects/4/views/2) is the source of truth for assignments, dependencies and dates. Each row is a small usable delivery, with its deadline, assignee, reviewer and status visible in the table. Deliveries normally occur every 2–3 days; phases are not required to occupy a full calendar week. A, B and C have dependency-based deadlines rather than compulsory shared checkpoints. Start from available contracts/fixtures, share usable artifacts early, and wait only for inputs needed to finalize integration. The Project README contains the complete dated delivery schedule.
+The [GitHub Project task table](https://github.com/users/Zerune0/projects/4/views/2) is the source of truth for assignments, dependencies and dates. Each row is a small usable delivery, with its deadline, assignee, reviewer and status visible in the table. The four-week work period runs from **December 21, 2026 through January 17, 2027**. All 72 task records, assignments, reviews and acceptance criteria remain in place. Completed work keeps its original dates. The Project README lists the handoffs and the issue descriptions identify what can start independently.
 
-- **Start:** November 11, 2026.
-- **Team pauses:** November 26–29 and December 10–20. December 21–22 is light restart/setup only. No delivery deadline on December 25 or January 1.
-- **By December 9:** demonstrate a runnable inventory environment, Q learner and estimated-transition dynamic planner; holiday work must not start these from zero.
-- **Main experiments:** target run completion by January 2, 2027, with January 3 for quality checks and reconciliation.
-- **Planned completion:** January 12, including report, slides, runnable code and independent reproduction.
-- **Protected contingency:** January 13–18, for unexpected failures and fixes only. **Hard final cutoff: January 18, before January 19.**
+| Delivery window (ET) | Work and handoffs |
+|---|---|
+| Dec 21–26 | Check the shared parameters and three-machine setup. Build the simulator, runner and planner in parallel from the existing interface, then compare real fixtures and measure costs. |
+| Dec 27–Jan 2 | Integrate the Q learner and estimated-transition planner. Run inventory and no-inventory pilots and verify accounting, coverage, restart behavior and timing. |
+| Jan 3–5 | Recheck the saved baseline and run all three integrated pairings. C freezes the model on the tested configuration, A verifies compatibility and B records all three approvals by Jan 5 at 18:00. |
+| Jan 5–10 | Launch only after admission. B releases batches, A audits each and C analyzes approved runs. Target completion by Jan 9 at 18:00. Reserve Jan 10 morning for retries and reconciliation, then issue the validated results. |
+| Jan 11–13 | Deliver diagnostics, the reproducibility candidate on Jan 12 and the full report draft on Jan 13. Prepare scripts and draft methods during earlier runs. |
+| Jan 14–17 | Complete independent reproduction and reconcile corrections. Circulate the report and slides Jan 15. B releases the package and A signs off Jan 16. C integrates the approved outputs by **Jan 17 at 18:00 ET**. |
 
-All dates and times use **America/New_York**. Team meetings are Wednesdays, **16:00–17:30 at Busch Student Center**, except during the agreed pause. Holiday venue and member availability require team confirmation. Meeting details are planning information, not a room reservation.
+Start with available specifications, fixtures or versioned drafts. Share the first usable output immediately. A pending review does not block independent work. Final checks require the actual validated inputs. There are no delivery deadlines on December 25 or January 1.
+
+All dates and times use **America/New_York**. Wednesday meetings are planned for December 23 and 30 and January 6 and 13, **16:00–17:30 at Busch Student Center**. Confirm holiday venue and availability with the team. This schedule creates no room reservation.
 
 ## Delivery and risk controls
 
@@ -66,7 +70,7 @@ A delivery must include a usable artifact, commit or result, an exact example or
 
 Before launching the main matrix, measure actual training, evaluation, estimation/planning and I/O time, peak memory and effective concurrency on available hardware. Forecast the initial three-pairing, two-exploration-level matrix of approximately 30 seeds per setting, including **at least 30% additional compute reserve** for failures/reruns. Thirty seeds is an initial budget, not a precision guarantee. Save checkpoints and failed/retried seed records; audit and analyze batches while runs continue.
 
-If the forecast does not fit, optimize implementation and reduce optional sweeps or extensions first. Do not silently shorten learning or remove inventory, required pairings or fairness controls. Keep January 13–18 free of routine work. Optional asymmetric fees and other extensions come after the main study and must not consume the protected buffer.
+If the forecast does not fit, optimize execution and remeasure on available machines. Report any remaining schedule conflict before launch. Preserve the full task list, learning budgets, inventory, required pairings and fairness controls. Keep optional extensions outside the main study. Protect January 17 for final corrections, export and delivery.
 
 ## Reproducibility and final outputs
 
