@@ -1,7 +1,7 @@
 # P1-B2 scaffold setup
 
 Use Python **3.13.x**, matching existing CI/team setup; `.python-version` records
-this minor version. B locally verified 3.13.5. A/C agreement and installation on
+this minor version. B reran the shared fixture on 3.13.18. A/C agreement and installation on
 their own machines are not established by this delivery.
 
 This fixture and its core unittest checks require **zero third-party packages**.
@@ -39,13 +39,14 @@ python -m unittest discover -s tests -p test_agent_stub.py -v
 python -m pip check
 ```
 
-Each teammate must use the **same eventual user commit**, config and source
+Each teammate must use the **same shared revision**, config and source
 fingerprint, run these commands locally, and keep the generated three-row
 CSV/JSONL plus coverage. Record OS, Python patch, dependencies, machine ID,
 actions, masks, cash, inventories and rewards in
-`results/validation/three_machine_scaffold.csv`. Current B evidence is local
-uncommitted source, not a shared-commit validation. After the user commits,
-all three should rerun from that commit; do not invent its SHA now.
+`results/validation/three_machine_scaffold.csv`. The common B2 baseline is `f215fe5ade6f0ca2ba42b6711b1e92b9015a5eb9` (PR #86).
+The B Mac replay on Dec 20 matched all three saved outputs. A and C still need
+to run that revision with the same settings. For later revisions record a new
+set of results to keep versions separate.
 
 Compare discrete values exactly (including keys, flags, actions and masks).
 Compare cash/reference price/rewards with `abs_tol=1e-12`, `rel_tol=0`, declared
@@ -64,7 +65,8 @@ For full repository checks in the existing research environment:
 
 ## A2 review correction validation
 
-A2 and C reference are now merged on main `25bf0dd`. In the research environment:
+The shared baseline includes A2, the C reference and the merged B2 stub.
+In the research environment, run the main tests and the reference self-tests separately.
 
 ```sh
 python -m pytest -q
@@ -74,9 +76,8 @@ python -m ruff format --check .
 ```
 
 The first suite includes B2 consuming A2 examples and C consuming B2 packets
-from both dealer identities. The second runs C's unchanged reference self-tests.
-Results in the machine CSV distinguish committed-main evidence from uncommitted
-B2 correction evidence. Historical B2 v1 evidence is retained as historical only.
+from both dealer identities. The second runs C's reference self-tests.
+The machine CSV retains earlier local evidence for provenance. Compare only rows with a matching shared commit and configuration.
 The original arithmetic remains a fixed-ID-0 regression check; random policy
 quotes can legitimately change ledger values while the forced event schedule
 stays fixed. No across-machine pass is implied.

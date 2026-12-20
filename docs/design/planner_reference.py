@@ -17,6 +17,7 @@ or  python -m pytest planner_reference.py
 
 import copy
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -361,7 +362,7 @@ class PlannerAgent:
         K_fit=25,
         N_min=20,
         lam_reg=1e-2,
-        prior=(0.0, 1.0),
+        prior=None,
         kappa=0.5,
         zeta=0.99,
         beta_bounds=(0.05, 10.0),
@@ -370,7 +371,8 @@ class PlannerAgent:
         allow_unapproved_fixture=False,
     ):
         self.K_fit, self.N_min, self.lam_reg = K_fit, N_min, lam_reg
-        self.prior, self.kappa, self.zeta = tuple(prior), kappa, zeta
+        self._prior_override = None if prior is None else tuple(prior)
+        self.kappa, self.zeta = kappa, zeta
         self.beta_bounds, self.intercept_max = beta_bounds, intercept_max
         self.estimate_side_share = estimate_side_share
         self.allow_fixture = allow_unapproved_fixture
@@ -383,6 +385,18 @@ class PlannerAgent:
             raise ValueError("bad dealer_id or mode")
         self.dealer_id = dealer_id
         self.rival_id = DEALERS[1] if dealer_id == DEALERS[0] else DEALERS[0]
+        # Recompute on every reset. Only the public quote grid sets the default:
+        # the dealer/outside odds halve from the narrowest to the widest quote.
+        self.prior = self._prior_override
+        if self.prior is None:
+            offsets = cfg["offsets"]
+            self.prior = (0.0, math.log(2) / (offsets[-1] - offsets[0]))
+        if (
+            len(self.prior) != 2
+            or not all(math.isfinite(x) for x in self.prior)
+            or self.prior[1] <= 0
+        ):
+            raise ValueError("expected a finite prior with positive sensitivity")
         self.cfg, self.mode = cfg, mode
         self._rng = np.random.default_rng(seed_bundle["greedy_tie_break"])
         self.est = OpponentEstimator(cfg["horizon"], self.kappa, self.zeta)
@@ -410,6 +424,13 @@ class PlannerAgent:
         miss = [k for k in need if cfg.get(k) is None]
         if miss:
             raise ValueError(f"missing public config: {miss}")
+        if (
+            set(cfg) != set(FIXTURE_CONFIG)
+            or cfg["contract_version"] != FIXTURE_CONFIG["contract_version"]
+        ):
+            raise ValueError("expected only A2 public configuration fields and version")
+        if type(cfg["approved_for_integration"]) is not bool:
+            raise ValueError("approval must be a boolean")
         if not cfg["approved_for_integration"] and not self.allow_fixture:
             raise ValueError(
                 "config not approved_for_integration (fixture review only)"
@@ -419,10 +440,18 @@ class PlannerAgent:
             or cfg["liquidation_rule"] != LIQ_RULE
         ):
             raise ValueError("unsupported mask policy or liquidation rule")
+        if cfg["offset_units"] != FIXTURE_CONFIG["offset_units"]:
+            raise ValueError("unexpected quote units")
+        if type(cfg["horizon"]) is not int or cfg["horizon"] < 1:
+            raise ValueError("expected a positive integer horizon")
         if list(cfg["inventory_bounds"]) != [-2, 2] or len(cfg["offsets"]) != 3:
             raise ValueError("planner tensors assume bounds [-2, 2] and three offsets")
-        if sorted(cfg["offsets"]) != list(cfg["offsets"]):
-            raise ValueError("offsets must be ascending")
+        offsets = cfg["offsets"]
+        if (
+            not all(type(x) in (int, float) and math.isfinite(x) for x in offsets)
+            or not offsets[0] < offsets[1] < offsets[2]
+        ):
+            raise ValueError("offsets must be finite and strictly increasing")
 
     # -- acting -------------------------------------------------------------
     def act(self, observation):
@@ -439,8 +468,14 @@ class PlannerAgent:
         ):
             raise ValueError("invalid observation")
         legal = list(o["legal_action_ids"])
-        if h < 1 or not legal:
+        if h < 1:
             raise RuntimeError("act() called at a terminal state")
+        if (
+            not legal
+            or any(type(a) is not int or not 0 <= a < NID for a in legal)
+            or legal != sorted(set(legal))
+        ):
+            raise ValueError("expected sorted, distinct legal action IDs in 0..8")
         if h > self.cfg["horizon"]:
             raise ValueError("time_remaining exceeds horizon")
         if self._dirty:
@@ -468,10 +503,29 @@ class PlannerAgent:
 
     # -- learning from the shared StepResult ---------------------------------
     def update(self, observation, action_id, result):
+        if result.get("truncated", False):
+            raise ValueError("truncation is unsupported by the A2 contract")
         if self.mode == "frozen_evaluation":
             return  # frozen evaluation must not update estimator parameters
         fb = result["feedback"]
         ss, me, rv = fb["shared_state"], self.dealer_id, self.rival_id
+        arrived, side, winner = (
+            fb["opportunity_occurred"],
+            fb["order_side"],
+            fb["outcome"],
+        )
+        if type(arrived) is not bool:
+            raise ValueError("opportunity_occurred must be boolean")
+        if arrived:
+            if side not in ("buy", "sell") or winner not in (me, rv, "no_trade"):
+                raise ValueError(
+                    "an arrival requires a valid customer side and outcome"
+                )
+            active_side = "ask" if side == "buy" else "bid"
+            if winner != "no_trade" and not fb["action_masks"][winner][active_side]:
+                raise ValueError("winner was not active on the customer's side")
+        elif side is not None or winner is not None:
+            raise ValueError("no arrival requires null side and outcome")
         self.n_steps += 1
         # opponent counts: pre-step state, rival's realised id (always revealed)
         self.est.observe(
@@ -490,8 +544,6 @@ class PlannerAgent:
                 d_e = fb["realized_quotes"][me][side + "_offset"] if m_e else 0
                 d_r = fb["realized_quotes"][rv][side + "_offset"] if m_r else 0
                 y = {me: 1, rv: 2, "no_trade": 0}[fb["outcome"]]
-                if (y == 1 and not m_e) or (y == 2 and not m_r):
-                    raise ValueError("winner was not active on the customer's side")
                 key = (bool(m_e), bool(m_r), d_e, d_r, y)
                 self.cells[key] = self.cells.get(key, 0) + 1
         self.t += 1
@@ -719,7 +771,8 @@ def test_fit_recovery_and_fallback():
     # cold start / sparse data: prior and p=0.5, flagged as fallback
     cold = _agent()
     d0 = cold.get_diagnostics()
-    assert d0["fallback_active"] and d0["fill_sensitivity_hat"] == 1.0
+    assert d0["fallback_active"]
+    _close(d0["fill_sensitivity_hat"], math.log(2) / 2, 1e-12)
     assert d0["p_arr_hat"] == 0.5 and cold.act(_obs(0, 0, 3, "dealer_0")) in range(9)
     for _ in range(6):  # fewer than N_min observations -> still prior
         fb = synth_feedback(rng, inv, {n: 0 for n in DEALERS}, 3, FIXTURE_CONFIG, truth)
@@ -791,7 +844,7 @@ def _obs(q1, q2, h, dealer):
         "q_opponent_inventory": q2,
         "time_remaining": h,
         "reference_price": 100,
-        "side_mask": {"bid": q1 < 2, "ask": q1 > -2},
+        "side_mask": {"bid": h > 0 and q1 < 2, "ask": h > 0 and q1 > -2},
         "legal_action_ids": legal,
     }
 

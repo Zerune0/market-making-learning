@@ -82,18 +82,6 @@
       }
     ],
     "legal_ids_by_self_inventory": {
-      "-2": null,
-      "-1": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8
-      ],
       "0": [
         0,
         1,
@@ -116,14 +104,82 @@
         7,
         8
       ],
-      "2": null
+      "2": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "-2": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "-1": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
     },
     "terminal_legal_ids": [],
-    "boundary_proposal": "environment side-disable with nine IDs; not approved",
-    "boundary_duplicate_action_rule": null,
-    "mask_contract_version": null,
+    "boundary_proposal": "At -2 disable ask, at +2 disable bid. Both sides are disabled at terminal.",
+    "boundary_duplicate_action_rule": "Retain separate Q values for all nine IDs. Report effective groups separately.",
+    "mask_contract_version": "side-disable-nine-ids-draft.1",
     "interface_approved_by_A_B_C": false,
-    "empty_nonterminal_mask": "error"
+    "empty_nonterminal_mask": "error",
+    "effective_groups_by_boundary": {
+      "2": [
+        [
+          0,
+          3,
+          6
+        ],
+        [
+          1,
+          4,
+          7
+        ],
+        [
+          2,
+          5,
+          8
+        ]
+      ],
+      "-2": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4,
+          5
+        ],
+        [
+          6,
+          7,
+          8
+        ]
+      ]
+    }
   },
   "learning": {
     "alpha_draft": 0.1,
@@ -278,7 +334,7 @@
     {
       "decision": "offset grid, ID order, exact boundary masks and duplicate actions",
       "owner": "A/B/C",
-      "status": "pending"
+      "status": "A2 draft represented here. Final review and numeric grid approval pending."
     },
     {
       "decision": "reward timing, fees, inventory penalty, liquidation, termination/truncation",

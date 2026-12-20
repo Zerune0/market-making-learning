@@ -1,6 +1,6 @@
 # Tabular Q-learning design — P1-B1 / Issue #12
 
-Status: complete B design draft for review; A/C interface approval is pending.
+Draft for review against [A2 §4](agent_api.md#4-actions-side-masks-and-aliases) and the B2 fixture. The shared interface and numerical parameters still require final approval.
 Sources: [Issue #12](https://github.com/Zerune0/market-making-learning/issues/12), [P1-A1 / #4](https://github.com/Zerune0/market-making-learning/issues/4), and repository README. The old partial `design/q_learning.md` is superseded by this file. This delivery specifies behavior and configuration; it does not implement a learner or add policy learning to the initial stub.
 
 ## 1. Observation and state key
@@ -34,11 +34,11 @@ A customer sell fills our bid and increases inventory by one; a customer buy fil
 | Own q | Required execution restriction | Draft legal ID mask |
 |---|---|---|
 | -1,0,1 | Both sides may execute | IDs 0–8, assuming all grid quotes otherwise valid |
-| +2 | Bid must not execute; ask may execute | Pending A/B/C confirmation |
-| -2 | Ask must not execute; bid may execute | Pending A/B/C confirmation |
+| +2 | Bid must not execute; ask may execute | IDs 0–8 under A2 draft |
+| -2 | Ask must not execute; bid may execute | IDs 0–8 under A2 draft |
 | terminal t=0 | No quoting | Empty mask; no selection or maximum |
 
-A finite wider quote does not guarantee zero fill probability. Nine ordinary two-sided quotes alone cannot specify a safe boundary ID subset. Do not invent a mask such as “IDs 6–8 at +2,” silently clip inventory after an illegal fill, or quietly add a tenth action. The proposed resolution for review is an explicit environment side-disable rule at boundaries while retaining nine IDs; if adopted, A/B/C must define effective quote equivalence and whether duplicate effective actions are canonicalized, because this changes exploration probabilities. Alternatively, jointly revise the action vocabulary. The config deliberately leaves boundary ID masks null and blocks integrated use until resolved.
+A wider quote cannot enforce the inventory bound. Under `side-disable-nine-ids-draft.1` the environment disables execution on the restricted side and keeps every submitted ID. At +2 the active ask groups are {0,3,6}, {1,4,7}, {2,5,8}. At -2 the active bid groups are {0,1,2}, {3,4,5}, {6,7,8}. Keep nine distinct Q entries and update only the submitted ID. Uniform exploration assigns each effective group probability 1/3. Record ID and effective-group coverage separately. The B2 fixture uses this convention. Integrated training still requires team review.
 
 The environment supplies a deterministic legal mask for each state under the approved contract. Validate that selected actions are legal. An empty mask at a nonterminal state is a contract error, not an instruction to use action 0 or return a zero maximum. Use the same mask for random exploration, greedy ties and next-state maximization. Log current and next masks or a versioned reproducible mask specification.
 
@@ -102,7 +102,7 @@ Before evaluation, save a Q snapshot with training visits, config, code revision
 
 Per transition record: run/episode/dealer/step, training or evaluation mode, pre-action state, current legal IDs, selected action ID, exploration flag, actual epsilon, reward, next state, next legal IDs, terminal flag and termination reason; training visit counts before/after; alpha, gamma, old Q, target, TD error and new Q (null update fields in evaluation). Include code/config/mask versions, seed IDs and checkpoint identity in run metadata. Log after the transition while retaining the pre-action snapshot.
 
-Maintain separate training `N(s)` and `N(s,a)` and evaluation counters; report zero, low-count and frequently visited legal pairs, counts by time and boundary, and exploration versus greedy decisions. Coverage numerator is the number of legal decision pairs visited at least once. Its denominator is the approved reachable legal state-action universe, excluding t=0 and forbidden actions. If reachability is unknown, label a structural upper-bound denominator explicitly (225H before masks), and also report conditional coverage on visited states. Do not report visited-state coverage as global coverage. Group duplicate effective boundary actions according to the approved equivalence contract and report the choice.
+Maintain separate training `N(s)` and `N(s,a)` and evaluation counters; report zero, low-count and frequently visited legal pairs, counts by time and boundary, and exploration versus greedy decisions. Coverage numerator is the number of legal decision pairs visited at least once. Its denominator is the approved reachable legal state-action universe, excluding t=0 and forbidden actions. If reachability is unknown, label a structural upper-bound denominator explicitly (225H before masks), and also report conditional coverage on visited states. Do not report visited-state coverage as global coverage. For the draft above, the effective upper bound is 165H (15 interior inventory pairs × 9 and 10 boundary pairs × 3 per period). Keep its numerator and denominator separate from the 225H ID count.
 
 Save episode reward, marked profit, volume, spread and inventory-risk summaries using A/C's shared definitions. Separate training/exploration outcomes from frozen evaluation, and preserve failed/interrupted run status. This design specifies logging fields, not experimental evidence.
 
@@ -111,7 +111,7 @@ Save episode reward, marked profit, volume, spread and inventory-risk summaries 
 | Decision | Owner / review | Current status |
 |---|---|---|
 | Observations, Markov sufficiency, H, time convention | A; B/C review | Pending |
-| Offset values, units, ID order, boundary side-disable/ID masks and duplicate actions | A/B/C | Pending; integration blocked |
+| Offset values, units, ID order, boundary side-disable/ID masks and duplicate actions | A/B/C | A2 draft encoded for review. Integration pending |
 | Reward event order, fees, lambda, liquidation and terminal/truncation semantics | A; B/C review | Pending P1-A3 contract |
 | Shared gamma, training/evaluation interaction and tuning budgets | A/B/C | Draft suggestions only |
 | Alpha, epsilon schedules, Q init, RNG implementation and seed manifest | B; A/C review | Proposed above |
@@ -123,7 +123,7 @@ Save episode reward, marked profit, volume, spread and inventory-risk summaries 
 
 | Issue item | Evidence in this delivery | Review status |
 |---|---|---|
-| Step 1: both inventories, time, nine IDs, masks, table layout | Sections 1–2; JSON state/actions | Specified; exact boundary ID mask awaits A/B/C |
+| Step 1: both inventories, time, nine IDs, masks, table layout | Sections 1–2; JSON state/actions | A2 draft masks and groups specified. Confirmation pending |
 | Step 2: legal maximum, terminal zero, liquidation once, one entry | Section 3 | Written; A review pending |
 | Step 3: 2.85 and 1.5 | Section 3 independent calculations | Arithmetic verified locally |
 | Step 4: independent RNGs, legal exploration, ties, two intensities/init/ranges | Section 4; JSON learning/exploration/randomness | Proposals awaiting team approval |
