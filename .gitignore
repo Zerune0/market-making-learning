@@ -240,3 +240,9 @@ results/examples/*
 !results/examples/b2/**
 !results/validation/
 !results/validation/three_machine_scaffold.csv
+
+# Small, reproducible B3 review example only
+!results/examples/b3/
+!results/examples/b3/raw.jsonl
+!results/examples/b3/summary.jsonl
+!results/examples/b3/metadata.json
