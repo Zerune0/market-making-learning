@@ -2,7 +2,7 @@
 
 **Purpose.** Specify how the fill model (P1-C1) and a state-conditioned opponent policy produce a *dynamic* inventory transition model and a quotation decision that values future inventory consequences, rather than maximizing immediate expected spread.
 
-**Status.** Draft for A/B review, written against the **P1-A2 contract `1.0.0-draft.1`** (issue #28, `approved_for_integration = false`) and the **P1-B1 Q-learning design** (issue #12). Nothing here claims A, B or C approval; open items are listed in §0.3 and §7.
+**Status.** Draft for A/B review, written against the **P1-A2 contract `1.0.0-draft.1`** (issue #28, `approved_for_integration = false`) and the **P1-B1 Q-learning design** (issue #12). Nothing here claims A, B or C approval; open items are listed in §0.3 and §7. **P1-C3 (#61)** adds §8–§12: reconciliation with the P1-A3 execution rule, the fit/planning configuration schema, worked fit and planning examples, the A/B review record and the implementation checklist.
 
 **Companion code.** `docs/design/planner_reference.py` is a self-testing reference implementation. Run `python docs/design/planner_reference.py docs/examples/step_example.json` (or `python -m pytest docs/design/planner_reference.py`). It implements the planner twice (a scalar loop and vectorized tensors) and asserts that they agree, that every number quoted in §3–§4 is reproduced, and that its agent ingests both A2 example packets (rewards, next-state keys and the expected C view). The B2 fixture test in `tests/test_agent_stub.py` exercises both seats with this planner. Real-simulator integration and trained-policy evaluation are still pending.
 
@@ -28,7 +28,7 @@
 
 ### 0.2 Assumptions that are mine (not stated in A2 or B1)
 
-- **A1. Customer side split.** Each arrival is a customer buy with probability $\rho=0.5$ (default; a Beta-smoothed estimate is optional).
+- **A1. Customer side split.** Each arrival is a customer buy with probability $\rho$, estimated with a Beta(1,1) prior (starting value 0.5). P1-C3 made the estimate the default because a fixed 0.5 equals A3's private `customer_buy_probability` (§8.2).
 - **A2′. One customer per step.** At most one unit-sized customer order arrives per step (consistent with B1 §2).
 - **A3. Fill model.** Given a customer on a side, the choice among the active dealers and an outside option is multinomial logit with utility $\alpha-\beta\,\delta$ for a dealer quoting offset $\delta$ on that side and $0$ for the outside option. Dealers quote simultaneously, before the customer draws.
 - **A4. Reference price.** $\Delta S\in\{-1,0,+1\}$ with probabilities $\{.25,.5,.25\}$, independent of actions and arrivals (so $\mathbb E[\Delta S]=0$). The A2 packets only show a realized move of $+1$; the distribution comes from the environment design and must be confirmed. This is also the basis for omitting the reference price from the planning state; A2 §3 requires A/B/C confirmation of translation invariance first.
@@ -78,7 +78,7 @@ $$\ell_{\text{reg}}(\alpha,\beta)=\sum_{\tau\in\mathcal T_{\text{est}}}\log P(y_
 
 - Refit $\hat\theta$ every $K_{\text{fit}}$ steps (default $25$) and at every episode end (`terminal = true`).
 - $\hat p=\dfrac{n_{\text{arr}}+1}{n_{\text{steps}}+2}$ (Beta(1,1)); **every** period counts in $n_{\text{steps}}$, including both-disabled opportunities and no-arrivals (A2 §5).
-- $\hat\rho=0.5$ by default; optionally $\hat\rho=\dfrac{n_{\text{buy}}+1}{n_{\text{arr}}+2}$.
+- $\hat\rho=\dfrac{n_{\text{buy}}+1}{n_{\text{arr}}+2}$ (default since P1-C3; `estimate_side_share=False` restores a fixed 0.5 for fixture review only).
 
 ### 1.4 Prior, sparse data and solver-failure fallback
 
@@ -88,7 +88,7 @@ A new fit is **accepted** only if all of: $|\mathcal T_{\text{est}}|\ge N_{\min}
 
 1. Fit accepted: use it; `fallback_active = False`.
 2. Fit rejected and a previously accepted fit exists: **keep the last accepted $\hat\theta$**; `fallback_active = True`.
-3. Fit rejected and none exists (cold start): the prior $(\alpha_0,\beta_0)$ with $\hat p=0.5$, until the first accepted fit; `fallback_active = True`.
+3. Fit rejected and none exists (cold start): the prior $(\alpha_0,\beta_0)$ until the first accepted fit; `fallback_active = True`. $\hat p$ and $\hat\rho$ keep their Beta(1,1) estimates, which equal 0.5 only before any period is observed (P1-C3 change; earlier drafts reset $\hat p$ to 0.5 here).
 
 Result: finite, valid probabilities from step $0$; every outcome not structurally disabled by a mask has strictly positive probability (§3.2).
 
@@ -325,7 +325,7 @@ class PlannerAgent:
         zeta=0.99,
         beta_bounds=(0.05, 10.0),
         intercept_max=5.0,
-        estimate_side_share=False,
+        estimate_side_share=True,
         allow_unapproved_fixture=False,
     ):
         """Hyperparameters only. Economics, offsets and horizon come from PublicConfig."""
@@ -376,12 +376,12 @@ update(obs, a, result):                       # training mode only
     if t % K_fit == 0 or result.terminal: refit();  dirty = True
 
 refit():
-    p_hat = (n_arr + 1) / (n_steps + 2);  rho_hat = 0.5  (or (n_buy + 1) / (n_arr + 2))
+    p_hat = (n_arr + 1) / (n_steps + 2);  rho_hat = (n_buy + 1) / (n_arr + 2)
     ok = n_obs(cells) >= N_min and number_of_distinct_active_offsets(cells) > 1
     if ok: theta, converged = damped_newton(-ell_reg, init = prior);  ok = converged and bounds_ok(theta)
     if ok:                theta_hat = last_good_theta = theta;  fallback_active = False
     elif last_good_theta: theta_hat = last_good_theta;          fallback_active = True
-    else:                 theta_hat = prior;  p_hat = 0.5;      fallback_active = True
+    else:                 theta_hat = prior;                    fallback_active = True   # p_hat, rho_hat kept
 
 opponent_tensor():                            # pi[h, q1, q2, a2], zero on non-effective ids
     for h, q1, q2 in grid:
@@ -430,3 +430,172 @@ act(obs):
 | Dynamic differs from myopic | Example B | Asserted: myopic id $0$, dynamic id $3$ |
 
 **Remaining checks.** Compare effective action groups against B’s learned table on a stationary rival, run both learners with A’s real simulator, and record approval of the price assumptions and P1-A3 parameters. The examples above use fixture economics and illustrative fill parameters. They provide no experimental results.
+
+---
+
+## 8. P1-C3: Reconciliation with the P1-A3 execution rule
+
+Sources: [P1-A3 reward and limits](reward_and_limits.md) §3 and §5, [configs/base.json](../../configs/base.json), [configs/debug.json](../../configs/debug.json) and the A3 checker's `choice_probabilities`. This section compares rules only. It does not accept A3's parameter values; that acceptance is §11's open item.
+
+### 8.1 Model family versus the environment law
+
+| A3 execution rule | C model | Match |
+| --- | --- | --- |
+| At most one unit customer per period; arrival probability `arrival_probability` | Bernoulli arrival $\hat p$ | Same family; $\hat p$ estimated |
+| Customer buy with probability `customer_buy_probability` | Bernoulli side $\hat\rho$ | Same family; $\hat\rho$ estimated (§8.2) |
+| Choice among active dealers and outside: weight `exp(fill_intercept - fill_sensitivity*offset)`, outside weight `outside_weight` | MNL with utility $\alpha-\beta\delta$, outside utility 0 | Same family. C's $\alpha$ equals `fill_intercept - log(outside_weight)`; only the difference is identified, so `outside_weight` is not a separate C parameter. **For A:** both configs set `outside_weight: 1`, but `check_accounting_fixtures.choice_probabilities` hard-codes the outside weight as 1.0 rather than reading it, so the two would disagree if the config value changed |
+| Disabled sides removed before normalization; both-disabled side means outside with probability one | Weight exactly 0 for a disabled side; both-disabled arrivals excluded from the likelihood | Exact |
+| One sensitivity for both sides and both dealers | One $(\alpha,\beta)$ pair | Exact under A3; side or dealer asymmetry would be misspecification (§8.3) |
+| Execution at the old price, then an additive price move independent of the order event, mean zero | Planner drops $q'\Delta S$ in expectation and omits $S$ from the state | Exact for base (`[-1,0,1]`, `[.25,.5,.25]`) and debug (`[0]`) |
+| Fee once to the winner; penalty $\lambda q'^2$; $L(q')=-c\lvert q'\rvert$ only at $h=1$; terminal bootstrap zero | §3.5 reward table and $V_0=0$ | Exact; checked against all 17 A3 fixtures by `tests/test_accounting_fixtures.py` |
+| Rival's policy | Stationary Markov estimate over $(q_1,q_2,h)$ | **Deliberate approximation.** A learning rival is nonstationary (§2.3); this is the only intended mismatch in the main design |
+
+**No deliberate misspecification of the customer model in the main study.** Under A3's laws the MNL family contains the truth, so a gap between the planner and the oracle comes from finite-sample estimation error, opponent-model error or exploration, not from the functional form. An optional misspecification check (for example side-specific sensitivities in the simulator while C keeps one $\beta$) belongs after the main study and needs a new A config identity.
+
+### 8.2 What is estimated, what is common knowledge, what is oracle-only
+
+| Category | Items | Source the agent may read |
+| --- | --- | --- |
+| **Estimated online** | $\hat\alpha$, $\hat\beta$ (MNL), $\hat p$ (arrival), $\hat\rho$ (buy share), $\hat\pi_{\text{opp}}$ (rival policy) | Shared post-action `StepResult.feedback` only |
+| **Common knowledge (public config)** | Offsets, inventory bounds, horizon, $\gamma$, fee, $\lambda$, liquidation rule and $c$, mask policy, contract version | `public_config`, identical for Q-learning |
+| **Common knowledge (contract rules, not numbers)** | Event order, one unit customer per period, side masks, alias groups, reward formula, terminal liquidation once | A2/A3 documents; Q-learning embodies the same rules through the environment |
+| **Structural assumptions (disclosed, not estimated)** | MNL functional form with an outside option; one sensitivity for both sides; price move independent of the order event with mean zero; rival treated as stationary Markov | Design choice, written here and in the README |
+| **Oracle-only diagnostics** | Every `simulator_private` field, `initial_state.cash`, `audit_only` / `audit_last_step`, environment seeds and RNG state, $V^\*$, oracle policies, fill-parameter error, predicted-vs-true fill probabilities, planning loss | Analysis scripts only; never passed to `reset`, `act` or `update` |
+
+**Correction made in P1-C3.** The reference agent previously fixed $\hat\rho=0.5$, which is exactly A3's private `customer_buy_probability`. Like the old prior that matched simulator truth, a fixed value equal to truth would flatter the planner. `estimate_side_share` now defaults to `True` (Beta(1,1), so the starting value is still 0.5). Fixture review can still set it to `False` explicitly.
+
+**Data availability check against Q-learning.** Every estimator input (`shared_state`, `joint_action`, `action_masks`, `realized_quotes`, `opportunity_occurred`, `order_side`, `outcome`, `terminal`) is a field of the same A2 `StepResult` that B's runner passes to the Q-learner, and the planner reads nothing else except `public_config` and its own `greedy_tie_break` seed. No estimator input is unavailable to Q-learning. Q-learning simply does not use the quote and outcome fields.
+
+### 8.3 Objective alignment
+
+| Item | Q-learning (B1, B3) | Model planner | Status |
+| --- | --- | --- | --- |
+| Objective | $\sum_{t=0}^{H-1}\gamma^t r_t$ with A3's reward | Same; $Q_h=\mathbb E[r_h+\gamma V_{h-1}]$, $V_0=0$ | Aligned |
+| Terminal | Target $r$; no maximum over an empty mask | $Q_1=\mathbb E[r_1]$, liquidation inside $r_1$ | Aligned |
+| State | $(q_\text{self},q_\text{opp},h)$ | Same | Aligned |
+| Legal ids | Nine before terminal; aliases kept as separate entries | Nine; alias values identical | Aligned; parity must compare effective groups |
+| Exploration | Shared $\varepsilon$ schedule applied once per decision ([protocol](../experiments/protocol.md)) | No exploration inside the agent; the same wrapper is applied by the runner | **Resolved in P1-C3:** `act()` is the greedy branch only, so wrapping it does not double-explore |
+| Tie-breaking | Uniform over exact maxima | Uniform over exact maxima with `greedy_tie_break` | Aligned |
+| Frozen evaluation | $\varepsilon=0$, no updates | No count, fit, forgetting or plan update | Aligned |
+
+No unresolved objective mismatch remains. The opponent approximation in §8.1 is a difference in what each learner can represent, not a difference in what it optimizes.
+
+---
+
+## 9. Fit and planning configuration schema
+
+The draft values live in [configs/model_planner_draft.json](../../configs/model_planner_draft.json) with `approved_for_integration: false`. `tests/test_p1_c3_spec.py` checks that the file's defaults match `PlannerAgent` in the reference code.
+
+| Group | Setting | Default | Rule |
+| --- | --- | --- | --- |
+| Prior / initialization | $(\alpha_0,\beta_0)$ | $(0,\ \log 2/(d_\max-d_\min))$ = (0, 0.346574) on [1, 2, 3] | Public grid only. An override must be recorded with its rationale before pilot outcomes are seen; checkpoints are rebuilt if it changes |
+| | $\hat p$, $\hat\rho$ | Beta(1,1): $(n+1)/(N+2)$, so 0.5 before data | Both counted from period one |
+| | $\hat\pi_\text{opp}$ | Uniform over rival effective ids | Back-off prior (§2.2) |
+| Regularization | $\lambda_\text{reg}$ | 0.01 | Gaussian penalty toward the prior on $(\alpha,\beta)$ |
+| Bounds | $\hat\beta$ | [0.05, 10] | Outside: reject the fit |
+| | $\lvert\hat\alpha\rvert$ | ≤ 5 | Outside: reject the fit |
+| Update frequency | `K_fit` | 25 training decisions | Also refit at every episode end |
+| | Plan | After each refit or episode end | Dirty flag; `act` is a lookup otherwise |
+| | Opponent forgetting $\zeta$ | 0.99 per training episode | Counts multiplied at episode end |
+| | Back-off strength $\kappa$ | 0.5 | $\tau=\kappa\lvert\mathcal A_\text{eff}\rvert$ |
+| Stopping (solver) | Newton iterations | ≤ 50 | Converged when $\max\lvert\nabla\rvert<10^{-8}$; accepted at loop end or stall only if $<10^{-5}$ |
+| | Line search | Halve from step 1 until the penalized log-likelihood does not fall; give up below $10^{-8}$ | |
+| Failure criteria | Too few observations | $\lvert\mathcal T_\text{est}\rvert<N_\min=20$ | Solver not run |
+| | Not identified | Fewer than 2 distinct active offsets | Solver not run |
+| | Not converged / out of bounds | As above | Fit rejected |
+| Fallback (parameters) | Rung 0 | Accepted fit | `fallback_active=False` |
+| | Rung 2 | Last accepted fit | `fallback_active=True` |
+| | Rung 3 | Prior (cold start) | `fallback_active=True`; $\hat p,\hat\rho$ keep their Beta estimates |
+| Fallback (action) | Any rung | Plan with whatever parameters the ladder returns; greedy action from that plan | No separate fixed-quote rule is needed because every rung yields finite, normalized transitions (§3.2) |
+| Contract errors | Malformed feedback, illegal winner, terminal `act` | Raise, do not fall back | A fallback must never hide a contract bug |
+
+Rung 1 is intentionally unused so the JSON log can add an intermediate rung (for example a partially pooled fit) without renumbering.
+
+---
+
+## 10. Worked input/output examples
+
+Generated by `python scripts/p1_c3_examples.py --output results/validation/p1_c3_spec_examples.json` and asserted by `tests/test_p1_c3_spec.py`. Count tables are hand-written illustrations, **not** simulated or experimental data. Cells are (active offsets in ego-then-rival order, winner position or none, count).
+
+### 10.1 Fitting
+
+| Case | Input | Screening | Output | Rung used |
+| --- | --- | --- | --- | --- |
+| F1 | Offset 1 alone: 14 fills, 10 rejections. Offset 3 alone: 5, 15. Pair (1, 3): ego 9, rival 2, outside 7. Pair (2, 2): 4, 4, 8. Total 78 | 78 ≥ 20; offsets {1, 2, 3} | Converged; $\hat\alpha=1.002227$, $\hat\beta=0.742141$; accepted | 0 |
+| F2 | Offset 2 alone: 12, 18. Pair (2, 2): 5, 6, 9. Total 50 | One active offset | Solver not run, `one_active_offset` | 2 after F1 (keeps F1's fit); 3 at cold start (prior 0, 0.346574) |
+| F3 | Offset 1: 4, 3. Offset 3: 1, 4. Total 12 | 12 < 20 | Solver not run, `n_lt_N_min` | 2 after F1; 3 at cold start |
+| F4 | Offset 1: 2 fills, 28 rejections. Offset 3: 25 fills, 5 rejections | Passes | Converged to $\hat\alpha=-4.693873$, $\hat\beta=-2.098256$; rejected, `out_of_bounds` | 2 (keeps F1's fit) |
+
+F1's fit reproduces its own data closely. Single dealer at offset 1: predicted fill 0.565 vs observed 14/24 = 0.583. At offset 3: 0.227 vs 5/20 = 0.250. Pair (1, 3): predicted 0.501 / 0.113 / 0.386 vs observed 0.500 / 0.111 / 0.389. Pair (2, 2): 0.276 each and 0.447 outside vs 0.25 and 0.50.
+
+With F1's period counts (100 periods, 80 arrivals including 2 both-disabled, 41 customer buys): $\hat p=81/102=0.794118$, $\hat\rho=42/82=0.512195$.
+
+### 10.2 Planning
+
+Input: the `public_config` of [configs/debug.json](../../configs/debug.json) ($H=3$, $\gamma=0.95$, $f=0.05$, $\lambda=0.1$, $c=0.2$, offsets 1, 2, 3), F1's $(\hat\alpha,\hat\beta,\hat p,\hat\rho)$ and a cold-start uniform rival over effective ids.
+
+Output at $h=3$, $(q_\text{self},q_\text{opp})=(0,0)$: $V_3=0.981031$, argmax id 4 (bid 2 / ask 2). $Q_3$ by id 0–8: 0.837471, 0.911324, 0.897835, 0.907177, **0.981031**, 0.967542, 0.893874, 0.967727, 0.954238.
+
+Greedy quotes (bid/ask) with the rival flat:
+
+| Own q | h = 3 | h = 2 | h = 1 |
+| --- | --- | --- | --- |
+| −2 | 1 / off | 1 / off | 2 / off |
+| −1 | 2 / 3 | 2 / 3 | 2 / 2 |
+| 0 | 2 / 2 | 2 / 2 | 2 / 2 |
+| +1 | 3 / 2 | 3 / 2 | 2 / 2 |
+| +2 | off / 1 | off / 1 | off / 2 |
+
+The plan skews quotes against inventory before the last step and offers the inventory-reducing side tightly at the limits, as §4's dynamic example predicts.
+
+### 10.3 How P3-C3 will separate the gaps (oracle-only)
+
+The same file has an `oracle_only` block that reads A3's debug `simulator_private` (intercept 0, sensitivity 0.5, outside weight 1, arrival 0.8, buy share 0.5) **only for this diagnostic**. At $(0,0,h=3)$ against the same uniform rival:
+
+| Quantity | Value |
+| --- | --- |
+| Oracle value $V^\*$ (true model, optimal plan) | 0.821140 |
+| True value of the F1-estimated plan | 0.765867 |
+| **Planning loss** $V^\* - V^{\hat\pi}_\text{true}$ | 0.055274 |
+| Value the agent predicts for its own plan | 0.981031 |
+| **Prediction gap** $\hat V - V^{\hat\pi}_\text{true}$ | 0.215164 |
+
+F1 was not drawn from the debug law, so these gaps are large by construction; the point is the bookkeeping. Prediction error (the model believes 0.98) and the cost of acting on it (0.055 lost against the oracle) are reported separately, with the opponent fixed so nonstationarity is excluded. This is the decomposition required by P3-C3 (#65).
+
+---
+
+## 11. Review record
+
+This records what A and B have stated in merged documents and what still needs their explicit sign-off. It does not claim approval that has not been given.
+
+| Item | A | B | Evidence / status |
+| --- | --- | --- | --- |
+| Likelihood: active set from pre-trade masks; outside rejections in; no-arrival and both-disabled out; all periods in $\hat p$ | A3 §5 states the same rule for C | B3 protocol uses this planner as the model candidate | Consistent in merged text; **explicit A and B review of §1.2 and §8.1 pending** |
+| State-conditioned opponent model over effective ids, counted every training step from pre-trade state | A2 §4–§5 (C aggregates by effective group; Mode F reveals `joint_action`) | B3 protocol: "uniform effective opponent groups" at start | Consistent; **B review of §2 pending** |
+| Bellman objective, terminal $V_0=0$, liquidation once | A3 §1 and §4 cite C2 reward timing as matching; tests compare all fixtures with `realized_reward` | B1 §3 and B3 use the same terminal rule | Consistent and tested; **parameter acceptance of A3 values pending for B and C** |
+| Data availability: no estimator input outside the shared `StepResult` | A2 §2 whitelist | B2 stub test runs both seats with this planner | Consistent; §8.2 lists every field |
+| Exploration handled by one shared wrapper | — | B3 protocol requires it | Resolved by §8.3; **B confirmation pending** |
+| $\hat\rho$ now estimated; cold start keeps $\hat p$ | — | — | New in P1-C3; **A and B review requested** |
+
+Reviewers should comment on this PR, citing section numbers. The table is updated with links when reviews arrive.
+
+---
+
+## 12. Implementation checklist mapped to later C tasks
+
+The reference code in `planner_reference.py` is review material. Production code goes into `src/qd2/agents/` behind B's `Agent` protocol. Items marked "exists" are in the reference code today; everything else is planned.
+
+| # | Item | Status | C task |
+| --- | --- | --- | --- |
+| 1 | Known-transition backward induction, vectorized and loop versions agree | Exists (reference) | [P2-C1 #21](https://github.com/Zerune0/market-making-learning/issues/21): port to `src/qd2/agents/model.py` |
+| 2 | Fixed-opponent values checked against A3 fixtures and B rollouts | Fixtures exist; B rollouts pending | [P2-C2 #62](https://github.com/Zerune0/market-making-learning/issues/62) |
+| 3 | Callable oracle (true transitions, labelled oracle-only), cached vs uncached timing | Timing measured once in §5.1 only | [P2-C3 #63](https://github.com/Zerune0/market-making-learning/issues/63) |
+| 4 | Online MNL MAP fit with screening, bounds and fallback ladder | Exists (reference) | [P3-C1 #22](https://github.com/Zerune0/market-making-learning/issues/22): add `fallback_rung`, `fit_reason`, `distinct_active_offsets` to diagnostics; per-rung invocation counters |
+| 5 | $\hat\rho$ estimated by default; $\hat p$ kept on cold-start fallback | Done in P1-C3 | P3-C1: carry into `src/` |
+| 6 | Opponent estimator with back-off, forgetting, frozen-mode no-op | Exists (reference) | [P3-C2 #64](https://github.com/Zerune0/market-making-learning/issues/64) |
+| 7 | Load `configs/model_planner_draft.json`; refuse unknown keys | Planned | P3-C2 |
+| 8 | Runs under B's runner with the shared $\varepsilon$ wrapper, both seats | Fixture-level only (B2 stub test) | [P3-C3 #65](https://github.com/Zerune0/market-making-learning/issues/65) |
+| 9 | Gap report: prediction gap and planning loss vs oracle, fixed opponent | Bookkeeping shown in §10.3 | P3-C3 |
+| 10 | Held-out fill prediction plots (predicted vs empirical by offset pair) | Planned | [P4-C1 #23](https://github.com/Zerune0/market-making-learning/issues/23) |
+| 11 | Pre-break gate evidence bundle | Planned | [P4-C3 #67](https://github.com/Zerune0/market-making-learning/issues/67) |
+| 12 | Freeze estimator, smoothing and fallback settings for the main runs | Draft values in §9 | [P5-C3 #69](https://github.com/Zerune0/market-making-learning/issues/69) |

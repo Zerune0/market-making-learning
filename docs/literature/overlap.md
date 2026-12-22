@@ -1,0 +1,76 @@
+# P1-C3: Overlap with the five nearest papers
+
+Issue: [P1-C3 / #61](https://github.com/Zerune0/market-making-learning/issues/61).
+Status: **draft for A/B review**, 2026-12-22. The row-level record, with links and
+reading depth for every paper, is [nearest_papers.csv](nearest_papers.csv).
+
+This memo states what each paper shares with our study and what it leaves open.
+It is not a literature survey. No paper here was used as a source of parameter
+values, and no claim of novelty is made.
+
+## 1. What our study compares
+
+Two dealers quote on a 3×3 offset grid with public inventories in {-2..2} and a
+finite horizon. A tabular Q-learner (B) is compared with a learner that fits a
+masked multinomial-logit fill model plus a state-conditioned opponent model and
+plans by backward induction (C). Both use the same reward, discount, masks and
+exploration schedule (see [protocol](../experiments/protocol.md)).
+
+## 2. The five papers
+
+| # | Paper | Read | Shares with us | Differs from us |
+| --- | --- | --- | --- | --- |
+| 1 | Han (2022), *Cooperation between Independent Market Makers*, Quantitative Finance 22(11) | arXiv full text, Secs. 2-5 | Independent tabular Q market makers on a discrete spread grid; quadratic inventory penalty; Nash vs joint-profit benchmarks | Winner-takes-all fill; Boltzmann exploration; stateless or one-lag memory; no model-based learner |
+| 2 | Cartea, Chang & Penalva (2022), *Algorithmic Collusion in Electronic Markets: The Impact of Tick Size*, SSRN working paper | Full text via third-party copy, Secs. 1-6 | Two market makers, discrete price grid, Q-learning compared with learners that use more information | No inventory; private, noisy information; stateless; no MNL fill model |
+| 3 | Cont & Xiong (2024), *Dynamics of Market Making Algorithms in Dealer Markets*, Mathematical Finance 34(2) | Full text (team, aedeaef) | Competing dealers with bounded inventory; Nash vs Pareto benchmarks | Continuous time, intensity control, deep actor-critic learners; rival inventory not public |
+| 4 | Asker, Fershtman & Pakes (2022), *Artificial Intelligence, Algorithm Design, and Pricing*, AEA P&P 112 | Full text (team, aedeaef) | Shows the information and update rule given to a learner changes prices | Bertrand duopoly, one state, myopic payoffs |
+| 5 | Sliwinski, Treetanthiploet, Siska & Szpruch (2025), *Competitive Pricing Using Model-Based Bandits*, Computational Economics 66(6) | Full text (team, aedeaef) | Explicit structural response model versus model-free learning in competition | One-stage game, Bayesian bandits, no inventory or horizon |
+
+Papers 3-5 were already in the table; P1-C3 re-checked their bibliographic records
+only. Papers 1-2 were added by P1-C3. They were found by searching for tabular
+Q-learning between competing market makers and then confirmed in the reference
+lists of later market-making papers; Han's own reference list led back to Calvano
+et al. (2020) and Asker et al. rather than to further market-making work.
+
+## 3. Direct overlap
+
+- **Tabular Q-learning can hold spreads above the competitive level in market
+  making** (Han Secs. 4.1-4.3; Cartea et al. Secs. 3.3, 5.1). Neither paper uses a
+  public inventory state, an MNL fill rule with an outside option, or a finite
+  horizon. Our Q-Q cell is therefore related to, not a replication of, these results.
+- **Learners given more information about the environment behave more
+  competitively** (Asker et al. Sec. III; Cartea et al. Props. 1-2 for synchronous
+  Q). Our model-based learner gains information through a structural assumption
+  rather than counterfactual rewards: it observes the same post-action feedback as
+  the Q-learner, and its counterfactual reasoning comes from the fitted MNL. That
+  structural prior is disclosed as part of the comparison, not hidden.
+- **A structural response model changes learning in competition** (Sliwinski et al.
+  Secs. 3, 5). It is the nearest model-based-vs-model-free comparison, but in a
+  one-stage game. Ours adds inventory dynamics, so the planner's advantage or
+  disadvantage can come from valuing future inventory, not only from sample
+  efficiency.
+- **Inventory changes competitive outcomes** (Han Table 4; Cont & Xiong Secs. 2-4).
+  This motivates keeping inventory in the main design rather than in an extension.
+
+## 4. What none of the five does
+
+No paper found compares a fitted fill-model planner with tabular Q-learning
+between competing market makers under the same observations, objective and
+exploration budget. This is a statement about these five papers and their
+reference lists as read for P1-C3, not a claim of novelty.
+
+## 5. Unresolved uncertainty
+
+1. Han's and Cartea et al.'s fill rules (best quote wins; latency shuffling) differ
+   from our MNL. Whether their supra-competitive results depend on that rule is open.
+2. Cartea et al. is a working paper, read from a third-party copy of the SSRN PDF.
+   A team member should confirm it against the SSRN download before the report cites
+   section numbers.
+3. Han's published version was not compared with the arXiv preprint.
+4. The longer Asker, Fershtman & Pakes (2024) article in the Journal of Economics &
+   Management Strategy and Calvano et al. (2020, AER), the common root of this
+   literature, were identified from reference lists but not read for P1-C3. They are
+   background, not part of the five.
+5. All five papers use learners whose state excludes rival inventory, or use no
+   state at all. Our public-inventory assumption is ours and is disclosed in the
+   README.
