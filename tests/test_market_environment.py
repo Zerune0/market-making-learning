@@ -86,6 +86,9 @@ def test_a2_packet_shape_fields_and_reward_ownership():
         # A2's literal H=3 example permits a +1 price move; do not alter A3 debug.
         config = copy.deepcopy(CONFIGS["configs/base.json"])
         config["public_config"] = packet["public_config"]
+        config["approved_for_integration"] = packet["public_config"][
+            "approved_for_integration"
+        ]
         config["simulator_private"]["fill_sensitivity"] = 0.5
         first = example["before"]["dealer_0"]
         state = dict(
@@ -244,8 +247,12 @@ def test_strict_config_and_seed_validation_and_approval_gate():
     with pytest.raises(ValueError):
         MarketEnvironment(allow_unapproved_fixture="false")
     for config in CONFIGS.values():
+        unapproved = copy.deepcopy(config)
+        unapproved["approved_for_integration"] = unapproved["public_config"][
+            "approved_for_integration"
+        ] = False
         with pytest.raises(ValueError, match="Unapproved"):
-            MarketEnvironment().reset(SEEDS, config)
+            MarketEnvironment().reset(SEEDS, unapproved)
     for keys, value in (
         (["public_config", "horizon"], True),
         (["public_config", "gamma"], float("nan")),
@@ -380,7 +387,7 @@ def test_real_b_stubs_isolated_and_c_consumes_both_seats():
     for seat in DEALERS:
         env = MarketEnvironment(allow_unapproved_fixture=True)
         before = env.reset(SEEDS, config)
-        planner = C.PlannerAgent(allow_unapproved_fixture=True)
+        planner = C.PlannerAgent()
         planner.reset(
             dealer_id=seat,
             public_config=config["public_config"],
@@ -399,3 +406,33 @@ def test_real_b_stubs_isolated_and_c_consumes_both_seats():
             before = result["observations"]
         assert planner.n_steps == 3 and planner.n_arr == 2
         assert result["terminal"]
+
+
+@pytest.mark.parametrize("path", CONFIGS)
+def test_actual_approved_environment_episode_without_fixture_override(path):
+    config = CONFIGS[path]
+    rows, meta = DEMO.rollout(config)
+    assert meta["allow_unapproved_fixture"] is False
+    assert meta["steps"] == config["public_config"]["horizon"]
+    assert rows[-1]["result"]["terminal"] is True
+    assert meta["final_state"]["inventories"] == dict.fromkeys(DEALERS, 0)
+    if path == "configs/debug.json":
+        assert meta["discounted_return"] == pytest.approx(
+            FIXTURES["debug_replay_expectation"]["discounted_return"], abs=1e-10, rel=0
+        )
+        assert meta["rng"]["draw_counts"] == dict.fromkeys(ENVIRONMENT, 0)
+    else:
+        assert meta["rng"]["draw_counts"] == dict.fromkeys(ENVIRONMENT, 50)
+    env = MarketEnvironment()
+    env.reset(SEEDS, config)
+    # Accepted recorded debug replay is runnable; arbitrary forced events still
+    # require a separate explicit diagnostic opt-in.
+    with pytest.raises(ValueError, match="Fixture opt-in"):
+        env.step_forced(
+            dict(zip(DEALERS, (0, 8))),
+            {
+                k: v
+                for k, v in CONFIGS["configs/debug.json"]["debug_replay"][0].items()
+                if k != "joint_action"
+            },
+        )

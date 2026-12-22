@@ -380,7 +380,9 @@ def main():
         print(path, fingerprint)
     print("fixtures/accounting_cases.json", report["fixture_fingerprint"])
     print("Combined proposal", report["proposal_fingerprint"])
-    print("Parameter approval and real-simulator compatibility remain pending.")
+    print(
+        "Accounting fixtures checked; acceptance records and integration evidence are separate."
+    )
 
 
 if __name__ == "__main__":

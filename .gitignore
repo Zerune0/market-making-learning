@@ -251,3 +251,6 @@ results/examples/*
 !results/examples/p2_a1/
 !results/examples/p2_a1/**
 !results/validation/p2_a1_release.json
+
+# P1-A3 acceptance and approved-path evidence
+!results/validation/p1_a3_acceptance.json

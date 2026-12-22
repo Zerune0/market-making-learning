@@ -1,0 +1,246 @@
+{
+  "release": "p1-a3-v2-accepted",
+  "date_et": "2026-12-22",
+  "prior_pr_head": "505e0ae589a16297481d98c61a8b731a9122f19e",
+  "scope": "Shared environment parameter acceptance and local functional verification, not production admission or formal correctness proof",
+  "machine": {
+    "role": "A",
+    "machine_id": "A-local-Mac",
+    "os": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+    "python": "3.13.5",
+    "packages_used": {
+      "numpy": "2.5.4",
+      "pandas": "3.1.1",
+      "pytest": "9.2.0",
+      "ruff": "0.17.4"
+    },
+    "installation_scope": "Existing validation environment; no package installation in this task. Full pinned installation runs in CI."
+  },
+  "parameter_acceptance": {
+    "A": "prepared_proposal",
+    "B": "accepted_v2_for_q_learning",
+    "C": "accepted_v2_via_role_A",
+    "approval_evidence": [
+      {
+        "role": "B",
+        "reviewer": "Zerune0",
+        "decision": "accepted_v2_for_q_learning",
+        "url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324",
+        "cross_check_url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748",
+        "base_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+        "debug_parameter_fingerprint": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5",
+        "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+        "scope": "B accepts the v2 environment settings and terminal convention for Q-learning; C decision is recorded separately."
+      },
+      {
+        "role": "C",
+        "reviewer": "sgp131-eng",
+        "decision": "accepted_v2_via_role_A",
+        "source_type": "user_relay",
+        "source": "Role A directly confirmed in the project chat that Role C approved the P1-A3 v2 proposal.",
+        "reported_by": "anirudhdusi08-ui",
+        "recorded_date_et": "2026-12-22",
+        "url": null,
+        "base_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+        "debug_parameter_fingerprint": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5",
+        "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+        "scope": "Acceptance of the same v2 environment values, price assumptions, masks, reward timing and single terminal liquidation. No direct C comment URL or C-machine execution result was supplied."
+      }
+    ],
+    "scope": "A3 v2 environment settings accepted by B and C. This approves the shared environment configuration, not production experiment admission or learner settings."
+  },
+  "numerical_identity_unchanged": true,
+  "fixture_fingerprint": "a157c019d4ae108fd18b703ef4d1a21060d9c23c34eebd8ddce859dcc55559a1",
+  "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+  "checks": {
+    "repository_tests": {
+      "command": "python -m pytest -q",
+      "exit_code": 0,
+      "output": ".........................        [100%]\n137 passed in 3.96s\n"
+    },
+    "accounting": {
+      "command": "python -S scripts/check_accounting_fixtures.py",
+      "exit_code": 0,
+      "output": "PASS: 17 hand-calculated cases and deterministic debug replay\nconfigs/debug.json d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5\nconfigs/base.json e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5\nfixtures/accounting_cases.json a157c019d4ae108fd18b703ef4d1a21060d9c23c34eebd8ddce859dcc55559a1\nCombined proposal 78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922\nAccounting fixtures checked; acceptance records and integration evidence are separate.\n"
+    },
+    "debug_demo": {
+      "command": "python -S scripts/demo_environment.py --output results/reproduction/p1_a3/approved_debug",
+      "exit_code": 0,
+      "output": "P2-A1 simulator and B stub correctness demonstration; no learning or production result\nMode: deterministic_fixture_replay Approval: True\n0 sell dealer_0 {'dealer_0': 0.8500000000000029, 'dealer_1': 0.0}\n1 buy dealer_1 {'dealer_0': -0.1, 'dealer_1': 2.8500000000000028}\n2 None None {'dealer_0': -0.30000000000000004, 'dealer_1': -0.30000000000000004}\nSteps: 3 Discounted return: {'dealer_0': 0.48425000000000284, 'dealer_1': 2.4367500000000026}\nSaved trajectory, metadata and transition_table in results/reproduction/p1_a3/approved_debug\n"
+    },
+    "base_demo": {
+      "command": "python -S scripts/demo_environment.py --config configs/base.json --random-agents --output results/reproduction/p1_a3/approved_base",
+      "exit_code": 0,
+      "output": "P2-A1 simulator and B stub correctness demonstration; no learning or production result\nMode: stochastic_candidate Approval: True\n0 sell no_trade {'dealer_0': 0.0, 'dealer_1': 0.0}\n1 None None {'dealer_0': 0.0, 'dealer_1': 0.0}\n2 buy dealer_0 {'dealer_0': 3.8500000000000028, 'dealer_1': 0.0}\n3 None None {'dealer_0': -0.1, 'dealer_1': 0.0}\n4 sell dealer_1 {'dealer_0': -1.1, 'dealer_1': 1.8500000000000028}\nSteps: 50 Discounted return: {'dealer_0': 2.5070132722336425, 'dealer_1': 2.006978153060768}\nSaved trajectory, metadata and transition_table in results/reproduction/p1_a3/approved_base\n"
+    },
+    "c_reference": {
+      "command": "python -m pytest docs/design/planner_reference.py -q",
+      "exit_code": 0,
+      "output": "........                                                                 [100%]\n8 passed in 0.77s\n"
+    },
+    "lint": {
+      "command": "python -m ruff check .",
+      "exit_code": 0,
+      "output": "All checks passed!\n"
+    },
+    "format": {
+      "command": "python -m ruff format --check .",
+      "exit_code": 0,
+      "output": "34 files already formatted\n"
+    },
+    "dependencies": {
+      "command": "python -m pip check",
+      "exit_code": 0,
+      "output": "No broken requirements found.\n"
+    }
+  },
+  "repository_tests_passed": 137,
+  "separate_c_reference_tests_passed": 8,
+  "coverage": {
+    "literal_accounting_cases": 17,
+    "a2_packets": 2,
+    "inventory_joint_action_settings_compared_with_c": 4050,
+    "probability_absolute_tolerance": 1e-12,
+    "ledger_absolute_tolerance": 1e-10,
+    "approval_paths": "Actual approved base/debug configs accepted without fixture override by simulator, B stubs and C reference planner. Explicitly unapproved copies remain rejected. Arbitrary forced events remain opt-in."
+  },
+  "approved_demo_runs": {
+    "debug": {
+      "run_id": "p2-a1-review-5338aa50eb75",
+      "master_seed": 20261222,
+      "phase": "fixture",
+      "python": "3.13.5",
+      "rng": {
+        "implementation": "CPython random.Random MT19937; one random() per named stream per sampled step",
+        "draw_counts": {
+          "arrival": 0,
+          "side": 0,
+          "allocation": 0,
+          "price": 0
+        }
+      },
+      "config_sha256": "5338aa50eb751e9fa1048273340d53736f95b437d9d93aab55fc32dc2bd3b46a",
+      "source_sha256": "423b06e4ad6f389396a40c18c4e865950b821d247afbd269e0f748b946075302",
+      "allow_unapproved_fixture": false,
+      "steps": 3,
+      "discounted_return": {
+        "dealer_0": 0.48425000000000284,
+        "dealer_1": 2.4367500000000026
+      },
+      "final_state": {
+        "reference_price": 100,
+        "time_remaining": 0,
+        "cash": {
+          "dealer_0": 0.75,
+          "dealer_1": 2.75
+        },
+        "inventories": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        }
+      },
+      "opportunities": 2,
+      "fills": {
+        "dealer_0": 1,
+        "dealer_1": 1
+      },
+      "output_scope": "Regenerated local outputs; reproduce with the recorded command. Historical review-mode outputs remain committed separately.",
+      "files": {
+        "results/reproduction/p1_a3/approved_debug/metadata.json": {
+          "sha256": "ad991c0129a64edd816e8086720810829f3ec2d7e5215754e75d4b9e4ee57571",
+          "bytes": 6424
+        },
+        "results/reproduction/p1_a3/approved_debug/trajectory.jsonl": {
+          "sha256": "652db9639210ae4485902c093fea63ab8af615c06d27193367564331dd086296",
+          "bytes": 10873
+        },
+        "results/reproduction/p1_a3/approved_debug/transition_table.json": {
+          "sha256": "4c3858e1ef0f43ea12f694b17556f3cf53d4c6bf1a39fae1f8331eace7f4c3f5",
+          "bytes": 35477
+        }
+      }
+    },
+    "base": {
+      "run_id": "p2-a1-review-a50f9c7a6e21",
+      "master_seed": 20261222,
+      "phase": "frozen_evaluation",
+      "python": "3.13.5",
+      "rng": {
+        "implementation": "CPython random.Random MT19937; one random() per named stream per sampled step",
+        "draw_counts": {
+          "arrival": 50,
+          "side": 50,
+          "allocation": 50,
+          "price": 50
+        }
+      },
+      "config_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+      "source_sha256": "423b06e4ad6f389396a40c18c4e865950b821d247afbd269e0f748b946075302",
+      "allow_unapproved_fixture": false,
+      "steps": 50,
+      "discounted_return": {
+        "dealer_0": 2.5070132722336425,
+        "dealer_1": 2.006978153060768
+      },
+      "final_state": {
+        "reference_price": 101,
+        "time_remaining": 0,
+        "cash": {
+          "dealer_0": 8.400000000000006,
+          "dealer_1": 14.300000000000011
+        },
+        "inventories": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        }
+      },
+      "opportunities": 38,
+      "fills": {
+        "dealer_0": 4,
+        "dealer_1": 6
+      },
+      "output_scope": "Regenerated local outputs; reproduce with the recorded command. Historical review-mode outputs remain committed separately.",
+      "files": {
+        "results/reproduction/p1_a3/approved_base/metadata.json": {
+          "sha256": "4b155ce7345938c7d2c288a0eddf7814ba21fad4f604f7a6b28345f6f8d08c34",
+          "bytes": 5797
+        },
+        "results/reproduction/p1_a3/approved_base/trajectory.jsonl": {
+          "sha256": "de5b768031b5673d60bd64677d71756e8cbad5a2f2a169bf7a69dbd19592f55d",
+          "bytes": 184307
+        },
+        "results/reproduction/p1_a3/approved_base/transition_table.json": {
+          "sha256": "6c4ee11a5162910057fa263e5b4a6b1318dcbe712236bc839bc3034a206271ec",
+          "bytes": 100153
+        }
+      }
+    }
+  },
+  "history_preserved": {
+    "literal_fixtures": "byte-identical, including historical metadata",
+    "b3_examples": "byte-identical",
+    "p2_a1_examples_and_release": "byte-identical to prior_pr_head; pending labels there are historical",
+    "draft_manifest_rows": 180,
+    "manifest_changed_columns": [
+      "config_sha256"
+    ]
+  },
+  "remaining_gates": [
+    "Teammate PR code review and merge",
+    "C own-machine replay",
+    "Later real learner integration",
+    "Production experiment admission"
+  ],
+  "verified_source_files": {
+    "src/qd2/env.py": "9b5dcecb236f477410f6c2981808fa5eeac97263aab4a1aed4c371064a0a8900",
+    "src/qd2/seeds.py": "db2c145469017f8188caeb0eb8b9cdd6f21b4a790a4fd522355e7af3640a906c",
+    "src/qd2/agents/base.py": "8800fa60310a0ff26a9a141b6b269dad6bbe96535bba17868b95c2fbf3fe3901",
+    "src/qd2/agents/baselines.py": "3d2c16a74b1d197045f31604d0d07f6f91d9418cb6191bdfc13553985b6a8018",
+    "scripts/demo_environment.py": "733465c6bc1c3e915beb749e4dfcff3d4b38d42d74dd083c19fab7c728bf2989",
+    "scripts/check_accounting_fixtures.py": "f2cf9d8e89b5bb6a2cea5be633a179c5bc0ee0d451e866f8d8c88ff44a604081",
+    "tests/test_accounting_fixtures.py": "3f9cb4045a7309f48d39dfc8c5548437ba5aba705f6a904a8284256acc5cd205",
+    "tests/test_market_environment.py": "87e1941b51f31f524859cda98174a5eab912d8a67def27e56de12abbe566b592",
+    "tests/test_experiment_protocol.py": "5523e5fc02c8257e357b9ad998b0f6c1f39f810012d0d0a2c6106204ad1fec02",
+    "docs/design/planner_reference.py": "6344f15bc857778f041be3d256c28ca9f11bba2940c89caf0ccfb191931f9888"
+  }
+}

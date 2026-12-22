@@ -13,8 +13,8 @@ From the repository root with Python 3.13, these commands require only the
 standard library (`-S` disables site packages):
 
 ```sh
-python -S scripts/demo_environment.py --allow-unapproved-fixture --output results/examples/p2_a1/debug
-python -S scripts/demo_environment.py --config configs/base.json --random-agents --allow-unapproved-fixture --output results/examples/p2_a1/sampled
+python -S scripts/demo_environment.py --output results/reproduction/p1_a3/approved_debug
+python -S scripts/demo_environment.py --config configs/base.json --random-agents --output results/reproduction/p1_a3/approved_base
 ```
 
 Both commands use **B's actual `FixedAgent` / `RandomLegalAgent`**, not substitute
@@ -24,15 +24,18 @@ both agents on separate copies of the same pre-action snapshot, then calls the
 environment once, then passes independent copies of the same learner-safe
 result to each update. No Q-learning or production experiment is implemented.
 
-Without `--allow-unapproved-fixture`, current configs are rejected. B has
-[explicitly accepted](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324)
-the v2 settings; C's independent parameter acceptance is still pending. Review
-mode permits runnable compatibility checks and does not promote these configs
-to production approval. [B's second message](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748)
-is B's cross-check for C, not a decision by C. The configs now record B's actual
-decision; all four accepted numerical/fixture fingerprints remain unchanged.
+Both current configs are accepted and these commands run without an override.
+B's [explicit acceptance](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324)
+and C's acceptance relayed by A on 2026-12-22 are recorded in both envelopes.
+All four numerical/fixture fingerprints are unchanged. Explicitly unapproved
+inputs remain rejected by default. Acceptance covers shared environment settings,
+not production admission. The current commands write fresh outputs, preserving
+the original review-mode results below.
 
-Small saved artifacts:
+[Current A3 acceptance evidence](../../results/validation/p1_a3_acceptance.json)
+records the approved-path runs, source hashes, commands and validation results.
+
+Historical review-mode artifacts from commit `505e0ae` (approval was false):
 
 - [Complete three-step forced trace](../../results/examples/p2_a1/debug/trajectory.jsonl)
   and [debug metadata](../../results/examples/p2_a1/debug/metadata.json).
@@ -56,7 +59,7 @@ from qd2.env import MarketEnvironment, load_config
 from qd2.seeds import seed_bundle
 
 config = load_config("configs/base.json")
-env = MarketEnvironment(allow_unapproved_fixture=True)  # explicit review mode
+env = MarketEnvironment()  # accepted config; no review-mode override
 seeds = seed_bundle(
     20261222, "p2-a1-example", "frozen_evaluation", "environment", episode=0
 )
@@ -81,8 +84,9 @@ explicit fixture opt-in. Event fields are `opportunity_occurred`, `order_side`,
 IDs, unsupported price moves and impossible no-arrival/outside combinations
 raise `ValueError`. Forced events consume **zero** environment draws.
 
-The debug config's ordinary `step` automatically follows its declared replay;
-submitted actions must match the replay row. This avoids labeling an arbitrary
+The accepted debug config's ordinary `step` automatically follows its declared
+replay without diagnostic opt-in; submitted actions must match the replay row.
+External arbitrary forced events still require the explicit fixture opt-in. This avoids labeling an arbitrary
 random-agent trace as the fixed A3 replay. The standalone fixture expectations
 are unchanged and remain hand-calculated, independent of simulator code.
 
@@ -187,9 +191,11 @@ seeds 101/202, actions 1/3/1, rewards 0.6/0.9/2.0. A's result is appended to the
 records and C's unavailable result remain visible. This establishes A's replay,
 not a three-machine pass.
 
-Remaining gates: C's explicit A3 parameter acceptance; C's own machine replay;
-teammate code review and later real learner integration. The default unapproved
-rejection remains tested. The production-approved path must be exercised after
-the missing acceptance is recorded, rather than fabricating an approval for a
-test. No new dependency, changed research parameter, learned policy, formal
-proof or production-admission claim is part of this release.
+Remaining gates: C's own machine replay, teammate code review, later real
+learner integration and production admission. A3 parameter acceptance is recorded,
+and the actual accepted configs complete both episodes without the diagnostic
+override. The separate unapproved-input rejection and arbitrary-forced-event
+rejection tests pass. Current validation is 137 repository tests plus 8 separate
+C reference tests; the original 131-test release record remains historical.
+No new dependency, changed research parameter, learned policy, formal proof or
+production-admission claim is part of this update.

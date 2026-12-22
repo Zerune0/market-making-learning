@@ -542,7 +542,13 @@ class MarketEnvironment:
                 joint_action == row["joint_action"],
                 "Actions do not match deterministic replay",
             )
-            return self.step_forced(joint_action, {k: row[k] for k in EVENT_FIELDS})
+            event = {k: row[k] for k in EVENT_FIELDS}
+            _validate_event(self._config, self._state, joint_action, event)
+            # The accepted debug configuration explicitly authorizes its fixed
+            # replay. Arbitrary diagnostic overrides still use step_forced.
+            return self._finish(
+                joint_action, event, quotes, "forced_accounting_fixture"
+            )
         truth = self._config["simulator_private"]
         choices = _choice(self._config, quotes)  # Validate arithmetic before draws.
         draws = {name: self._rngs[name].random() for name in ENVIRONMENT}
