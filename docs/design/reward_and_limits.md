@@ -7,8 +7,9 @@ Status: **tested candidate for parameter review; not a completed parameter freez
 The A2 interface has been merged. C's
 [A2 approval](https://github.com/Zerune0/market-making-learning/pull/85#pullrequestreview-5932847654)
 supports the reviewed interface; it does not establish acceptance of A3's
-experimental parameter values. A requested a concrete proposal while B/C
-parameter agreement remains pending. Both configurations therefore retain
+experimental parameter values. B explicitly accepted the v2 settings and exact
+fingerprints in [issue #29](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324).
+C's independent parameter acceptance remains pending. Both configurations retain
 `approved_for_integration: false`, also inside `public_config`.
 
 ## 1. Sources, deliverables and configuration boundary
@@ -40,16 +41,17 @@ Both configuration files have the same versioned envelope:
 | `debug_replay` | Only in debug: explicit actions and forced events for arithmetic replay. These are diagnostic inputs, not information available to a live learner before acting. |
 | `parameter_review` | Review status and eventual acceptance evidence. This is not numerical model input. |
 
-No environment loader exists on the reviewed main revision. P2-A1 must consume
-this envelope through the A2 reset contract and expose only the public subset.
-Historical simulator PR #79 used a different config/fixture format; these files
-are not a claim of compatibility with that unmerged implementation.
+The original reviewed revision had no environment loader. P2-A1 now implements
+this envelope in `src/qd2/env.py` and exposes only the public subset to agents;
+see [the release checks](../validation/p2_a1_simulator.md). Historical PR #79
+was closed unmerged; this implementation follows the merged A2/B2 contracts.
 
 ## 2. Concrete parameter proposals and units
 
 These are explicit review candidates, not null placeholders and not claims of
-theoretically optimal choices. Every numerical row below still needs B/C
-acceptance. A change must update the affected fixtures and configuration identity.
+theoretically optimal choices. B has accepted the v2 numerical settings; C's
+independent acceptance is outstanding. A numerical change must update affected
+fixtures and configuration identity and be reviewed again.
 
 | Setting | Deterministic debug | Initial experimental base proposal | Units / reason |
 | --- | --- | --- | --- |
@@ -83,7 +85,7 @@ Keep C2's illustrative fill values separate from this proposed environment.
 The original base sensitivity 0.5 gives a weak quote-width comparison on this
 grid. **Base v2 proposes sensitivity 1.0**, with every other economic parameter
 unchanged. Debug v2 retains 0.5 because forced arithmetic does not measure
-fill-model learning. Both configurations still require B/C parameter approval.
+fill-model learning. Both configurations still require C's parameter approval.
 
 [The diagnostic](../../scripts/oracle_headroom.py) independently enumerates all
 25 inventory pairs, all nine own IDs, and both dealers' possible fills, outside
@@ -390,10 +392,25 @@ Combined proposal fingerprint: `78810659ca33eacdb826a19e7787c60eb6d78ab240b31a30
 | Acceptance item | Owner | Evidence / status |
 | --- | --- | --- |
 | Prepare concrete configs, event order, masks and hand-worked cases | A | Delivered here; checks above performed. |
-| Accept the same H, gamma, lambda, fee, liquidation convention/cost and parameter fingerprints | B | Pending explicit acceptance. A2 merge alone is insufficient. |
+| Accept the same H, gamma, lambda, fee, liquidation convention/cost and parameter fingerprints | B | [Explicit v2 acceptance](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324), corroborated by [B's cross-check](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748). Recorded in both config envelopes; numerical fingerprints are unchanged. |
 | Accept those same settings and price-process assumptions in the planner | C | Pending explicit parameter acceptance. Earlier interface approval is recorded separately. |
 | Choose learner priors, exploration/seed details and experiment budgets | B/C with A review | Outside this numerical environment proposal; do not infer settings from simulator truth. |
-| Run actual simulator/learner compatibility checks | A/B/C, later integration tasks | Pending; no runnable simulator on the reviewed main revision. |
+| Run actual simulator/learner compatibility checks | A/B/C | P2-A1 checks the simulator against B's real stubs and C's reference packets on A's machine. This does not establish Q-learning integration or C's own machine result. See the release checks. |
+
+B's cross-check message is evidence of B's work, not C's acceptance. C's PR #87
+code review is recorded separately from the still-requested explicit parameter
+freeze. The unapproved-input rejection checks remain. No approved-production
+path is claimed or tested with fabricated acceptance; test that path once C's
+matching decision is recorded and the approval gate can actually be promoted.
+
+Recording B's approval changes only review metadata. A3's base, debug, fixture
+and combined numerical identities above remain unchanged. The B3 draft manifest
+hash includes the entire envelope, so it is regenerated for this metadata edit;
+run IDs, seeds, settings, counts and draft status are unchanged. No runs are
+performed or invalidated by that manifest-only refresh.
+The existing B3 example retains its original metadata and data. Its compatibility
+check ignores only the later `parameter_review` annotations, still checks every
+other config field and verifies the original full saved-settings hash.
 
 B and C should name the accepted configuration and combined proposal fingerprints,
 including the base sensitivity revision, and the common horizon, gamma, lambda

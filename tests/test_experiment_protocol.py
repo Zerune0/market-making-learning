@@ -100,7 +100,11 @@ def test_saved_example_matches_a3_and_episode_totals():
     ]
     expected = read("fixtures/accounting_cases.json")["debug_replay_expectation"]
     config = read("configs/debug.json")
-    assert meta["settings"]["config"] == config
+    # Preserve the historical producer's approval record. New reviewer evidence
+    # does not change the fixture's numerical inputs or authorize rewriting it.
+    assert {
+        k: v for k, v in meta["settings"]["config"].items() if k != "parameter_review"
+    } == {k: v for k, v in config.items() if k != "parameter_review"}
     assert meta["config_sha256"] == fingerprint(meta["settings"])
     assert meta["environment_draws"] == 0 and meta["updates"] is False
     assert len(raw) == summary["periods"] == config["public_config"]["horizon"]

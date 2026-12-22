@@ -219,9 +219,12 @@ def test_shared_economics_and_production_approval_stays_blocked():
         CHECK.validate_config(config)
         assert config["approved_for_integration"] is False
         assert (
-            config["parameter_review"]["B"]
-            == config["parameter_review"]["C"]
-            == "pending_explicit_parameter_acceptance"
+            config["parameter_review"]["C"] == "pending_explicit_parameter_acceptance"
+        )
+        assert config["parameter_review"]["B"] == "accepted_v2_for_q_learning"
+        assert (
+            config["parameter_review"]["approval_evidence"][0]["proposal_fingerprint"]
+            == CHECK.proposal_identity(CONFIGS, FIXTURES)["proposal_fingerprint"]
         )
         with pytest.raises(ValueError, match="not approved_for_integration"):
             PLANNER.PlannerAgent().reset(

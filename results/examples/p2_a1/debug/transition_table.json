@@ -1,0 +1,1383 @@
+{
+  "scope": "Exact underlying stochastic law, not forced-replay frequencies; diagnostic-only",
+  "config_sha256": "b3e442fe9979b40d813909067c55cc2b5eca9a87d15beb9f4b90a15752ac3d05",
+  "cases": [
+    {
+      "case": "neutral",
+      "before": {
+        "reference_price": 100,
+        "time_remaining": 3,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        }
+      },
+      "joint_action": {
+        "dealer_0": 0,
+        "dealer_1": 8
+      },
+      "branches": [
+        {
+          "probability": 0.19999999999999996,
+          "event": {
+            "opportunity_occurred": false,
+            "order_side": null,
+            "outcome": null,
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 2,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.0,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": 0,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.1325995841696366,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 2,
+            "cash": {
+              "dealer_0": 100.95,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -1,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.8500000000000029,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": -1,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.04878066092389154,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 2,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 102.95
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": -1
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.0,
+            "dealer_1": 2.8500000000000028
+          },
+          "inventory_after_execution": {
+            "dealer_0": 0,
+            "dealer_1": -1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.21861975490647187,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 2,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.0,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": 0,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.1325995841696366,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 2,
+            "cash": {
+              "dealer_0": -99.05,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 1,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.8500000000000029,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.04878066092389154,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 2,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": -97.05
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 1
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.0,
+            "dealer_1": 2.8500000000000028
+          },
+          "inventory_after_execution": {
+            "dealer_0": 0,
+            "dealer_1": 1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.21861975490647187,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 2,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.0,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": 0,
+            "dealer_1": 0
+          },
+          "terminal": false
+        }
+      ]
+    },
+    {
+      "case": "upper_boundary",
+      "before": {
+        "reference_price": 100,
+        "time_remaining": 2,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": 2,
+          "dealer_1": 0
+        }
+      },
+      "joint_action": {
+        "dealer_0": 0,
+        "dealer_1": 8
+      },
+      "branches": [
+        {
+          "probability": 0.19999999999999996,
+          "event": {
+            "opportunity_occurred": false,
+            "order_side": null,
+            "outcome": null,
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.1325995841696366,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 100.95,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 1,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.8499999999999887,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.04878066092389154,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 102.95
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": -1
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 2.8500000000000028
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": -1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.21861975490647187,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.07297020952254253,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": -97.05
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": 1
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 2.8500000000000028
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": 1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.3270297904774575,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": 0
+          },
+          "terminal": false
+        }
+      ]
+    },
+    {
+      "case": "lower_boundary",
+      "before": {
+        "reference_price": 100,
+        "time_remaining": 2,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": -2,
+          "dealer_1": 0
+        }
+      },
+      "joint_action": {
+        "dealer_0": 0,
+        "dealer_1": 8
+      },
+      "branches": [
+        {
+          "probability": 0.19999999999999996,
+          "event": {
+            "opportunity_occurred": false,
+            "order_side": null,
+            "outcome": null,
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.07297020952254253,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 102.95
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": -1
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 2.8500000000000028
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": -1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.3270297904774575,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.1325995841696366,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": -99.05,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -1,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.8499999999999887,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": -1,
+            "dealer_1": 0
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.04878066092389154,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": -97.05
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": 1
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 2.8500000000000028
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": 1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.21861975490647187,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 0.0
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": 0
+          },
+          "terminal": false
+        }
+      ]
+    },
+    {
+      "case": "both_bids_disabled",
+      "before": {
+        "reference_price": 100,
+        "time_remaining": 2,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": 2,
+          "dealer_1": 2
+        }
+      },
+      "joint_action": {
+        "dealer_0": 0,
+        "dealer_1": 8
+      },
+      "branches": [
+        {
+          "probability": 0.19999999999999996,
+          "event": {
+            "opportunity_occurred": false,
+            "order_side": null,
+            "outcome": null,
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": 2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": 2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.1325995841696366,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 100.95,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 1,
+              "dealer_1": 2
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.8499999999999887,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": 2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.04878066092389154,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 102.95
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": 1
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 2.8499999999999885
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": 1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.21861975490647187,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": 2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": 2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.4,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": 2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": 2
+          },
+          "terminal": false
+        }
+      ]
+    },
+    {
+      "case": "both_asks_disabled",
+      "before": {
+        "reference_price": 100,
+        "time_remaining": 2,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": -2,
+          "dealer_1": -2
+        }
+      },
+      "joint_action": {
+        "dealer_0": 0,
+        "dealer_1": 8
+      },
+      "branches": [
+        {
+          "probability": 0.19999999999999996,
+          "event": {
+            "opportunity_occurred": false,
+            "order_side": null,
+            "outcome": null,
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": -2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": -2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.4,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": -2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": -2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.1325995841696366,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": -99.05,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -1,
+              "dealer_1": -2
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.8499999999999887,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": -1,
+            "dealer_1": -2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.04878066092389154,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": -97.05
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": -1
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 2.8499999999999885
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": -1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.21861975490647187,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": -2,
+              "dealer_1": -2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": -2,
+            "dealer_1": -2
+          },
+          "terminal": false
+        }
+      ]
+    },
+    {
+      "case": "opposite_boundaries",
+      "before": {
+        "reference_price": 100,
+        "time_remaining": 2,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": 2,
+          "dealer_1": -2
+        }
+      },
+      "joint_action": {
+        "dealer_0": 0,
+        "dealer_1": 8
+      },
+      "branches": [
+        {
+          "probability": 0.19999999999999996,
+          "event": {
+            "opportunity_occurred": false,
+            "order_side": null,
+            "outcome": null,
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": -2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": -2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.1510162675192582,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 100.95,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 1,
+              "dealer_1": -2
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.8499999999999887,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": -2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.24898373248074185,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": -2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": -2
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.07297020952254253,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": -97.05
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": -1
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": 2.8499999999999885
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": -1
+          },
+          "terminal": false
+        },
+        {
+          "probability": 0.3270297904774575,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 1,
+            "cash": {
+              "dealer_0": 0.0,
+              "dealer_1": 0.0
+            },
+            "inventories": {
+              "dealer_0": 2,
+              "dealer_1": -2
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.4,
+            "dealer_1": -0.4
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": -2
+          },
+          "terminal": false
+        }
+      ]
+    },
+    {
+      "case": "terminal_long_short",
+      "before": {
+        "reference_price": 100,
+        "time_remaining": 1,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": 1,
+          "dealer_1": -1
+        }
+      },
+      "joint_action": {
+        "dealer_0": 0,
+        "dealer_1": 8
+      },
+      "branches": [
+        {
+          "probability": 0.19999999999999996,
+          "event": {
+            "opportunity_occurred": false,
+            "order_side": null,
+            "outcome": null,
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 0,
+            "cash": {
+              "dealer_0": 99.8,
+              "dealer_1": -100.2
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.30000000000000004,
+            "dealer_1": -0.30000000000000004
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": -1
+          },
+          "terminal": true
+        },
+        {
+          "probability": 0.1325995841696366,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 0,
+            "cash": {
+              "dealer_0": 100.95,
+              "dealer_1": -100.2
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.9500000000000028,
+            "dealer_1": -0.30000000000000004
+          },
+          "inventory_after_execution": {
+            "dealer_0": 0,
+            "dealer_1": -1
+          },
+          "terminal": true
+        },
+        {
+          "probability": 0.04878066092389154,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 0,
+            "cash": {
+              "dealer_0": 99.8,
+              "dealer_1": -97.45
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.30000000000000004,
+            "dealer_1": 2.150000000000003
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": -2
+          },
+          "terminal": true
+        },
+        {
+          "probability": 0.21861975490647187,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "buy",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 0,
+            "cash": {
+              "dealer_0": 99.8,
+              "dealer_1": -100.2
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.30000000000000004,
+            "dealer_1": -0.30000000000000004
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": -1
+          },
+          "terminal": true
+        },
+        {
+          "probability": 0.1325995841696366,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_0",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 0,
+            "cash": {
+              "dealer_0": 100.55,
+              "dealer_1": -100.2
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": 0.1500000000000028,
+            "dealer_1": -0.30000000000000004
+          },
+          "inventory_after_execution": {
+            "dealer_0": 2,
+            "dealer_1": -1
+          },
+          "terminal": true
+        },
+        {
+          "probability": 0.04878066092389154,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "dealer_1",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 0,
+            "cash": {
+              "dealer_0": 99.8,
+              "dealer_1": -97.05
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.30000000000000004,
+            "dealer_1": 2.950000000000003
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": 0
+          },
+          "terminal": true
+        },
+        {
+          "probability": 0.21861975490647187,
+          "event": {
+            "opportunity_occurred": true,
+            "order_side": "sell",
+            "outcome": "no_trade",
+            "price_increment": 0
+          },
+          "next_state": {
+            "reference_price": 100,
+            "time_remaining": 0,
+            "cash": {
+              "dealer_0": 99.8,
+              "dealer_1": -100.2
+            },
+            "inventories": {
+              "dealer_0": 0,
+              "dealer_1": 0
+            }
+          },
+          "rewards": {
+            "dealer_0": -0.30000000000000004,
+            "dealer_1": -0.30000000000000004
+          },
+          "inventory_after_execution": {
+            "dealer_0": 1,
+            "dealer_1": -1
+          },
+          "terminal": true
+        }
+      ]
+    }
+  ]
+}

@@ -7,9 +7,19 @@
   "approved_for_integration": false,
   "parameter_review": {
     "A": "prepared_proposal",
-    "B": "pending_explicit_parameter_acceptance",
+    "B": "accepted_v2_for_q_learning",
     "C": "pending_explicit_parameter_acceptance",
-    "approval_evidence": [],
+    "approval_evidence": [{
+      "role": "B",
+      "reviewer": "Zerune0",
+      "decision": "accepted_v2_for_q_learning",
+      "url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324",
+      "cross_check_url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748",
+      "base_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+      "debug_parameter_fingerprint": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5",
+      "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+      "scope": "B accepts the v2 environment settings and terminal convention. C independent parameter acceptance remains pending."
+    }],
     "scope": "Concrete initial experimental proposal, not an agreed production configuration."
   },
   "public_config": {

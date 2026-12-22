@@ -1,0 +1,141 @@
+{
+  "release": "p2-a1-simulator-v1",
+  "date_et": "2026-12-22",
+  "base_revision": "d5c62c78f6896545a6e341f5dd7149a034610b1f",
+  "scope": "Actual simulator, B stubs and C reference compatibility; review mode, no production/learning sign-off",
+  "machine": {
+    "role": "A",
+    "machine_id": "A-local-Mac",
+    "os": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+    "python": "3.13.5",
+    "packages_used": {
+      "numpy": "2.5.4",
+      "pandas": "3.1.1",
+      "pytest": "9.2.0",
+      "ruff": "0.17.4"
+    },
+    "installation_scope": "Existing validation environment; no package installation in this task. Full pinned installation runs in CI."
+  },
+  "checks": {
+    "accounting": {
+      "exit_code": 0,
+      "output": "PASS: 17 hand-calculated cases and deterministic debug replay\nconfigs/debug.json d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5\nconfigs/base.json e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5\nfixtures/accounting_cases.json a157c019d4ae108fd18b703ef4d1a21060d9c23c34eebd8ddce859dcc55559a1\nCombined proposal 78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922\nParameter approval and real-simulator compatibility remain pending.\n"
+    },
+    "repository_tests": {
+      "exit_code": 0,
+      "output": "........................................................................ [ 54%]\n...........................................................              [100%]\n131 passed in 3.76s\n"
+    },
+    "c_reference_tests": {
+      "exit_code": 0,
+      "output": "........                                                                 [100%]\n8 passed in 0.81s\n"
+    },
+    "lint": {
+      "exit_code": 0,
+      "output": "All checks passed!\n"
+    },
+    "format": {
+      "exit_code": 0,
+      "output": "34 files already formatted\n"
+    },
+    "dependencies": {
+      "exit_code": 0,
+      "output": "No broken requirements found."
+    },
+    "debug_demo": {
+      "exit_code": 0,
+      "output": "P2-A1 simulator and B stub correctness demonstration; no learning or production result\nMode: deterministic_fixture_replay Approval: False\n0 sell dealer_0 {'dealer_0': 0.8500000000000029, 'dealer_1': 0.0}\n1 buy dealer_1 {'dealer_0': -0.1, 'dealer_1': 2.8500000000000028}\n2 None None {'dealer_0': -0.30000000000000004, 'dealer_1': -0.30000000000000004}\nSteps: 3 Discounted return: {'dealer_0': 0.48425000000000284, 'dealer_1': 2.4367500000000026}\nSaved trajectory, metadata and transition_table in results/examples/p2_a1/debug\n"
+    },
+    "sampled_demo": {
+      "exit_code": 0,
+      "output": "P2-A1 simulator and B stub correctness demonstration; no learning or production result\nMode: stochastic_candidate Approval: False\n0 sell no_trade {'dealer_0': 0.0, 'dealer_1': 0.0}\n1 buy no_trade {'dealer_0': 0.0, 'dealer_1': 0.0}\n2 sell no_trade {'dealer_0': 0.0, 'dealer_1': 0.0}\n3 sell no_trade {'dealer_0': 0.0, 'dealer_1': 0.0}\n4 buy no_trade {'dealer_0': 0.0, 'dealer_1': 0.0}\nSteps: 50 Discounted return: {'dealer_0': -4.691200419200699, 'dealer_1': -1.6741844682076217}\nSaved trajectory, metadata and transition_table in results/examples/p2_a1/sampled\n"
+    }
+  },
+  "repository_tests_passed": 131,
+  "separate_c_reference_tests_passed": 8,
+  "literal_fixture_cases_passed": 17,
+  "exact_a2_packets_passed": 2,
+  "inventory_joint_action_settings_compared_with_c": 4050,
+  "comparison_tolerances": {
+    "probability_abs": 1e-12,
+    "ledger_abs": 1e-10,
+    "relative": 0,
+    "discrete": "exact"
+  },
+  "stochastic_frequency_check": {
+    "draws": 20000,
+    "state": "both inventories zero, price 100, actions 4/4",
+    "threshold": "7 binomial standard errors per category",
+    "scope": "sampling sanity check, not proof"
+  },
+  "shared_b2_check": {
+    "commit": "f215fe5ade6f0ca2ba42b6711b1e92b9015a5eb9",
+    "commands": [
+      "python scripts/demo_agent_interface.py",
+      "python -m unittest discover -s tests -p test_agent_stub.py -v"
+    ],
+    "tests_passed": 6,
+    "tests_skipped": 0,
+    "market_seed": 101,
+    "agent_seed": 202,
+    "actions": [
+      1,
+      3,
+      1
+    ],
+    "rewards": [
+      0.6,
+      0.9,
+      2.0
+    ],
+    "exact_matching_files": {
+      "agent_stub.csv": "54202afdf184a74e5caf63aef80bd32b253168a02ab059fcd05bf35b7abca8d1",
+      "agent_stub.jsonl": "4a4ca10f12d662bae57f3e4c82a9a24661050b9072794cbe8606b788b7dba029",
+      "coverage.json": "7ae77fd9788ed475ec00ecec217846d9605363f9186cad58e6400a64008d563b"
+    },
+    "other_machine_scope": "Does not certify C machine"
+  },
+  "parameter_acceptance": {
+    "B": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324",
+    "C": "pending independent parameter decision",
+    "approved_for_integration": false,
+    "approved_production_path": "not claimed; exercise after C evidence and valid promotion"
+  },
+  "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+  "data_preservation": {
+    "a3_literal_fixtures": "byte-identical to base revision",
+    "historical_b3_results": "byte-identical to base revision",
+    "draft_manifest": "only full-config hash refreshed after B review metadata; all 180 run IDs/seeds/settings/statuses unchanged"
+  },
+  "artifacts": {
+    "results/examples/p2_a1/debug/metadata.json": {
+      "sha256": "e0b07999c2eb41bf951bcf9b850e3f1454cc518ef1ee81746b5cbbf62a5a8bd8",
+      "bytes": 5427
+    },
+    "results/examples/p2_a1/debug/trajectory.jsonl": {
+      "sha256": "652db9639210ae4485902c093fea63ab8af615c06d27193367564331dd086296",
+      "bytes": 10873
+    },
+    "results/examples/p2_a1/debug/transition_table.json": {
+      "sha256": "01932535b1df4f6a9c3da863385b05e53731a345335b26ebb06fbce70347b2d7",
+      "bytes": 35477
+    },
+    "results/examples/p2_a1/sampled/metadata.json": {
+      "sha256": "ea422d3753d8f8ea3a922ad7ef3e7501d8167d8a3d17d4091d14cb9affff2c7e",
+      "bytes": 4813
+    },
+    "results/examples/p2_a1/sampled/trajectory.jsonl": {
+      "sha256": "fcc24cec27d19c0341e2993d30a5f68b4f156d8fb611efc21b9cdb30beb8ca90",
+      "bytes": 186164
+    },
+    "results/examples/p2_a1/sampled/transition_table.json": {
+      "sha256": "a368a330c440586041b0e8a934c82031694beab734d5773033d46d6d663c44bb",
+      "bytes": 100153
+    }
+  },
+  "remaining_gates": [
+    "C independent A3 parameter acceptance",
+    "C own shared-revision machine replay",
+    "teammate code review",
+    "later actual learner integration and production admission"
+  ]
+}
