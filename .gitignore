@@ -254,3 +254,8 @@ results/examples/*
 
 # P1-A3 acceptance and approved-path evidence
 !results/validation/p1_a3_acceptance.json
+
+# P2-B1 two small baseline examples and machine comparison
+!results/examples/p2_b1/
+!results/examples/p2_b1/**
+!results/validation/three_machine_environment.csv
