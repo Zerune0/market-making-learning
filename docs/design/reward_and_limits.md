@@ -2,14 +2,19 @@
 
 Issue: [P1-A3 / #29](https://github.com/Zerune0/market-making-learning/issues/29).
 Rules version: `p1-a3-accounting-v1`. API: `1.0.0-draft.1`.
-Status: **tested candidate for parameter review; not a completed parameter freeze**.
+Status: **v2 environment parameters accepted by B and C; integration checks passed**.
 
 The A2 interface has been merged. C's
 [A2 approval](https://github.com/Zerune0/market-making-learning/pull/85#pullrequestreview-5932847654)
 supports the reviewed interface; it does not establish acceptance of A3's
-experimental parameter values. A requested a concrete proposal while B/C
-parameter agreement remains pending. Both configurations therefore retain
-`approved_for_integration: false`, also inside `public_config`.
+experimental parameter values. B explicitly accepted the v2 settings and exact
+fingerprints in [issue #29](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324).
+Role A (`anirudhdusi08-ui`) confirmed on 2026-12-22 that C accepted the same v2
+proposal. C's decision is recorded as `accepted_v2_via_role_A`: this is a
+user-relayed approval, without a direct C comment URL or a C-machine test result.
+Both configurations now set `approved_for_integration: true`, also inside
+`public_config`. This approves the shared environment settings, not production
+experiment admission or separate learner settings.
 
 ## 1. Sources, deliverables and configuration boundary
 
@@ -40,50 +45,50 @@ Both configuration files have the same versioned envelope:
 | `debug_replay` | Only in debug: explicit actions and forced events for arithmetic replay. These are diagnostic inputs, not information available to a live learner before acting. |
 | `parameter_review` | Review status and eventual acceptance evidence. This is not numerical model input. |
 
-No environment loader exists on the reviewed main revision. P2-A1 must consume
-this envelope through the A2 reset contract and expose only the public subset.
-Historical simulator PR #79 used a different config/fixture format; these files
-are not a claim of compatibility with that unmerged implementation.
+The original reviewed revision had no environment loader. P2-A1 now implements
+this envelope in `src/qd2/env.py` and exposes only the public subset to agents;
+see [the release checks](../validation/p2_a1_simulator.md). Historical PR #79
+was closed unmerged; this implementation follows the merged A2/B2 contracts.
 
-## 2. Concrete parameter proposals and units
+## 2. Accepted initial parameters and units
 
-These are explicit review candidates, not null placeholders and not claims of
-theoretically optimal choices. Every numerical row below still needs B/C
-acceptance. A change must update the affected fixtures and configuration identity.
+These are concrete initial settings accepted by B and C, not claims of
+theoretically optimal choices. The acceptance evidence is recorded in section 8
+and both config envelopes. A numerical change must update affected fixtures and
+configuration identity and be reviewed again.
 
-| Setting | Deterministic debug | Initial experimental base proposal | Units / reason |
+| Setting | Deterministic debug | Accepted initial experimental base | Units / reason |
 | --- | --- | --- | --- |
 | Inventory bounds | -2 to +2 | -2 to +2 | Integer asset units; five-level shared inventory state. |
 | Quote offsets | [1, 2, 3] | [1, 2, 3] | Currency per asset unit; retains the A1/A2 nine-ID grid. |
 | Initial price | 100 | 100 | Currency per asset unit; quote/accounting origin, not a planner state coordinate under the assumptions below. |
 | Initial cash / inventories | Both zero | Both zero | Currency / asset units; standalone fixtures also exercise explicitly stated nonzero starting states. |
-| Horizon H | 3 | **50, proposed by A** | Periods; debug stays short. The base candidate has 25H = 1,250 decision states per learner, beyond the three-step example. This is not a compute-budget forecast or team-approved horizon. |
-| Discount gamma | 0.95 | 0.95 | Dimensionless per period; retains B1/A2's proposed value for both learners. |
+| Horizon H | 3 | **50** | Periods; debug stays short. The base setting has 25H = 1,250 decision states per learner, beyond the three-step example. This is not a compute-budget forecast. |
+| Discount gamma | 0.95 | 0.95 | Dimensionless per period; shared value for both learners. |
 | Execution fee f | 0.05 | 0.05 | Currency per executed unit; charged only to the winning dealer and only once. |
 | Inventory penalty lambda | 0.1 | 0.1 | Currency per squared inventory unit per period; applies to post-execution, pre-liquidation inventory. |
 | Liquidation coefficient c | 0.2 | 0.2 | Currency per inventory unit; L(q) = -c abs(q). |
 | Arrival probability | Underlying law 0.8; events forced by replay | 0.8 | Probability per period, separate from conditional execution probability. |
 | Customer buy / sell share | Underlying law 0.5 / 0.5; replay forces side | 0.5 / 0.5 | Conditional on an arrival; customer perspective. |
-| MNL intercept / sensitivity | 0 / 0.5 | **0 / 1.0, revised proposal** | Intercept dimensionless, sensitivity inverse offset units. Exact diagnostic below motivates higher base sensitivity. Debug retains its accounting law; neither is C's fitted estimate or prior. |
+| MNL intercept / sensitivity | 0 / 0.5 | **0 / 1.0** | Intercept dimensionless, sensitivity inverse offset units. Exact diagnostic below motivates higher base sensitivity. Debug retains its accounting law; neither is C's fitted estimate or prior. |
 | Outside-option weight | 1 | 1 | Utility normalization; outside option remains available. |
 | Price increments | [0], probability [1] | [-1, 0, 1], probabilities [0.25, 0.5, 0.25] | Currency per asset unit; after execution, independent of the order event. |
 
 The debug configuration is deterministic because its complete three-event
 sequence is supplied and the checker makes no random draws. A seed alone is
-not the definition of this debug mode. In base mode, eventual simulation must
-sample the declared laws using A2's separate arrival/side/allocation/price
+not the definition of this debug mode. In base mode, the simulator samples the declared laws using A2's separate arrival/side/allocation/price
 streams. B still owns the shared seed-derivation implementation and run budgets.
 
 C's fill prior, fit cadence and exploration settings are learner decisions,
 not true environment parameters. Do not initialize C from `simulator_private`.
-Keep C2's illustrative fill values separate from this proposed environment.
+Keep C2's illustrative fill values separate from these accepted environment settings.
 
 ### 2.1 Exact oracle policy and headroom diagnostic
 
 The original base sensitivity 0.5 gives a weak quote-width comparison on this
-grid. **Base v2 proposes sensitivity 1.0**, with every other economic parameter
+grid. **Accepted base v2 uses sensitivity 1.0**, with every other economic parameter
 unchanged. Debug v2 retains 0.5 because forced arithmetic does not measure
-fill-model learning. Both configurations still require B/C parameter approval.
+fill-model learning. Both configurations now have recorded parameter acceptance.
 
 [The diagnostic](../../scripts/oracle_headroom.py) independently enumerates all
 25 inventory pairs, all nine own IDs, and both dealers' possible fills, outside
@@ -138,7 +143,7 @@ The H=50 policy at rival inventory zero is the same across the three rivals:
 | +1 | 3/2 | 3/1 |
 | +2 | bid disabled, ask 1 | bid disabled, ask 1 |
 
-This supports 1.0 as a more informative proposed design: flat quotes have an
+This supports 1.0 as a more informative initial design: flat quotes have an
 interior optimum and inventory changes the preferred quotes. It does **not**
 establish that C learns accurately, that parameters are identifiable from a
 finite sample, or that either learner outperforms the other. Absolute oracle
@@ -272,9 +277,9 @@ Both dealers observe joint actions and realized quotes after every completed
 step, including no-arrival steps; neither sees the current rival action before
 choosing its own action. This uses A2's existing feedback fields.
 
-## 6. Price state and the proposal to C
+## 6. Price state and planner assumptions
 
-The proposed base increments are additive, independent of the order event and
+The accepted base increments are additive, independent of the order event and
 mean zero. Fills depend on offsets, masks on inventories, and fees/penalties/L
 do not depend on the absolute price. For a realized outcome:
 
@@ -284,7 +289,7 @@ Thus S cancels, and the price term has conditional expectation zero. Under a
 fixed Markov opponent policy depending only on inventories and time, the expected
 reward and inventory transition law support omitting S from the planner state.
 S remains in observations for quoting and accounting. This answers C2's A4 as
-an explicit environment proposal; it does not prove exact best response to an
+the accepted environment assumptions; it does not prove exact best response to an
 adapting/history-dependent opponent or certify a price-dependent model.
 
 ## 7. Hand calculations and executable evidence
@@ -358,9 +363,16 @@ Original P1-A3 checks on Python 3.13.5: all 17 cases and debug replay pass;
 both unapproved configs, while its explicit fixture mode accepts their public
 subsets. This is fixture and exact fixed-opponent reference-code evidence, not an executed real
 simulator, Q-learning run, all-pairing smoke test, training reproduction or formal
-correctness proof. B2 fixture compatibility was checked at `f215fe5`. Real-simulator compatibility and parameter approval remain pending.
+correctness proof. B2 fixture compatibility was checked at `f215fe5`. These are historical
+pre-acceptance results. The current A3 acceptance check passes all 137 repository
+tests, plus 8 separate C reference tests. The actual accepted configs run through
+B's stubs and C's default planner without an unapproved-fixture override; explicit
+unapproved copies still fail. The real simulator completes the accepted H=3
+replay and H=50 sampled demonstration. See
+[acceptance evidence](../../results/validation/p1_a3_acceptance.json) and
+[P2-A1 integration details](../validation/p2_a1_simulator.md).
 
-## 8. Exact proposal identity and acceptance still needed
+## 8. Exact proposal identity and recorded acceptance
 
 The checker prints a SHA-256 parameter fingerprint. It hashes sorted compact
 JSON of schema/rules version, execution mode, initial state, private laws,
@@ -390,15 +402,35 @@ Combined proposal fingerprint: `78810659ca33eacdb826a19e7787c60eb6d78ab240b31a30
 | Acceptance item | Owner | Evidence / status |
 | --- | --- | --- |
 | Prepare concrete configs, event order, masks and hand-worked cases | A | Delivered here; checks above performed. |
-| Accept the same H, gamma, lambda, fee, liquidation convention/cost and parameter fingerprints | B | Pending explicit acceptance. A2 merge alone is insufficient. |
-| Accept those same settings and price-process assumptions in the planner | C | Pending explicit parameter acceptance. Earlier interface approval is recorded separately. |
+| Accept the same H, gamma, lambda, fee, liquidation convention/cost and parameter fingerprints | B | [Explicit v2 acceptance](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324), corroborated by [B's cross-check](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748). Recorded in both config envelopes; numerical fingerprints are unchanged. |
+| Accept those same settings and price-process assumptions in the planner | C | Accepted v2, relayed by A on 2026-12-22. Both configs record C as `sgp131-eng`, source `user_relay`, and the same base/debug/combined fingerprints. No direct C comment URL or C-machine execution is claimed. |
 | Choose learner priors, exploration/seed details and experiment budgets | B/C with A review | Outside this numerical environment proposal; do not infer settings from simulator truth. |
-| Run actual simulator/learner compatibility checks | A/B/C, later integration tasks | Pending; no runnable simulator on the reviewed main revision. |
+| Run actual simulator/learner compatibility checks | A/B/C | P2-A1 checks the simulator against B's real stubs and C's reference packets on A's machine. This does not establish Q-learning integration or C's own machine result. See the release checks. |
 
-B and C should name the accepted configuration and combined proposal fingerprints,
-including the base sensitivity revision, and the common horizon, gamma, lambda
-and liquidation convention in their review. If values change,
-update configs and affected literal expectations, rerun targeted checks, and
-request acceptance of the changed identity. Record approval links before
-promoting a configuration. **Do not close A3 as fully accepted or authorize
-production while those parameter acceptance rows remain pending.**
+B's cross-check message is evidence of B's work. C's acceptance is supported by
+A's separate confirmation, recorded with its provenance in both config envelopes.
+The actual accepted public configs now pass the default B stub and C reference
+interfaces; the simulator also runs both full episodes without a fixture override.
+The rejection tests use explicitly unapproved copies and remain independent of
+the accepted-path checks. Arbitrary forced events still require diagnostic opt-in.
+These checks do not assert a production-ready learned policy.
+
+Adding acceptance changes review/status metadata and approval flags, not the
+four numerical/fixture identities above. The fixture file remains byte-identical,
+including its historical pre-acceptance metadata, because the entire parsed file
+is part of the accepted fingerprint. Current acceptance is authoritative in the
+config envelopes and this evidence record, not a rewritten historical fixture.
+
+The B3 draft manifest hashes the entire envelope, so it is regenerated for this
+acceptance update. All 180 run IDs, seeds, settings and draft statuses remain
+unchanged; no production runs are inferred from this refresh. The existing B3
+example keeps its original metadata/data and original full saved-settings hash.
+Its compatibility check excludes only later review/status/approval annotations
+and compares every numerical field. Original P2-A1 review-mode traces and their
+release record also remain unchanged at commit `505e0ae`; their earlier pending
+status is historical. New accepted-path evidence is recorded separately.
+
+A change to a numerical value or fixture expectation requires targeted checks
+and acceptance of the new identity. Parameter acceptance is complete for this
+v2 proposal. Teammate PR review, C's own-machine replay, real learner integration
+and production admission remain separate tasks; none is certified by this sign-off.

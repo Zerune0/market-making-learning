@@ -3,21 +3,54 @@
   "config_id": "p1-a3-base-v2",
   "rules_version": "p1-a3-accounting-v1",
   "execution_mode": "stochastic_candidate",
-  "status": "candidate_for_team_review",
-  "approved_for_integration": false,
+  "status": "accepted_environment_parameters",
+  "approved_for_integration": true,
   "parameter_review": {
     "A": "prepared_proposal",
-    "B": "pending_explicit_parameter_acceptance",
-    "C": "pending_explicit_parameter_acceptance",
-    "approval_evidence": [],
-    "scope": "Concrete initial experimental proposal, not an agreed production configuration."
+    "B": "accepted_v2_for_q_learning",
+    "C": "accepted_v2_via_role_A",
+    "approval_evidence": [
+      {
+        "role": "B",
+        "reviewer": "Zerune0",
+        "decision": "accepted_v2_for_q_learning",
+        "url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324",
+        "cross_check_url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748",
+        "base_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+        "debug_parameter_fingerprint": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5",
+        "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+        "scope": "B accepts the v2 environment settings and terminal convention for Q-learning; C decision is recorded separately."
+      },
+      {
+        "role": "C",
+        "reviewer": "sgp131-eng",
+        "decision": "accepted_v2_via_role_A",
+        "source_type": "user_relay",
+        "source": "Role A directly confirmed in the project chat that Role C approved the P1-A3 v2 proposal.",
+        "reported_by": "anirudhdusi08-ui",
+        "recorded_date_et": "2026-12-22",
+        "url": null,
+        "base_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+        "debug_parameter_fingerprint": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5",
+        "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+        "scope": "Acceptance of the same v2 environment values, price assumptions, masks, reward timing and single terminal liquidation. No direct C comment URL or C-machine execution result was supplied."
+      }
+    ],
+    "scope": "A3 v2 environment settings accepted by B and C. This approves the shared environment configuration, not production experiment admission or learner settings."
   },
   "public_config": {
     "contract_version": "1.0.0-draft.1",
-    "approved_for_integration": false,
-    "offsets": [1, 2, 3],
+    "approved_for_integration": true,
+    "offsets": [
+      1,
+      2,
+      3
+    ],
     "offset_units": "currency_per_asset_unit",
-    "inventory_bounds": [-2, 2],
+    "inventory_bounds": [
+      -2,
+      2
+    ],
     "horizon": 50,
     "gamma": 0.95,
     "fee": 0.05,
@@ -28,8 +61,14 @@
   },
   "initial_state": {
     "reference_price": 100,
-    "cash": {"dealer_0": 0, "dealer_1": 0},
-    "inventories": {"dealer_0": 0, "dealer_1": 0}
+    "cash": {
+      "dealer_0": 0,
+      "dealer_1": 0
+    },
+    "inventories": {
+      "dealer_0": 0,
+      "dealer_1": 0
+    }
   },
   "simulator_private": {
     "arrival_probability": 0.8,
@@ -38,8 +77,16 @@
     "fill_intercept": 0,
     "fill_sensitivity": 1.0,
     "outside_weight": 1,
-    "price_increments": [-1, 0, 1],
-    "price_increment_probabilities": [0.25, 0.5, 0.25],
+    "price_increments": [
+      -1,
+      0,
+      1
+    ],
+    "price_increment_probabilities": [
+      0.25,
+      0.5,
+      0.25
+    ],
     "price_move_timing": "after_execution_before_reward",
     "price_move_independent_of_order_event": true
   }

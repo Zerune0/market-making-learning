@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from qd2.agents.baselines import FixedAgent, RandomLegalAgent
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -206,35 +208,83 @@ def test_reference_price_shift_preserves_rewards_and_choices():
         ) == CHECK.choice_probabilities(config, case["before"], case["joint_action"])
 
 
-def test_shared_economics_and_production_approval_stays_blocked():
+def test_shared_economics_and_recorded_parameter_acceptance():
     debug, base = (CONFIGS[p] for p in ("configs/debug.json", "configs/base.json"))
     a2 = json.loads((ROOT / "docs/examples/step_example.json").read_text())[
         "public_config"
     ]
-    assert debug["public_config"] == a2
-    assert {k: v for k, v in base["public_config"].items() if k != "horizon"} == {
-        k: v for k, v in a2.items() if k != "horizon"
+    assert {
+        k: v
+        for k, v in debug["public_config"].items()
+        if k != "approved_for_integration"
+    } == {k: v for k, v in a2.items() if k != "approved_for_integration"}
+    assert {
+        k: v
+        for k, v in base["public_config"].items()
+        if k not in ("horizon", "approved_for_integration")
+    } == {
+        k: v for k, v in a2.items() if k not in ("horizon", "approved_for_integration")
     }
     for config in CONFIGS.values():
         CHECK.validate_config(config)
-        assert config["approved_for_integration"] is False
         assert (
-            config["parameter_review"]["B"]
-            == config["parameter_review"]["C"]
-            == "pending_explicit_parameter_acceptance"
+            config["approved_for_integration"]
+            is config["public_config"]["approved_for_integration"]
+            is True
         )
-        with pytest.raises(ValueError, match="not approved_for_integration"):
-            PLANNER.PlannerAgent().reset(
+        assert config["parameter_review"]["C"] == "accepted_v2_via_role_A"
+        assert config["parameter_review"]["B"] == "accepted_v2_for_q_learning"
+        identity = CHECK.proposal_identity(CONFIGS, FIXTURES)
+        evidence = {
+            e["role"]: e for e in config["parameter_review"]["approval_evidence"]
+        }
+        assert set(evidence) == {"B", "C"}
+        assert evidence["C"]["source_type"] == "user_relay"
+        assert evidence["C"]["url"] is None
+        for item in evidence.values():
+            assert item["proposal_fingerprint"] == identity["proposal_fingerprint"]
+            assert (
+                item["base_parameter_fingerprint"]
+                == identity["parameter_fingerprints"]["configs/base.json"]
+            )
+            assert (
+                item["debug_parameter_fingerprint"]
+                == identity["parameter_fingerprints"]["configs/debug.json"]
+            )
+
+
+@pytest.mark.parametrize("path", CONFIGS)
+def test_unapproved_public_inputs_remain_rejected(path):
+    public = copy.deepcopy(CONFIGS[path]["public_config"])
+    public["approved_for_integration"] = False
+    for agent in (PLANNER.PlannerAgent(), FixedAgent(), RandomLegalAgent()):
+        with pytest.raises(
+            ValueError, match="[Uu]napproved|not approved_for_integration"
+        ):
+            agent.reset(
                 dealer_id="dealer_0",
-                public_config=config["public_config"],
-                seed_bundle={"greedy_tie_break": 7},
+                public_config=public,
+                seed_bundle={
+                    "greedy_tie_break": 7,
+                    "exploration_gate": 8,
+                    "exploratory_action": 9,
+                },
                 mode="training",
             )
-        permitted = PLANNER.PlannerAgent(allow_unapproved_fixture=True)
+
+
+@pytest.mark.parametrize("path", CONFIGS)
+def test_actual_approved_public_config_works_without_fixture_override(path):
+    config = CONFIGS[path]
+    for permitted in (PLANNER.PlannerAgent(), FixedAgent(), RandomLegalAgent()):
         permitted.reset(
             dealer_id="dealer_0",
             public_config=config["public_config"],
-            seed_bundle={"greedy_tie_break": 7},
+            seed_bundle={
+                "greedy_tie_break": 7,
+                "exploration_gate": 8,
+                "exploratory_action": 9,
+            },
             mode="training",
         )
         action = permitted.act(
@@ -293,9 +343,9 @@ def test_default_prior_uses_only_public_grid_and_resets():
     custom = PLANNER.PlannerAgent(prior=(0.2, 0.8), allow_unapproved_fixture=True)
     _reset_planner(custom, cfg)
     assert custom.prior == (0.2, 0.8)
-    # Approved-path unit test uses a copy only. No project approvals are implied.
-    _reset_planner(PLANNER.PlannerAgent(), cfg | {"approved_for_integration": True})
-    assert cfg["approved_for_integration"] is False
+    # The actual reviewed config is now approved; no synthetic promotion needed.
+    _reset_planner(PLANNER.PlannerAgent(), cfg)
+    assert cfg["approved_for_integration"] is True
 
 
 @pytest.mark.parametrize(

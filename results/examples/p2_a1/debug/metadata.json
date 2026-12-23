@@ -1,0 +1,166 @@
+{
+  "scope": "P2-A1 simulator and B stub correctness demonstration; no learning or production result",
+  "run_id": "p2-a1-review-b3e442fe9979",
+  "master_seed": 20261222,
+  "phase": "fixture",
+  "python": "3.13.5",
+  "rng": {
+    "implementation": "CPython random.Random MT19937; one random() per named stream per sampled step",
+    "draw_counts": {
+      "arrival": 0,
+      "side": 0,
+      "allocation": 0,
+      "price": 0
+    }
+  },
+  "settings": {
+    "schema_version": 1,
+    "config_id": "p1-a3-debug-v2",
+    "rules_version": "p1-a3-accounting-v1",
+    "execution_mode": "deterministic_fixture_replay",
+    "status": "candidate_for_team_review",
+    "approved_for_integration": false,
+    "parameter_review": {
+      "A": "prepared_proposal",
+      "B": "accepted_v2_for_q_learning",
+      "C": "pending_explicit_parameter_acceptance",
+      "approval_evidence": [
+        {
+          "role": "B",
+          "reviewer": "Zerune0",
+          "decision": "accepted_v2_for_q_learning",
+          "url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324",
+          "cross_check_url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748",
+          "base_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+          "debug_parameter_fingerprint": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5",
+          "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+          "scope": "B accepts the v2 environment settings and terminal convention. C independent parameter acceptance remains pending."
+        }
+      ],
+      "scope": "A2 interface approval does not approve these A3 parameter values."
+    },
+    "public_config": {
+      "contract_version": "1.0.0-draft.1",
+      "approved_for_integration": false,
+      "offsets": [
+        1,
+        2,
+        3
+      ],
+      "offset_units": "currency_per_asset_unit",
+      "inventory_bounds": [
+        -2,
+        2
+      ],
+      "horizon": 3,
+      "gamma": 0.95,
+      "fee": 0.05,
+      "inventory_penalty": 0.1,
+      "liquidation_rule": "negative_cost_times_absolute_inventory",
+      "liquidation_cost": 0.2,
+      "mask_policy_version": "side-disable-nine-ids-draft.1"
+    },
+    "initial_state": {
+      "reference_price": 100,
+      "cash": {
+        "dealer_0": 0,
+        "dealer_1": 0
+      },
+      "inventories": {
+        "dealer_0": 0,
+        "dealer_1": 0
+      }
+    },
+    "simulator_private": {
+      "arrival_probability": 0.8,
+      "customer_buy_probability": 0.5,
+      "choice_model": "masked_mnl_with_outside_option",
+      "fill_intercept": 0,
+      "fill_sensitivity": 0.5,
+      "outside_weight": 1,
+      "price_increments": [
+        0
+      ],
+      "price_increment_probabilities": [
+        1
+      ],
+      "price_move_timing": "after_execution_before_reward",
+      "price_move_independent_of_order_event": true
+    },
+    "debug_replay": [
+      {
+        "joint_action": {
+          "dealer_0": 0,
+          "dealer_1": 8
+        },
+        "opportunity_occurred": true,
+        "order_side": "sell",
+        "outcome": "dealer_0",
+        "price_increment": 0
+      },
+      {
+        "joint_action": {
+          "dealer_0": 0,
+          "dealer_1": 8
+        },
+        "opportunity_occurred": true,
+        "order_side": "buy",
+        "outcome": "dealer_1",
+        "price_increment": 0
+      },
+      {
+        "joint_action": {
+          "dealer_0": 0,
+          "dealer_1": 8
+        },
+        "opportunity_occurred": false,
+        "order_side": null,
+        "outcome": null,
+        "price_increment": 0
+      }
+    ]
+  },
+  "config_sha256": "b3e442fe9979b40d813909067c55cc2b5eca9a87d15beb9f4b90a15752ac3d05",
+  "source_sha256": "5d5fce4110f83498183cdb3f027f75f54fc3c79cd0b8822199e9f260e4c14c98",
+  "environment_seeds": {
+    "arrival": 51801302177549651340778716859749830489221152021340803946039889208506812032573,
+    "side": 114604870885207001070472923624597504888820998794262596030457763661517815144174,
+    "allocation": 44117698717708029806717136302041703579456384455462205448992732709612844295209,
+    "price": 26945783376063281256221936605342039502036531611951398943310797268164875971178
+  },
+  "agent_seeds": {
+    "dealer_0": {
+      "exploration_gate": 98963922086258223548759526820795751202629601112956834856130643824897506747514,
+      "exploratory_action": 106429031532321594827392272733564616727331104063372410241364190688866605606345,
+      "greedy_tie_break": 69198987779228704408436482162691214117651799846286272582236565317803509103507
+    },
+    "dealer_1": {
+      "exploration_gate": 83982535874492417031615880109603814111837675454022960184534384222462875418498,
+      "exploratory_action": 98452673442933463643653946428868589473201050867943025497642276297071386546498,
+      "greedy_tie_break": 86181604603175352073258389389444454196782855783053534673467669634945403384217
+    }
+  },
+  "allow_unapproved_fixture": true,
+  "steps": 3,
+  "discounted_return": {
+    "dealer_0": 0.48425000000000284,
+    "dealer_1": 2.4367500000000026
+  },
+  "final_state": {
+    "reference_price": 100,
+    "time_remaining": 0,
+    "cash": {
+      "dealer_0": 0.75,
+      "dealer_1": 2.75
+    },
+    "inventories": {
+      "dealer_0": 0,
+      "dealer_1": 0
+    }
+  },
+  "opportunities": 2,
+  "fills": {
+    "dealer_0": 1,
+    "dealer_1": 1
+  }
+}
