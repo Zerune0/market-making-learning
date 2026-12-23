@@ -122,3 +122,80 @@ def test_schema_defaults_match_reference_agent():
     assert defaults["kappa"] == opp["kappa"] and defaults["zeta"] == opp["zeta"]
     assert "simulator_private" in SCHEMA["never_reads"]
     assert SCHEMA["approved_for_integration"] is False
+
+
+def test_experiment_and_planner_drafts_agree():
+    """Only the unapproved B3 draft may still use a fixed customer side share."""
+    experiment = json.loads((ROOT / "configs/experiment_draft.json").read_text())
+    reference = experiment["model_reference"]
+    est, opp = SCHEMA["estimator"], SCHEMA["opponent_model"]
+    assert est["prior_override"] is None
+    assert est["prior_rule"] == (
+        "fill_intercept_0 = 0; fill_sensitivity_0 = log(2) / (max(offsets) - min(offsets))"
+    )
+    assert est["arrival_probability"]["rule"] == "beta_1_1"
+    assert est["customer_buy_share"]["rule"] == "beta_1_1"
+    assert est["customer_buy_share"]["estimate_side_share"] is True
+    expected = {
+        "prior": "public_grid_log2",
+        "arrival_initial": 0.5,
+        "customer_buy_share": 0.5,
+        "estimate_side_share": True,
+        "K_fit": est["K_fit"],
+        "N_min": est["N_min"],
+        "lam_reg": est["lam_reg"],
+        "beta_bounds": est["beta_bounds"],
+        "intercept_max": est["intercept_max"],
+        "kappa": opp["kappa"],
+        "zeta": opp["zeta"],
+    }
+    if reference["estimate_side_share"] is not True:
+        assert reference["estimate_side_share"] is False
+        assert experiment["status"] == "draft_not_runnable"
+        assert experiment["approved_for_integration"] is False
+        assert SCHEMA["approved_for_integration"] is False
+        expected["estimate_side_share"] = False
+    assert reference == expected
+
+
+def test_cold_start_side_share_changes_quote():
+    """Reproduce the 25-step example from B's review with no simulator truth."""
+    cfg = json.loads((ROOT / "configs/base.json").read_text())["public_config"]
+    estimated = C.PlannerAgent(allow_unapproved_fixture=True)
+    fixed = C.PlannerAgent(allow_unapproved_fixture=True, estimate_side_share=False)
+    for agent in (estimated, fixed):
+        agent.reset(
+            dealer_id="dealer_0",
+            public_config=cfg,
+            seed_bundle={"greedy_tie_break": 0},
+            mode="training",
+        )
+
+    # Start with no-arrival packets and force 20 outside rejections at 2/2.
+    rng = np.random.default_rng(0)
+    for step in range(25):
+        feedback = C.synth_feedback(
+            rng,
+            dict.fromkeys(C.DEALERS, 0),
+            dict.fromkeys(C.DEALERS, 4),
+            cfg["horizon"] - step,
+            cfg,
+            {"arrival_probability": 0.0},
+        )
+        if step < 20:
+            feedback.update(
+                opportunity_occurred=True, order_side="buy", outcome="no_trade"
+            )
+        for agent in (estimated, fixed):
+            agent.update(
+                C._obs(0, 0, cfg["horizon"] - step, "dealer_0"),
+                4,
+                {"feedback": feedback, "terminal": False},
+            )
+
+    for agent, rho, action in ((estimated, 21 / 22, 5), (fixed, 0.5, 8)):
+        diag = agent.get_diagnostics()
+        assert diag["fallback_active"] and diag["n_fit_obs"] == 20
+        assert diag["p_arr_hat"] == 21 / 27
+        assert diag["rho_hat"] == rho
+        assert agent.act(C._obs(0, 0, 25, "dealer_0")) == action

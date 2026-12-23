@@ -2,7 +2,7 @@
 
 **Purpose.** Specify how the fill model (P1-C1) and a state-conditioned opponent policy produce a *dynamic* inventory transition model and a quotation decision that values future inventory consequences, rather than maximizing immediate expected spread.
 
-**Status.** Draft for A/B review, written against the **P1-A2 contract `1.0.0-draft.1`** (issue #28, `approved_for_integration = false`) and the **P1-B1 Q-learning design** (issue #12). Nothing here claims A, B or C approval; open items are listed in §0.3 and §7. **P1-C3 (#61)** adds §8–§12: reconciliation with the P1-A3 execution rule, the fit/planning configuration schema, worked fit and planning examples, the A/B review record and the implementation checklist.
+**Status.** The planner uses P1-A2 contract `1.0.0-draft.1` (#28) and the shared objective in P1-B1 (#12). [PR #92](https://github.com/Zerune0/market-making-learning/pull/92) records acceptance of the A3 v2 environment parameters. The planner settings remain a draft. §§8–12 document the model, examples, B’s review and outstanding work for #61.
 
 **Companion code.** `docs/design/planner_reference.py` is a self-testing reference implementation. Run `python docs/design/planner_reference.py docs/examples/step_example.json` (or `python -m pytest docs/design/planner_reference.py`). It implements the planner twice (a scalar loop and vectorized tensors) and asserts that they agree, that every number quoted in §3–§4 is reproduced, and that its agent ingests both A2 example packets (rewards, next-state keys and the expected C view). The B2 fixture test in `tests/test_agent_stub.py` exercises both seats with this planner. Real-simulator integration and trained-policy evaluation are still pending.
 
@@ -26,20 +26,20 @@
 | Naming: Q-learning's $\alpha$ is unrelated to the choice-model intercept | A2 §6 | Config and code use **`fill_intercept`** and **`fill_sensitivity`**. In formulas below the intercept is written $\alpha$ and the sensitivity $\beta$; neither is B's learning rate. |
 | Agents see only `PublicConfig`; simulator truth, RNG state and oracle values are private | A2 §2 | The planner reads $f,\lambda,c,\gamma,H$ and offsets from `PublicConfig` only. See the prior note in §1.4. |
 
-### 0.2 Assumptions that are mine (not stated in A2 or B1)
+### 0.2 Planner assumptions and A3 environment rules
 
 - **A1. Customer side split.** Each arrival is a customer buy with probability $\rho$, estimated with a Beta(1,1) prior (starting value 0.5). P1-C3 made the estimate the default because a fixed 0.5 equals A3's private `customer_buy_probability` (§8.2).
 - **A2′. One customer per step.** At most one unit-sized customer order arrives per step (consistent with B1 §2).
 - **A3. Fill model.** Given a customer on a side, the choice among the active dealers and an outside option is multinomial logit with utility $\alpha-\beta\,\delta$ for a dealer quoting offset $\delta$ on that side and $0$ for the outside option. Dealers quote simultaneously, before the customer draws.
-- **A4. Reference price.** $\Delta S\in\{-1,0,+1\}$ with probabilities $\{.25,.5,.25\}$, independent of actions and arrivals (so $\mathbb E[\Delta S]=0$). The A2 packets only show a realized move of $+1$; the distribution comes from the environment design and must be confirmed. This is also the basis for omitting the reference price from the planning state; A2 §3 requires A/B/C confirmation of translation invariance first.
+- **A4. Reference price.** In A3 v2 the price moves after execution independently of the order event. The base increments $(-1,0,1)$ have probabilities $(0.25,0.5,0.25)$ and debug uses zero. Both laws give $\mathbb E[\Delta S]=0$. Arrivals are price-independent and choice depends on offsets and active sides. Shifting all prices equally leaves expected rewards and inventory transitions unchanged.
 - **A5. Plan refresh.** The plan is recomputed every $K_{\text{fit}}$ steps and at episode boundaries, so `act` may use a plan up to $K_{\text{fit}}$ steps stale.
 
-### 0.3 Items that need a decision from the other roles
+### 0.3 Decisions and outstanding checks
 
-1. **A/B/C:** the alias convention in A2 §4 (all nine ids kept distinct in B's Q-table; C aggregates). Planner values for aliases are equal by construction; B's learned values for aliases need not be, so a Q-vs-planner parity check must compare effective groups, not raw ids (§7).
-2. **A:** confirm A4 and the price-translation invariance of the dynamics.
-3. **P1-A3:** parameter approval ($f,\lambda,c,\gamma,H$). Every number below uses the A2 fixture economics ($H=3,\gamma=.95,f=.05,\lambda=.1,c=.2$, offsets $1,2,3$), which A2 labels arithmetic-only.
-4. **C/A:** the fill-model prior (§1.4) and $\rho$ default.
+1. **Aliases.** B keeps all nine ids. C aggregates equivalent actions at the bounds. Compare effective groups when testing learned values (§7).
+2. **Price process.** The accepted A3 v2 laws support omitting the price level under A4. Revisit the state with B if those laws change.
+3. **Environment.** Base uses $H=50$ and sensitivity 1.0. Debug uses $H=3$ and sensitivity 0.5. Both use $\gamma=0.95$, $f=0.05$, $\lambda=0.1$, $c=0.2$ and offsets $1,2,3$. §11 links the decisions. The arithmetic examples retain their own illustrative inputs.
+4. **Planner.** A’s review of the fill-model prior (§1.4) and the $\rho$ default remains open. Confirm the prior before pilots.
 
 ---
 
@@ -307,7 +307,7 @@ Myopic argmax is id 0; dynamic argmax is id 3 (bid index 1, ask index 0).
 2. **Sparse joint states.** Corner states such as $(2,2)$ and late layers are rarely visited; back-off reduces but does not remove dependence on the prior.
 3. **Misspecification.** If the true customer choice deviates from linear-offset MNL, the planner optimizes a projected parametric model.
 4. **Point estimates.** The plan ignores estimation uncertainty (no posterior averaging); with little data the prior dominates by design.
-5. **Dynamics assumptions.** The planning state omits the reference price and uses $\mathbb E[\Delta S]=0$ with price-independent arrivals (A4); if A rejects translation invariance, the key must be revised jointly with B.
+5. **Dynamics assumptions.** The planning state omits the reference price and uses $\mathbb E[\Delta S]=0$ with price-independent arrivals (A4). Changes to translation invariance require a joint review of the state key with B.
 6. **Horizon.** The plan assumes the episode ends exactly at $h=0$; truncation is out of scope (A2 rejects `truncated=true` for integrated learning).
 
 ### 5.4 Planner interface (A2 signatures)
@@ -429,13 +429,13 @@ act(obs):
 | No exactness promise for the opponent approximation | §2.3, §5.3 | Doc review |
 | Dynamic differs from myopic | Example B | Asserted: myopic id $0$, dynamic id $3$ |
 
-**Remaining checks.** Compare effective action groups against B’s learned table on a stationary rival, run both learners with A’s real simulator, and record approval of the price assumptions and P1-A3 parameters. The examples above use fixture economics and illustrative fill parameters. They provide no experimental results.
+**Remaining checks.** Compare effective action groups against B’s learned table for a stationary rival and test both learners with A’s simulator. The examples above use fixture economics and illustrative fill parameters. See §11 for the separate environment and planner decisions.
 
 ---
 
 ## 8. P1-C3: Reconciliation with the P1-A3 execution rule
 
-Sources: [P1-A3 reward and limits](reward_and_limits.md) §3 and §5, [configs/base.json](../../configs/base.json), [configs/debug.json](../../configs/debug.json) and the A3 checker's `choice_probabilities`. This section compares rules only. It does not accept A3's parameter values; that acceptance is §11's open item.
+Sources: [P1-A3 reward and limits](reward_and_limits.md) §3 and §5, [configs/base.json](../../configs/base.json), [configs/debug.json](../../configs/debug.json) and the A3 checker's `choice_probabilities`. §11 links the A3 v2 acceptance record and lists the outstanding planner checks.
 
 ### 8.1 Model family versus the environment law
 
@@ -474,7 +474,7 @@ Sources: [P1-A3 reward and limits](reward_and_limits.md) §3 and §5, [configs/b
 | Terminal | Target $r$; no maximum over an empty mask | $Q_1=\mathbb E[r_1]$, liquidation inside $r_1$ | Aligned |
 | State | $(q_\text{self},q_\text{opp},h)$ | Same | Aligned |
 | Legal ids | Nine before terminal; aliases kept as separate entries | Nine; alias values identical | Aligned; parity must compare effective groups |
-| Exploration | Shared $\varepsilon$ schedule applied once per decision ([protocol](../experiments/protocol.md)) | No exploration inside the agent; the same wrapper is applied by the runner | **Resolved in P1-C3:** `act()` is the greedy branch only, so wrapping it does not double-explore |
+| Exploration | Shared $\varepsilon$ schedule applied once per decision ([protocol](../experiments/protocol.md)) | The runner must apply the shared wrapper once. The planner only breaks exact ties. | B confirmed the greedy branch in review. The end-to-end check remains open. |
 | Tie-breaking | Uniform over exact maxima | Uniform over exact maxima with `greedy_tie_break` | Aligned |
 | Frozen evaluation | $\varepsilon=0$, no updates | No count, fit, forgetting or plan update | Aligned |
 
@@ -511,8 +511,10 @@ The draft values live in [configs/model_planner_draft.json](../../configs/model_
 
 Rung 1 is intentionally unused so the JSON log can add an intermediate rung (for example a partially pooled fit) without renumbering.
 
+**Planner settings take precedence.** Use `configs/model_planner_draft.json` for planner settings. B3’s `configs/experiment_draft.json` still sets `model_reference.estimate_side_share` to `false`. Before integration, B must set it to `true` and regenerate `configs/experiment_manifest_draft.csv` with `python scripts/build_experiment_manifest.py`. In [the specification tests](../../tests/test_p1_c3_spec.py), `test_experiment_and_planner_drafts_agree` permits only this difference while both drafts are unapproved and B3 remains non-runnable. It also accepts the aligned settings.
 
-**Precedence over the B3 experiment draft.** For every model-planner setting, `configs/model_planner_draft.json` supersedes `model_reference` in `configs/experiment_draft.json`. One known divergence remains: B3 sets `estimate_side_share` to `false`, while this draft sets it to `true` (§8.2). B reproduced the effect in the PR #91 review: with the base public config, both dealers submitting ID 4 for 25 steps, 20 customer buys rejected by both dealers and 5 no-arrivals, the fixed setting gives $\hat\rho=0.5$ and greedy ID 8 at $(0,0,h=25)$, while the estimated setting gives $\hat\rho=21/22$ and ID 5. B3 must update `model_reference.estimate_side_share` and regenerate `configs/experiment_manifest_draft.csv` before integration (tracked in the issue linked from PR #91). `tests/test_p1_c3_spec.py::test_experiment_and_planner_drafts_agree` checks that every other shared key agrees and that this is the only divergence.
+**Why the switch matters.** In `test_cold_start_side_share_changes_quote` both dealers submit ID 4 for 25 steps under the base public config. Twenty customer buys choose the outside option and five periods have no arrival. The single offset prevents a choice-model fit. Both variants retain $\hat p=21/27$. At $(0,0,h=25)$ a fixed $\hat\rho=0.5$ yields ID 8, while the default estimate $\hat\rho=21/22$ yields ID 5.
+
 ---
 
 ## 10. Worked input/output examples
@@ -568,18 +570,18 @@ F1 was not drawn from the debug law, so these gaps are large by construction; th
 
 ## 11. Review record
 
-This records what A and B have stated in merged documents and what still needs their explicit sign-off. It does not claim approval that has not been given.
+**Environment parameters.** [B’s acceptance](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324) and [B’s cross-check for C](https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748) cover A3 v2. [PR #92](https://github.com/Zerune0/market-making-learning/pull/92) records C’s acceptance as relayed by A (`accepted_v2_via_role_A`). The [versioned evidence](https://github.com/Zerune0/market-making-learning/blob/d457e01dd53f720731ad97dc080c25efdd56158c/results/validation/p1_a3_acceptance.json) applies to the environment only.
 
-| Item | A | B | Evidence / status |
-| --- | --- | --- | --- |
-| Likelihood: active set from pre-trade masks; outside rejections in; no-arrival and both-disabled out; all periods in $\hat p$ | A3 §5 states the same rule for C | B3 protocol uses this planner as the model candidate | Consistent in merged text; **explicit A and B review of §1.2 and §8.1 pending** |
-| State-conditioned opponent model over effective ids, counted every training step from pre-trade state | A2 §4–§5 (C aggregates by effective group; Mode F reveals `joint_action`) | B3 protocol: "uniform effective opponent groups" at start | Consistent; **B review of §2 pending** |
-| Bellman objective, terminal $V_0=0$, liquidation once | A3 §1 and §4 cite C2 reward timing as matching; tests compare all fixtures with `realized_reward` | B1 §3 and B3 use the same terminal rule | Consistent and tested; **parameter acceptance of A3 values pending for B and C** |
-| Data availability: no estimator input outside the shared `StepResult` | A2 §2 whitelist | B2 stub test runs both seats with this planner | Consistent; §8.2 lists every field |
-| Exploration handled by one shared wrapper | — | B3 protocol requires it | Resolved by §8.3; **B confirmation pending** |
-| $\hat\rho$ now estimated; cold start keeps $\hat p$ | — | — | New in P1-C3; **A and B review requested** |
+**Planner review.** [B’s review of #91](https://github.com/Zerune0/market-making-learning/pull/91#pullrequestreview-6470145968) requested changes. The table records the technical findings carried forward into [#93](https://github.com/Zerune0/market-making-learning/pull/93). A’s review of the planner and end-to-end integration remain open.
 
-Reviewers should comment on this PR, citing section numbers. The table is updated with links when reviews arrive.
+| Item | B’s finding | Remaining work |
+| --- | --- | --- |
+| Likelihood (§§1.2, 8.1) | Pre-trade masks define the active set. The choice fit includes outside rejections when at least one dealer is active. It excludes no-arrivals and both-disabled events. Every period contributes to $\hat p$. | A to review the estimator against the execution rule. |
+| Opponent model (§2) | Counts use the pre-trade state and aggregate equivalent rival actions. | Compare effective groups in integrated runs. |
+| Bellman objective (§§3.5, 8.3) | Both learners include liquidation once in the last reward and use zero terminal continuation. | Check both learners in the simulator. |
+| Data availability (§8.2) | The shared step result supplies the required observations to both agents. | Verify the same inputs in both seats. |
+| Exploration (§8.3) | `act()` is greedy apart from tie-breaking. | Verify that the runner applies the shared exploration rule once per decision. |
+| Estimation and fallback (§§1.4, 9) | B supported estimating $\rho$ and retaining the arrival and side estimates after a failed cold-start fit. | A to review the prior and default. B to align the experiment draft and manifest before integration. |
 
 ---
 
@@ -596,7 +598,7 @@ The reference code in `planner_reference.py` is review material. Production code
 | 5 | $\hat\rho$ estimated by default; $\hat p$ kept on cold-start fallback | Done in P1-C3 | P3-C1: carry into `src/` |
 | 6 | Opponent estimator with back-off, forgetting, frozen-mode no-op | Exists (reference) | [P3-C2 #64](https://github.com/Zerune0/market-making-learning/issues/64) |
 | 7 | Load `configs/model_planner_draft.json`; refuse unknown keys | Planned | P3-C2 |
-| 8 | Runs under B's runner with the shared $\varepsilon$ wrapper, both seats | Fixture-level only (B2 stub test) | [P3-C3 #65](https://github.com/Zerune0/market-making-learning/issues/65) |
+| 8 | Runs under B's runner with the shared $\varepsilon$ wrapper, both seats | B2 tests the agent interface. Align B3 settings and regenerate the manifest (§9) before testing the wrapper. | [P3-C3 #65](https://github.com/Zerune0/market-making-learning/issues/65) |
 | 9 | Gap report: prediction gap and planning loss vs oracle, fixed opponent | Bookkeeping shown in §10.3 | P3-C3 |
 | 10 | Held-out fill prediction plots (predicted vs empirical by offset pair) | Planned | [P4-C1 #23](https://github.com/Zerune0/market-making-learning/issues/23) |
 | 11 | Pre-break gate evidence bundle | Planned | [P4-C3 #67](https://github.com/Zerune0/market-making-learning/issues/67) |
