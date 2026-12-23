@@ -262,3 +262,9 @@ results/examples/*
 
 # P2-B2 local journals remain ignored under results/
 !results/validation/resume_comparison.csv
+
+# P2-B3 small timing and budget tables
+!results/performance/
+results/performance/*
+!results/performance/b_component_timing.csv
+!results/performance/compute_budget_v0.csv
