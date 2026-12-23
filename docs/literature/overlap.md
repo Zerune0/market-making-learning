@@ -35,15 +35,21 @@ et al. (2020) and Asker et al. rather than to further market-making work.
 ## 3. Direct overlap
 
 - **Tabular Q-learning can hold spreads above the competitive level in market
-  making** (Han Secs. 4.1-4.3; Cartea et al. Secs. 3.3, 5.1). Neither paper uses a
+  making** (Han Secs. 4.1-4.3; Cartea et al. (October 2022 version) Secs. 3.3, 5.1). Neither paper uses a
   public inventory state, an MNL fill rule with an outside option, or a finite
   horizon. Our Q-Q cell is therefore related to, not a replication of, these results.
-- **Learners given more information about the environment behave more
-  competitively** (Asker et al. Sec. III; Cartea et al. Props. 1-2 for synchronous
-  Q). Our model-based learner gains information through a structural assumption
-  rather than counterfactual rewards: it observes the same post-action feedback as
-  the Q-learner, and its counterfactual reasoning comes from the fitted MNL. That
-  structural prior is disclosed as part of the comparison, not hidden.
+- **Information and update rules change what learners converge to, but the two papers show different things.** Asker et al. (§III, Fig. 1) compare *prices*:
+  myopic learners that update all prices using counterfactual information price
+  closer to the static Bertrand level than learners that update only the chosen
+  price. Cartea et al. (October 2022 version) prove *convergence*, not selection:
+  Proposition 1 covers Cross learning and EXP3, and Proposition 2 covers
+  frequency-adjusted and synchronous Q-learning under assumptions that include a
+  partnership game and a sufficiently large τ. Convergence to a pure Nash
+  equilibrium does not mean the most competitive equilibrium is selected. Our
+  model-based learner gains counterfactual reasoning from a structural assumption
+  (the fitted MNL), not from extra feedback: it sees the same post-action
+  `StepResult` as the Q-learner. That structural prior is disclosed as part of the
+  comparison.
 - **A structural response model changes learning in competition** (Sliwinski et al.
   Secs. 3, 5). It is the nearest model-based-vs-model-free comparison, but in a
   one-stage game. Ours adds inventory dynamics, so the planner's advantage or

@@ -511,6 +511,8 @@ The draft values live in [configs/model_planner_draft.json](../../configs/model_
 
 Rung 1 is intentionally unused so the JSON log can add an intermediate rung (for example a partially pooled fit) without renumbering.
 
+
+**Precedence over the B3 experiment draft.** For every model-planner setting, `configs/model_planner_draft.json` supersedes `model_reference` in `configs/experiment_draft.json`. One known divergence remains: B3 sets `estimate_side_share` to `false`, while this draft sets it to `true` (§8.2). B reproduced the effect in the PR #91 review: with the base public config, both dealers submitting ID 4 for 25 steps, 20 customer buys rejected by both dealers and 5 no-arrivals, the fixed setting gives $\hat\rho=0.5$ and greedy ID 8 at $(0,0,h=25)$, while the estimated setting gives $\hat\rho=21/22$ and ID 5. B3 must update `model_reference.estimate_side_share` and regenerate `configs/experiment_manifest_draft.csv` before integration (tracked in the issue linked from PR #91). `tests/test_p1_c3_spec.py::test_experiment_and_planner_drafts_agree` checks that every other shared key agrees and that this is the only divergence.
 ---
 
 ## 10. Worked input/output examples

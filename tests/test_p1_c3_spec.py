@@ -29,11 +29,9 @@ SCHEMA = json.loads((ROOT / "configs/model_planner_draft.json").read_text())
 
 
 def test_literature_table_has_five_verified_rows():
-    rows = list(
-        csv.DictReader(
-            (ROOT / "docs/literature/nearest_papers.csv").open(encoding="utf-8")
-        )
-    )
+    path = ROOT / "docs/literature/nearest_papers.csv"
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
     assert len(rows) == 5
     for row in rows:
         for key in ("url_or_doi", "access_level", "reading_depth"):
