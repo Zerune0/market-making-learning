@@ -7,11 +7,10 @@ from random import Random
 from .base import DEALERS, decision_ids
 
 
-class FixedAgent:
-    def __init__(self, preferred_action=4, *, allow_unapproved_fixture=False):
-        if type(preferred_action) is not int or not 0 <= preferred_action <= 8:
-            raise ValueError("Preferred action must be an ID in 0..8")
-        self.preferred_action = preferred_action
+class AgentRuntime:
+    """Shared public input checks and private streams for B's policies."""
+
+    def __init__(self, *, allow_unapproved_fixture=False):
         self.allow_fixture = allow_unapproved_fixture
         self._ready = False
         self.last_exploration = False
@@ -40,7 +39,10 @@ class FixedAgent:
             raise ValueError("Expected learner-safe A2 PublicConfig only")
         if public_config["contract_version"] != "1.0.0-draft.1":
             raise ValueError("Unsupported contract")
-        if not public_config["approved_for_integration"] and not self.allow_fixture:
+        if (
+            public_config["approved_for_integration"] is not True
+            and not self.allow_fixture
+        ):
             raise ValueError("Unapproved configuration; fixture opt-in required")
         if public_config["inventory_bounds"] != [-2, 2]:
             raise ValueError("Unsupported inventory bounds")
@@ -82,11 +84,6 @@ class FixedAgent:
             raise ValueError("Invalid inventory side mask")
         return decision_ids(observation, observation["legal_action_ids"])
 
-    def act(self, observation):
-        ids = self._legal(observation)
-        self.last_exploration = False
-        return self.preferred_action if self.preferred_action in ids else ids[0]
-
     def update(self, observation, action_id, result):
         ids = self._legal(observation)
         if type(action_id) is not int or action_id not in ids:
@@ -108,6 +105,22 @@ class FixedAgent:
         if result["feedback"]["joint_action"][self.dealer_id] != action_id:
             raise ValueError("Action does not match feedback")
         # No learning, training counters, or mutation of caller packets.
+
+
+class FixedAgent(AgentRuntime):
+    def __init__(self, preferred_action=4, *, allow_unapproved_fixture=False):
+        if type(preferred_action) is not int or not 0 <= preferred_action <= 8:
+            raise ValueError("Preferred action must be an ID in 0..8")
+        self.preferred_action = preferred_action
+        super().__init__(allow_unapproved_fixture=allow_unapproved_fixture)
+
+    def policy_settings(self):
+        return {"class": type(self).__name__, "preferred_action": self.preferred_action}
+
+    def act(self, observation):
+        ids = self._legal(observation)
+        self.last_exploration = False
+        return self.preferred_action if self.preferred_action in ids else ids[0]
 
 
 class RandomLegalAgent(FixedAgent):
