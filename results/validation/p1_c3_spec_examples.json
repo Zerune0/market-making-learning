@@ -1,0 +1,363 @@
+{
+  "version": "p1-c3-examples-v1",
+  "source": "scripts/p1_c3_examples.py using docs/design/planner_reference.py",
+  "settings": {
+    "lam_reg": 0.01,
+    "N_min": 20,
+    "beta_bounds": [
+      0.05,
+      10.0
+    ],
+    "intercept_max": 5.0,
+    "prior": [
+      0.0,
+      0.346574
+    ]
+  },
+  "fits": {
+    "F1_accepted": {
+      "note": "Mixed single- and two-dealer opportunities over offsets 1, 2, 3",
+      "cells": [
+        [
+          [
+            1
+          ],
+          0,
+          14
+        ],
+        [
+          [
+            1
+          ],
+          null,
+          10
+        ],
+        [
+          [
+            3
+          ],
+          0,
+          5
+        ],
+        [
+          [
+            3
+          ],
+          null,
+          15
+        ],
+        [
+          [
+            1,
+            3
+          ],
+          0,
+          9
+        ],
+        [
+          [
+            1,
+            3
+          ],
+          1,
+          2
+        ],
+        [
+          [
+            1,
+            3
+          ],
+          null,
+          7
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          0,
+          4
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          1,
+          4
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          null,
+          8
+        ]
+      ],
+      "n_fit_obs": 78,
+      "distinct_active_offsets": [
+        1,
+        2,
+        3
+      ],
+      "solver_run": true,
+      "converged": true,
+      "fill_intercept_hat": 1.002227,
+      "fill_sensitivity_hat": 0.742141,
+      "accepted": true,
+      "reason": "accepted",
+      "fallback_rung": 0,
+      "theta_used": [
+        1.002227,
+        0.742141
+      ]
+    },
+    "F2_one_offset": {
+      "note": "Enough opportunities, but every active quote used offset 2",
+      "cells": [
+        [
+          [
+            2
+          ],
+          0,
+          12
+        ],
+        [
+          [
+            2
+          ],
+          null,
+          18
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          0,
+          5
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          1,
+          6
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          null,
+          9
+        ]
+      ],
+      "n_fit_obs": 50,
+      "distinct_active_offsets": [
+        2
+      ],
+      "solver_run": false,
+      "accepted": false,
+      "reason": "one_active_offset",
+      "fallback_rung": 2,
+      "theta_used": [
+        1.002227,
+        0.742141
+      ],
+      "cold_start_theta_used": [
+        0.0,
+        0.346574
+      ]
+    },
+    "F3_too_few": {
+      "note": "Two offsets but only 12 informative opportunities",
+      "cells": [
+        [
+          [
+            1
+          ],
+          0,
+          4
+        ],
+        [
+          [
+            1
+          ],
+          null,
+          3
+        ],
+        [
+          [
+            3
+          ],
+          0,
+          1
+        ],
+        [
+          [
+            3
+          ],
+          null,
+          4
+        ]
+      ],
+      "n_fit_obs": 12,
+      "distinct_active_offsets": [
+        1,
+        3
+      ],
+      "solver_run": false,
+      "accepted": false,
+      "reason": "n_lt_N_min",
+      "fallback_rung": 2,
+      "theta_used": [
+        1.002227,
+        0.742141
+      ],
+      "cold_start_theta_used": [
+        0.0,
+        0.346574
+      ]
+    },
+    "F4_out_of_bounds": {
+      "note": "Wider quotes fill more often than narrow ones (implausible slope)",
+      "cells": [
+        [
+          [
+            1
+          ],
+          0,
+          2
+        ],
+        [
+          [
+            1
+          ],
+          null,
+          28
+        ],
+        [
+          [
+            3
+          ],
+          0,
+          25
+        ],
+        [
+          [
+            3
+          ],
+          null,
+          5
+        ]
+      ],
+      "n_fit_obs": 60,
+      "distinct_active_offsets": [
+        1,
+        3
+      ],
+      "solver_run": true,
+      "converged": true,
+      "fill_intercept_hat": -4.693873,
+      "fill_sensitivity_hat": -2.098256,
+      "accepted": false,
+      "reason": "out_of_bounds",
+      "fallback_rung": 2,
+      "theta_used": [
+        1.002227,
+        0.742141
+      ]
+    }
+  },
+  "planning": {
+    "public_config_source": "configs/debug.json public_config",
+    "opponent_model": "cold-start uniform over effective rival ids",
+    "inputs": {
+      "fill_intercept": 1.002227,
+      "fill_sensitivity": 0.742141,
+      "arrival_probability": 0.794118,
+      "buy_share": 0.512195,
+      "counts": {
+        "n_steps": 100,
+        "n_arr": 80,
+        "n_buy": 41,
+        "n_both_disabled": 2
+      }
+    },
+    "V_H_flat": 0.981031,
+    "Q_H_flat_by_id": [
+      0.837471,
+      0.911324,
+      0.897835,
+      0.907177,
+      0.981031,
+      0.967542,
+      0.893874,
+      0.967727,
+      0.954238
+    ],
+    "greedy_quotes_rival_flat": {
+      "h=1": {
+        "-2": "2/off",
+        "-1": "2/2",
+        "0": "2/2",
+        "1": "2/2",
+        "2": "off/2"
+      },
+      "h=2": {
+        "-2": "1/off",
+        "-1": "2/3",
+        "0": "2/2",
+        "1": "3/2",
+        "2": "off/1"
+      },
+      "h=3": {
+        "-2": "1/off",
+        "-1": "2/3",
+        "0": "2/2",
+        "1": "3/2",
+        "2": "off/1"
+      }
+    }
+  },
+  "oracle_only": {
+    "label": "oracle_only diagnostic; simulator_private is never an agent input",
+    "true_fill_in_C_parameterization": {
+      "fill_intercept": 0.0,
+      "fill_sensitivity": 0.5,
+      "arrival_probability": 0.8,
+      "buy_share": 0.5
+    },
+    "V_star_H_flat": 0.82114,
+    "true_value_of_estimated_policy_H_flat": 0.765867,
+    "planning_loss_H_flat": 0.055274,
+    "model_predicted_value_H_flat": 0.981031,
+    "prediction_gap_H_flat": 0.215164,
+    "oracle_quotes_rival_flat": {
+      "h=1": {
+        "-2": "2/off",
+        "-1": "2/3",
+        "0": "3/3",
+        "1": "3/2",
+        "2": "off/2"
+      },
+      "h=2": {
+        "-2": "2/off",
+        "-1": "2/3",
+        "0": "3/3",
+        "1": "3/2",
+        "2": "off/2"
+      },
+      "h=3": {
+        "-2": "2/off",
+        "-1": "2/3",
+        "0": "3/3",
+        "1": "3/2",
+        "2": "off/2"
+      }
+    }
+  }
+}

@@ -367,7 +367,7 @@ class PlannerAgent:
         zeta=0.99,
         beta_bounds=(0.05, 10.0),
         intercept_max=5.0,
-        estimate_side_share=False,
+        estimate_side_share=True,
         allow_unapproved_fixture=False,
     ):
         self.K_fit, self.N_min, self.lam_reg = K_fit, N_min, lam_reg
@@ -578,7 +578,9 @@ class PlannerAgent:
         elif self.last_good is not None:
             self.theta, self.fallback = self.last_good, True
         else:
-            self.theta, self.p_hat, self.fallback = np.array(self.prior), 0.5, True
+            # p_hat and rho_hat keep their own Beta(1,1) estimates: arrivals and
+            # sides are identified even when the choice model is not (P1-C3).
+            self.theta, self.fallback = np.array(self.prior), True
         self._dirty = True
 
     # -- diagnostics / checkpoint ---------------------------------------------
@@ -778,7 +780,12 @@ def test_fit_recovery_and_fallback():
         fb = synth_feedback(rng, inv, {n: 0 for n in DEALERS}, 3, FIXTURE_CONFIG, truth)
         cold.update(None, 0, {"feedback": fb, "terminal": False})
     cold._refit()
-    assert cold.get_diagnostics()["fallback_active"]
+    d1 = cold.get_diagnostics()
+    assert d1["fallback_active"]
+    _close(d1["fill_sensitivity_hat"], math.log(2) / 2, 1e-12)
+    # arrival/side estimates survive a rejected cold-start fit (P1-C3 rule)
+    assert d1["p_arr_hat"] == (cold.n_arr + 1) / (cold.n_steps + 2)
+    assert d1["rho_hat"] == (cold.n_buy + 1) / (cold.n_arr + 2)
 
 
 def test_doc_numbers():

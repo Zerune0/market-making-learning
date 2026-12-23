@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "issue": 61,
+  "config_id": "p1-c3-model-planner-draft-v1",
+  "status": "draft_for_team_review",
+  "approved_for_integration": false,
+  "documentation": "docs/design/model_planner.md sections 8-12",
+  "reads_only": ["public_config", "agent_seed_bundle", "own_observation", "shared_step_result"],
+  "never_reads": ["simulator_private", "initial_state.cash", "audit_only", "audit_last_step", "environment_seeds", "oracle_values"],
+  "estimator": {
+    "choice_model": "masked_mnl_with_outside_option",
+    "parameters": ["fill_intercept", "fill_sensitivity"],
+    "prior_rule": "fill_intercept_0 = 0; fill_sensitivity_0 = log(2) / (max(offsets) - min(offsets))",
+    "prior_override": null,
+    "lam_reg": 0.01,
+    "N_min": 20,
+    "min_distinct_active_offsets": 2,
+    "beta_bounds": [0.05, 10.0],
+    "intercept_max": 5.0,
+    "solver": {
+      "method": "damped_newton_backtracking",
+      "initial_point": "prior",
+      "max_iterations": 50,
+      "gradient_tolerance": 1e-08,
+      "accept_gradient_tolerance": 1e-05,
+      "min_step": 1e-08
+    },
+    "arrival_probability": {"rule": "beta_1_1", "counts_every_period": true},
+    "customer_buy_share": {"rule": "beta_1_1", "estimate_side_share": true},
+    "K_fit": 25,
+    "refit_at_episode_end": true,
+    "fallback_ladder": ["accepted_fit", "last_accepted_fit", "prior"]
+  },
+  "opponent_model": {
+    "conditioning": ["q_self_inventory", "q_opponent_inventory", "time_remaining"],
+    "action_space": "rival effective ids (boundary aliases aggregated)",
+    "backoff": ["(q1,q2,h)", "(q1,q2)", "q2", "uniform"],
+    "kappa": 0.5,
+    "zeta": 0.99,
+    "forgetting": "multiply counts by zeta at each training episode end",
+    "count_every_training_step": true
+  },
+  "planner": {
+    "method": "finite_horizon_backward_induction",
+    "boundary_value": "V_0 = 0",
+    "horizon_source": "public_config.horizon",
+    "replan_when": "after any refit or episode end (dirty flag)",
+    "alias_values": "identical by construction"
+  },
+  "acting": {
+    "greedy_tie_break": "uniform over exact maxima with seed_bundle.greedy_tie_break",
+    "exploration": "none inside the agent; the shared epsilon wrapper from docs/experiments/protocol.md is applied once per decision by the runner",
+    "frozen_evaluation": "no count, fit, forgetting or plan updates"
+  },
+  "diagnostics_logged": [
+    "p_arr_hat",
+    "rho_hat",
+    "fill_intercept_hat",
+    "fill_sensitivity_hat",
+    "fallback_active",
+    "fallback_rung",
+    "fit_reason",
+    "n_fit_obs",
+    "distinct_active_offsets",
+    "plan_version",
+    "min_opp_mass"
+  ],
+  "oracle_only_diagnostics": [
+    "true_fill_parameters",
+    "fill_parameter_error",
+    "predicted_vs_true_fill_probabilities",
+    "V_star",
+    "true_value_of_planned_policy",
+    "planning_loss",
+    "prediction_gap"
+  ]
+}
