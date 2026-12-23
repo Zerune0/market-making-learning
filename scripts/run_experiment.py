@@ -93,6 +93,7 @@ def source_hash():
             "agents/baselines.py",
             "runner.py",
             "env.py",
+            "checkpoint.py",
             "scaffold.py",
             "seeds.py",
             "experiment_log.py",
