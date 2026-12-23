@@ -511,7 +511,7 @@ The draft values live in [configs/model_planner_draft.json](../../configs/model_
 
 Rung 1 is intentionally unused so the JSON log can add an intermediate rung (for example a partially pooled fit) without renumbering.
 
-**Planner settings take precedence.** Use `configs/model_planner_draft.json` for planner settings. B3’s `configs/experiment_draft.json` still sets `model_reference.estimate_side_share` to `false`. Before integration, B must set it to `true` and regenerate `configs/experiment_manifest_draft.csv` with `python scripts/build_experiment_manifest.py`. In [the specification tests](../../tests/test_p1_c3_spec.py), `test_experiment_and_planner_drafts_agree` permits only this difference while both drafts are unapproved and B3 remains non-runnable. It also accepts the aligned settings.
+**Planner settings take precedence.** Use `configs/model_planner_draft.json` for planner settings. P2-B3 aligned `model_reference.estimate_side_share` in the experiment draft with this reference and regenerated the 180-row draft manifest. The [specification test](../../tests/test_p1_c3_spec.py) requires both drafts to estimate the customer side share. Neither draft authorizes a main run.
 
 **Why the switch matters.** In `test_cold_start_side_share_changes_quote` both dealers submit ID 4 for 25 steps under the base public config. Twenty customer buys choose the outside option and five periods have no arrival. The single offset prevents a choice-model fit. Both variants retain $\hat p=21/27$. At $(0,0,h=25)$ a fixed $\hat\rho=0.5$ yields ID 8, while the default estimate $\hat\rho=21/22$ yields ID 5.
 
