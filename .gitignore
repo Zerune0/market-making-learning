@@ -259,3 +259,10 @@ results/examples/*
 !results/examples/p2_b1/
 !results/examples/p2_b1/**
 !results/validation/three_machine_environment.csv
+
+# P2-A2 small static benchmark tables and validation evidence
+!results/validation/static_payoffs.csv
+!results/validation/equilibrium_candidates.csv
+!results/validation/probability_checks.csv
+!results/validation/unilateral_deviations.csv
+!results/validation/p2_a2_static_summary.json
