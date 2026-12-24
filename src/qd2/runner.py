@@ -6,7 +6,7 @@ from math import isfinite
 
 from .agents.base import DEALERS, state_key
 from .experiment_log import summarize, transition
-from .seeds import seed_bundle
+from .seeds import fingerprint, seed_bundle
 
 OBS_FIELDS = {
     "dealer_id",
@@ -102,6 +102,7 @@ def run_episodes(
     master_seed,
     episodes=1,
     fixture=False,
+    journal=None,
     frozen=None,
 ):
     """Yield each completed episode once. A frozen policy map starts fresh eval streams."""
@@ -135,13 +136,42 @@ def run_episodes(
         )
     horizon = public["horizon"]
     visits = Counter()
-    for episode in range(episodes):
+    start_episode = offset = 0
+    if journal is not None:
+        state = journal.load(
+            run_id=run_id,
+            master_seed=master_seed,
+            phase=phase,
+            fixture=fixture,
+            episodes=episodes,
+            config_hash=fingerprint(config),
+            frozen_hash=fingerprint(frozen),
+            environment=type(env).__name__,
+            agents={d: agents[d].policy_settings() for d in DEALERS},
+        )
+        if state is not None:
+            start_episode, offset = divmod(journal.count, horizon)
+            visits.update({(d, tuple(key), a): n for d, key, a, n in state["visits"]})
+            for d in DEALERS:
+                agents[d].restore(state["agents"][d])
+
+    def snapshot():
+        return dict(
+            environment=env.snapshot(),
+            agents={d: agents[d].snapshot() for d in DEALERS},
+            visits=[[d, key, a, n] for (d, key, a), n in sorted(visits.items())],
+        )
+
+    for episode in range(start_episode, episodes):
         seeds = seed_bundle(master_seed, run_id, phase, "environment", episode=episode)
         before = deepcopy(env.reset(seed=seeds, config=deepcopy(config)))
         header = dict(run_id=run_id, mode=phase, episode=episode, is_fixture=fixture)
         rows = []
-        _check_observations(before, horizon)
-        for step in range(horizon):
+        if offset:
+            before = deepcopy(env.restore(state["environment"]))
+            rows = [r for r, _ in journal.history(start=episode * horizon)]
+        _check_observations(before, horizon - offset)
+        for step in range(offset, horizon):
             for d in DEALERS:
                 if (
                     list(env.legal_actions(deepcopy(before[d])))
@@ -177,5 +207,9 @@ def run_episodes(
             summary = (
                 {**header, **summarize(rows, public)} if result["terminal"] else None
             )
+            stop = journal is not None and journal.append(rows[-1], summary, snapshot)
             if summary is not None:
                 yield rows, summary
+            if stop:
+                return
+        offset = 0

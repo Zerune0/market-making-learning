@@ -259,3 +259,6 @@ results/examples/*
 !results/examples/p2_b1/
 !results/examples/p2_b1/**
 !results/validation/three_machine_environment.csv
+
+# P2-B2 local journals remain ignored under results/
+!results/validation/resume_comparison.csv

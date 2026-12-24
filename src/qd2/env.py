@@ -13,7 +13,7 @@ from pathlib import Path
 from random import Random
 
 from .agents.base import DEALERS
-from .seeds import ENVIRONMENT
+from .seeds import ENVIRONMENT, fingerprint
 
 PUBLIC_FIELDS = {
     "contract_version",
@@ -470,6 +470,46 @@ class MarketEnvironment:
         self._draw_counts = dict.fromkeys(ENVIRONMENT, 0)
         self._audit = None
         return _observations(self._state)
+
+    def snapshot(self):
+        """Private restart data. Do not pass this object to learners."""
+        if self._config is None:
+            raise RuntimeError("reset() required")
+        return {
+            "state": copy.deepcopy(self._state),
+            "config_hash": fingerprint(self._config),
+            "draw_counts": self._draw_counts.copy(),
+            "rng": {name: rng.getstate() for name, rng in self._rngs.items()},
+        }
+
+    def restore(self, saved):
+        """Restore on a reset instance. The last-step audit is not an input."""
+        if self._config is None:
+            raise RuntimeError("reset() required")
+        _require(
+            saved["config_hash"] == fingerprint(self._config),
+            "Checkpoint config mismatch",
+        )
+        horizon = self._config["public_config"]["horizon"]
+        state = _state(saved["state"], horizon)
+        elapsed = horizon - state["time_remaining"]
+        draws = (
+            elapsed if self._config["execution_mode"] == "stochastic_candidate" else 0
+        )
+        _require(
+            set(saved["rng"]) == set(ENVIRONMENT)
+            and saved["draw_counts"] == dict.fromkeys(ENVIRONMENT, draws)
+            and all(type(v) is int for v in saved["draw_counts"].values()),
+            "Checkpoint streams or draw counts mismatch",
+        )
+        rngs = {}
+        for name, (version, words, gaussian) in saved["rng"].items():
+            rngs[name] = Random(0)
+            rngs[name].setstate((version, tuple(words), gaussian))
+        self._state, self._rngs = state, rngs
+        self._draw_counts = saved["draw_counts"].copy()
+        self._audit = None
+        return _observations(state)
 
     def reset_fixture(self, *, seed, config, state):
         """Reviewer-only reset to a hand-worked state; never silently change config."""
