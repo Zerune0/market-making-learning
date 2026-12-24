@@ -1,4 +1,6 @@
+import json
 import sqlite3
+import subprocess
 import sys
 from contextlib import closing
 from pathlib import Path
@@ -7,7 +9,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from demo_resume import compare, rollout  # noqa: E402
-from run_experiment import ROOT, ForcedReplay
+from run_experiment import ROOT, ForcedReplay, run_episodes, setup_case
+
+from qd2.env import load_config
 
 
 def test_all_pause_positions(tmp_path):
@@ -88,8 +92,6 @@ def test_uncommitted_rows_rollback(tmp_path):
 
 
 def test_sampled_multiple_pauses_and_incompatible_config(tmp_path):
-    from qd2.env import load_config
-
     cfg = load_config(ROOT / "configs/base.json")
     path = tmp_path / "restarted.db"
     for step in (17, 25, 50, 68, 97):
@@ -107,10 +109,8 @@ def test_sampled_multiple_pauses_and_incompatible_config(tmp_path):
 
 
 def test_live_environment_snapshot_restores_cash_and_all_streams():
-    import json
-
     from qd2.agents.base import DEALERS
-    from qd2.env import MarketEnvironment, load_config
+    from qd2.env import MarketEnvironment
     from qd2.seeds import ENVIRONMENT
 
     cfg = load_config(ROOT / "configs/base.json")
@@ -147,7 +147,7 @@ def test_crash_before_first_commit_does_not_restart_silently(tmp_path):
 
 
 def test_periodic_snapshot_recovers_uncommitted_sampled_events(tmp_path):
-    from qd2.env import MarketEnvironment, load_config
+    from qd2.env import MarketEnvironment
 
     class Interrupt(MarketEnvironment):
         fail = True
@@ -167,3 +167,50 @@ def test_periodic_snapshot_recovers_uncommitted_sampled_events(tmp_path):
     env.fail = False
     resumed = rollout(db_path, "random", environment=env, config=cfg, resume=True)
     assert resumed == rollout(tmp_path / "reference.db", "random", config=cfg)
+
+
+@pytest.mark.parametrize("case", ["fixed", "random"])
+def test_cli_restart_matches_run_without_journal(tmp_path, case):
+    """Only the on-disk journal can carry state between these two processes."""
+    env, cfg, agents, fixture = setup_case(
+        load_config(ROOT / "configs/base.json"), case
+    )
+    expected = []
+    for rows, summary in run_episodes(
+        env,
+        agents,
+        cfg,
+        run_id=f"resume-{case}",
+        master_seed=20261221,
+        fixture=fixture,
+        episodes=2,
+    ):
+        expected.extend((row, summary if row["terminal"] else None) for row in rows)
+    # Match the JSON representation of the state tuples stored on disk.
+    expected = json.loads(json.dumps(expected, allow_nan=False))
+    db_path = tmp_path / "separate-processes.db"
+    cmd = [
+        sys.executable,
+        "scripts/demo_resume.py",
+        "--db",
+        str(db_path),
+        "--case",
+        case,
+    ]
+
+    def stored_history():
+        with closing(sqlite3.connect(db_path)) as db:
+            return [
+                [json.loads(raw), json.loads(total) if total else None]
+                for raw, total in db.execute(
+                    "SELECT raw,summary FROM history ORDER BY seq"
+                )
+            ]
+
+    subprocess.run([*cmd, "--stop-after", "25"], cwd=ROOT, check=True)
+    assert stored_history() == expected[:25]
+    subprocess.run([*cmd, "--resume"], cwd=ROOT, check=True)
+    actual = stored_history()
+    assert actual == expected
+    assert len(actual) == 100
+    assert [i for i, (_, total) in enumerate(actual, start=1) if total] == [50, 100]

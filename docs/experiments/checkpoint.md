@@ -57,3 +57,12 @@ summaries must match exactly under canonical JSON. Tests also exercise
 repeated restarts and a simulated mid-transaction failure. Future learners
 must supply their own complete policy, optimizer, schedule and RNG snapshots
 and add their implementation to the source digest before using this path.
+
+## Independent end-to-end check
+
+Run `python -m pytest -q tests/test_checkpoints.py -k cli_restart` to
+check the command-line workflow for both fixed and random policies. Each
+case starts a fresh Python process, stops after step 25 and resumes in
+a second process. The test compares the saved prefix and all 100 final
+transitions against an uninterrupted B1 run with checkpointing disabled.
+Only steps 50 and 100 have summaries, counting joint steps from one.
