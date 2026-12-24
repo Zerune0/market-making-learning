@@ -68,6 +68,19 @@ class AgentRuntime:
         self.last_exploration = False
         self._ready = True
 
+    def snapshot(self):
+        return {
+            "dealer_id": self.dealer_id,
+            "rng": {p: rng.getstate() for p, rng in self._rngs.items()},
+        }
+
+    def restore(self, state):
+        if state["dealer_id"] != self.dealer_id or set(state["rng"]) != set(self._rngs):
+            raise ValueError("Checkpoint dealer or RNG bundle mismatch")
+        for p, rng in self._rngs.items():
+            version, words, gaussian = state["rng"][p]
+            rng.setstate((version, tuple(words), gaussian))
+
     def _legal(self, observation):
         if not self._ready:
             raise RuntimeError("reset() required")
