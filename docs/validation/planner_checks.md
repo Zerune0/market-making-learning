@@ -4,6 +4,17 @@ Issue: [P2-C2 / #62](https://github.com/Zerune0/market-making-learning/issues/62
 Inputs: [P2-C1](https://github.com/Zerune0/market-making-learning/issues/21) oracle (`src/qd2/planning.py`), [P2-A1](https://github.com/Zerune0/market-making-learning/issues/5) simulator (`src/qd2/env.py`), [P2-B1](https://github.com/Zerune0/market-making-learning/issues/13) runner (`src/qd2/runner.py`).
 Evidence: [oracle_mc_checks.csv](../../results/validation/oracle_mc_checks.csv), produced by `python scripts/check_oracle_mc.py` (about 2 minutes).
 
+## Reproduction
+
+Run `python scripts/check_oracle_mc.py` to regenerate the validation CSV
+with 2,000 episodes per start. For a quick check, run
+`python scripts/check_oracle_mc.py --episodes 400`. This writes
+`results/local/oracle_mc_checks_400.csv` and leaves the validation CSV intact.
+Other sample sizes also default to a local file named by episode count.
+Use `--output` to choose another destination. Only 2,000 episodes per start
+can write to the validation CSV. Estimating a standard error requires at
+least two episodes per start.
+
 ## Result
 
 | Check | Scope | Tolerance | Outcome |

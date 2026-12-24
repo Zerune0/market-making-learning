@@ -10,7 +10,7 @@ streams), and compares the mean discounted penalized return with the oracle valu
 using the Monte Carlo standard error.
 
     python scripts/check_oracle_mc.py
-    python scripts/check_oracle_mc.py --episodes 400   # quick run
+    python scripts/check_oracle_mc.py --episodes 400   # results/local/oracle_mc_checks_400.csv
 """
 
 import argparse
@@ -35,6 +35,8 @@ START_PAIRS = [(0, 0), (-2, 2), (2, -2), (2, 2), (-1, 1)]
 ARITH_TOL = 1e-12
 MC_Z_LIMIT = 3.0
 MASTER_SEED = 20261224
+EVIDENCE_EPISODES = 2000
+EVIDENCE_PATH = Path("results/validation/oracle_mc_checks.csv")
 FIELDS = (
     "check",
     "config",
@@ -103,6 +105,9 @@ def independent_q(envelope, q_self, q_opp, action, h, v_next=None):
     assert abs(total_mass - 1) < 1e-12, total_mass
     value = 0.0
     for p, q1, q2, cash in events:
+        # A disabled quote can point outside the inventory grid.
+        if p == 0:
+            continue
         reward = cash + q1 * mean_move - lam * q1**2
         if h == 1:
             reward -= c * abs(q1)  # single liquidation adjustment, V_0 = 0
@@ -174,6 +179,10 @@ class OraclePolicyAgent(AgentRuntime):
 
 
 def monte_carlo_rows(episodes):
+    if episodes < 2:
+        raise ValueError(
+            "At least two episodes are required for a sample standard error"
+        )
     envelope = json.loads((ROOT / "configs/base.json").read_text())
     oracle = solve(envelope, OPPONENT_ID)
     H = envelope["public_config"]["horizon"]
@@ -200,6 +209,8 @@ def monte_carlo_rows(episodes):
         mean = statistics.fmean(returns)
         se = statistics.stdev(returns) / math.sqrt(len(returns))
         target = oracle["V"][H][(q1, q2)]
+        if se == 0:
+            raise ValueError(f"Zero standard error at {(q1, q2)}. Increase --episodes.")
         z = (mean - target) / se
         rows.append(
             dict(
@@ -227,25 +238,42 @@ def monte_carlo_rows(episodes):
     return rows
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--episodes", type=int, default=2000)
-    parser.add_argument("--output", default="results/validation/oracle_mc_checks.csv")
-    args = parser.parse_args()
+    parser.add_argument("--episodes", type=int, default=EVIDENCE_EPISODES)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="CSV path relative to the repository root or absolute",
+    )
+    args = parser.parse_args(argv)
+    if args.episodes < 2:
+        parser.error("--episodes must be at least 2 to estimate the standard error")
+
+    evidence = ROOT / EVIDENCE_PATH
+    out = ROOT / args.output if args.output is not None else evidence
+    if args.episodes != EVIDENCE_EPISODES:
+        if args.output is None:
+            out = ROOT / "results/local" / f"oracle_mc_checks_{args.episodes}.csv"
+        if out.resolve() == evidence.resolve() or (
+            out.exists() and evidence.exists() and out.samefile(evidence)
+        ):
+            parser.error(
+                f"The validation CSV requires {EVIDENCE_EPISODES} episodes per start. Choose a different --output."
+            )
 
     rows = arithmetic_rows("debug") + arithmetic_rows("base")
     worst = max(float(r["abs_diff"]) for r in rows)
     print(f"arithmetic: {len(rows)} action values, max abs diff {worst:.2e}")
     rows += monte_carlo_rows(args.episodes)
 
-    out = ROOT / args.output
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     failed = [r for r in rows if not r["passed"]]
-    print(f"wrote {args.output} ({len(rows)} rows, {len(failed)} failed)")
+    print(f"wrote {out} ({len(rows)} rows, {len(failed)} failed)")
     return 1 if failed else 0
 
 
