@@ -1,0 +1,37 @@
+{
+  "task": "P2-A3",
+  "source_revision": "2eeefa4ee5cc56434fc63d67555b64d2570998a1",
+  "source_sha256": {
+    "scripts/check_inventory_transitions.py": "7313e232916ffa4a5d0d7c95b523c8be527b7079f04271cff459e1f151badfb9",
+    "scripts/check_accounting_fixtures.py": "f2cf9d8e89b5bb6a2cea5be633a179c5bc0ee0d451e866f8d8c88ff44a604081",
+    "scripts/oracle_headroom.py": "a01497b3b054702ddc9c4078afe3cdc2a3ab85fb6d228e8a0e68c406a67a9bb3",
+    "src/qd2/env.py": "9dddf24e145851ee816c2827b11a94b0c2c05c8cddd836a9fc4b74284b367384",
+    "src/qd2/planning.py": "064aab4826e51216d7be9fe69f93ad78ee3a45cdb0b206c45cf208e772a9f322",
+    "configs/base.json": "85d2dd3451bf611b12ef97d320a23128146546fd8b5eb6245eb71ddb3567d5ad",
+    "configs/debug.json": "9d371e46dc405ffb3d46ac7540aeca14d3b0e78600d1004a51656340008f83d0"
+  },
+  "config_fingerprints": {
+    "base": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+    "debug": "5338aa50eb751e9fa1048273340d53736f95b437d9d93aab55fc32dc2bd3b46a"
+  },
+  "scenario_count_per_config": 14,
+  "transition_rows": 328,
+  "probability_tolerance": 1e-12,
+  "ledger_tolerance": 1e-10,
+  "max_probability_abs_error": 0.0,
+  "max_ledger_abs_error": 1.1546319456101628e-14,
+  "short_horizon_values_checked": 900,
+  "max_short_horizon_abs_difference": 2.220446049250313e-16,
+  "c2_source_revision": "29df59f33e743c3e87e413643693ba6319c69a85",
+  "c2_source_url": "https://github.com/Zerune0/market-making-learning/blob/29df59f33e743c3e87e413643693ba6319c69a85/results/validation/oracle_mc_checks.csv",
+  "c2_reference_sha256": "4cde93a2c2ee9018d62a5dea7c6e38a7527d2e04a1652817d29974371828adf5",
+  "c2_targets_checked": 185,
+  "c2_mc_scope": "Targets independently checked with A3 fixed-opponent oracle; saved means/SEs are C's evidence, not a new Monte Carlo run by this command.",
+  "terminal_semantics": "inventory_after_execution is pre-liquidation; inventory_after_step is zero at terminal; final reward includes liquidation once",
+  "passed": true,
+  "artifacts": {
+    "inventory_transitions.csv": "79e1cb4415e93a11a455a17f41eb971f4a7cc7b3604aedc2782e07ac1e2f28a4",
+    "inventory_oracle_comparison.csv": "f41d4a12586e07634c506889f06ff12f8af8fd97cb58c1c9462074d5376892bd",
+    "c2_oracle_reconciliation.csv": "217a3c39f2290992825130c1e19c94b193acb76941456425a74597898093af8d"
+  }
+}
