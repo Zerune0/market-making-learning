@@ -1,0 +1,335 @@
+{
+  "task": "P2-A3",
+  "source_revision": "2eeefa4ee5cc56434fc63d67555b64d2570998a1",
+  "source_sha256": {
+    "scripts/measure_environment.py": "5c394a636e3f158aa7ec84eb2bc0de769b9308c47176a1f7fe3840507162b189",
+    "src/qd2/env.py": "9dddf24e145851ee816c2827b11a94b0c2c05c8cddd836a9fc4b74284b367384",
+    "src/qd2/seeds.py": "db2c145469017f8188caeb0eb8b9cdd6f21b4a790a4fd522355e7af3640a906c",
+    "src/qd2/agents/base.py": "8800fa60310a0ff26a9a141b6b269dad6bbe96535bba17868b95c2fbf3fe3901"
+  },
+  "source_config_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+  "source_config": {
+    "schema_version": 1,
+    "config_id": "p1-a3-base-v2",
+    "rules_version": "p1-a3-accounting-v1",
+    "execution_mode": "stochastic_candidate",
+    "status": "accepted_environment_parameters",
+    "approved_for_integration": true,
+    "parameter_review": {
+      "A": "prepared_proposal",
+      "B": "accepted_v2_for_q_learning",
+      "C": "accepted_v2_via_role_A",
+      "approval_evidence": [
+        {
+          "role": "B",
+          "reviewer": "Zerune0",
+          "decision": "accepted_v2_for_q_learning",
+          "url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971434324",
+          "cross_check_url": "https://github.com/Zerune0/market-making-learning/issues/29#issuecomment-7971499748",
+          "base_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+          "debug_parameter_fingerprint": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5",
+          "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+          "scope": "B accepts the v2 environment settings and terminal convention for Q-learning; C decision is recorded separately."
+        },
+        {
+          "role": "C",
+          "reviewer": "sgp131-eng",
+          "decision": "accepted_v2_via_role_A",
+          "source_type": "user_relay",
+          "source": "Role A directly confirmed in the project chat that Role C approved the P1-A3 v2 proposal.",
+          "reported_by": "anirudhdusi08-ui",
+          "recorded_date_et": "2026-12-22",
+          "url": null,
+          "base_parameter_fingerprint": "e633484e62042631bc1c6ac7b05cffc8af1889ce8363eb0ebd2c6d38d82460f5",
+          "debug_parameter_fingerprint": "d499a98cdbec998cbc945ffda9f98d4c035cdbbc32dc323171783371d6f67ea5",
+          "proposal_fingerprint": "78810659ca33eacdb826a19e7787c60eb6d78ab240b31a3099297fef88632922",
+          "scope": "Acceptance of the same v2 environment values, price assumptions, masks, reward timing and single terminal liquidation. No direct C comment URL or C-machine execution result was supplied."
+        }
+      ],
+      "scope": "A3 v2 environment settings accepted by B and C. This approves the shared environment configuration, not production experiment admission or learner settings."
+    },
+    "public_config": {
+      "contract_version": "1.0.0-draft.1",
+      "approved_for_integration": true,
+      "offsets": [
+        1,
+        2,
+        3
+      ],
+      "offset_units": "currency_per_asset_unit",
+      "inventory_bounds": [
+        -2,
+        2
+      ],
+      "horizon": 50,
+      "gamma": 0.95,
+      "fee": 0.05,
+      "inventory_penalty": 0.1,
+      "liquidation_rule": "negative_cost_times_absolute_inventory",
+      "liquidation_cost": 0.2,
+      "mask_policy_version": "side-disable-nine-ids-draft.1"
+    },
+    "initial_state": {
+      "reference_price": 100,
+      "cash": {
+        "dealer_0": 0,
+        "dealer_1": 0
+      },
+      "inventories": {
+        "dealer_0": 0,
+        "dealer_1": 0
+      }
+    },
+    "simulator_private": {
+      "arrival_probability": 0.8,
+      "customer_buy_probability": 0.5,
+      "choice_model": "masked_mnl_with_outside_option",
+      "fill_intercept": 0,
+      "fill_sensitivity": 1.0,
+      "outside_weight": 1,
+      "price_increments": [
+        -1,
+        0,
+        1
+      ],
+      "price_increment_probabilities": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "price_move_timing": "after_execution_before_reward",
+      "price_move_independent_of_order_event": true
+    }
+  },
+  "effective_configs": {
+    "10": {
+      "schema_version": 1,
+      "config_id": "p2-a3-timing-h10",
+      "rules_version": "p1-a3-accounting-v1",
+      "execution_mode": "stochastic_candidate",
+      "status": "performance_diagnostic_only",
+      "approved_for_integration": false,
+      "parameter_review": {
+        "scope": "Simulator timing only; not an experiment admission",
+        "source_config_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82"
+      },
+      "public_config": {
+        "contract_version": "1.0.0-draft.1",
+        "approved_for_integration": false,
+        "offsets": [
+          1,
+          2,
+          3
+        ],
+        "offset_units": "currency_per_asset_unit",
+        "inventory_bounds": [
+          -2,
+          2
+        ],
+        "horizon": 10,
+        "gamma": 0.95,
+        "fee": 0.05,
+        "inventory_penalty": 0.1,
+        "liquidation_rule": "negative_cost_times_absolute_inventory",
+        "liquidation_cost": 0.2,
+        "mask_policy_version": "side-disable-nine-ids-draft.1"
+      },
+      "initial_state": {
+        "reference_price": 100,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        }
+      },
+      "simulator_private": {
+        "arrival_probability": 0.8,
+        "customer_buy_probability": 0.5,
+        "choice_model": "masked_mnl_with_outside_option",
+        "fill_intercept": 0,
+        "fill_sensitivity": 1.0,
+        "outside_weight": 1,
+        "price_increments": [
+          -1,
+          0,
+          1
+        ],
+        "price_increment_probabilities": [
+          0.25,
+          0.5,
+          0.25
+        ],
+        "price_move_timing": "after_execution_before_reward",
+        "price_move_independent_of_order_event": true
+      }
+    },
+    "50": {
+      "schema_version": 1,
+      "config_id": "p2-a3-timing-h50",
+      "rules_version": "p1-a3-accounting-v1",
+      "execution_mode": "stochastic_candidate",
+      "status": "performance_diagnostic_only",
+      "approved_for_integration": false,
+      "parameter_review": {
+        "scope": "Simulator timing only; not an experiment admission",
+        "source_config_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82"
+      },
+      "public_config": {
+        "contract_version": "1.0.0-draft.1",
+        "approved_for_integration": false,
+        "offsets": [
+          1,
+          2,
+          3
+        ],
+        "offset_units": "currency_per_asset_unit",
+        "inventory_bounds": [
+          -2,
+          2
+        ],
+        "horizon": 50,
+        "gamma": 0.95,
+        "fee": 0.05,
+        "inventory_penalty": 0.1,
+        "liquidation_rule": "negative_cost_times_absolute_inventory",
+        "liquidation_cost": 0.2,
+        "mask_policy_version": "side-disable-nine-ids-draft.1"
+      },
+      "initial_state": {
+        "reference_price": 100,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        }
+      },
+      "simulator_private": {
+        "arrival_probability": 0.8,
+        "customer_buy_probability": 0.5,
+        "choice_model": "masked_mnl_with_outside_option",
+        "fill_intercept": 0,
+        "fill_sensitivity": 1.0,
+        "outside_weight": 1,
+        "price_increments": [
+          -1,
+          0,
+          1
+        ],
+        "price_increment_probabilities": [
+          0.25,
+          0.5,
+          0.25
+        ],
+        "price_move_timing": "after_execution_before_reward",
+        "price_move_independent_of_order_event": true
+      }
+    },
+    "100": {
+      "schema_version": 1,
+      "config_id": "p2-a3-timing-h100",
+      "rules_version": "p1-a3-accounting-v1",
+      "execution_mode": "stochastic_candidate",
+      "status": "performance_diagnostic_only",
+      "approved_for_integration": false,
+      "parameter_review": {
+        "scope": "Simulator timing only; not an experiment admission",
+        "source_config_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82"
+      },
+      "public_config": {
+        "contract_version": "1.0.0-draft.1",
+        "approved_for_integration": false,
+        "offsets": [
+          1,
+          2,
+          3
+        ],
+        "offset_units": "currency_per_asset_unit",
+        "inventory_bounds": [
+          -2,
+          2
+        ],
+        "horizon": 100,
+        "gamma": 0.95,
+        "fee": 0.05,
+        "inventory_penalty": 0.1,
+        "liquidation_rule": "negative_cost_times_absolute_inventory",
+        "liquidation_cost": 0.2,
+        "mask_policy_version": "side-disable-nine-ids-draft.1"
+      },
+      "initial_state": {
+        "reference_price": 100,
+        "cash": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        },
+        "inventories": {
+          "dealer_0": 0,
+          "dealer_1": 0
+        }
+      },
+      "simulator_private": {
+        "arrival_probability": 0.8,
+        "customer_buy_probability": 0.5,
+        "choice_model": "masked_mnl_with_outside_option",
+        "fill_intercept": 0,
+        "fill_sensitivity": 1.0,
+        "outside_weight": 1,
+        "price_increments": [
+          -1,
+          0,
+          1
+        ],
+        "price_increment_probabilities": [
+          0.25,
+          0.5,
+          0.25
+        ],
+        "price_move_timing": "after_execution_before_reward",
+        "price_move_independent_of_order_event": true
+      }
+    }
+  },
+  "command": [
+    "python",
+    "-S",
+    "scripts/measure_environment.py",
+    "--horizons",
+    "10",
+    "50",
+    "100",
+    "--episodes",
+    "200",
+    "--warmup-episodes",
+    "10",
+    "--repeats",
+    "3",
+    "--seed",
+    "20261224",
+    "--source-revision",
+    "2eeefa4ee5cc56434fc63d67555b64d2570998a1",
+    "--cpu-model",
+    "Apple M4",
+    "--physical-cores",
+    "10",
+    "--logical-cores",
+    "10",
+    "--ram-bytes",
+    "34359738368",
+    "--hardware-source",
+    "sysctl CPU/core/RAM queries on the measured Mac"
+  ],
+  "timing_scope": "Untraced per-step wall time excludes reset, seed derivation, caller checks, learner/runner/fit/planning, external logging and checkpointing. Includes simulator's normal internal audit construction. Clock-call overhead is not subtracted.",
+  "reset_scope": "Separate reset timing excludes seed derivation. Loop timing includes seed derivation and caller checks; imports and warm-up are excluded.",
+  "memory_scope": "Fresh timing-worker process RSS high-water mark includes imports/warm-up; not a delta. Python peak measured in a separate tracemalloc worker after warm-up/reset_peak; tracer was enabled before environment creation. Not total native memory. Unsupported RSS platforms yield null.",
+  "repeat_scope": "Three by default, identical seed workload in fresh serial processes; timing is local machine evidence, not a production-matrix forecast.",
+  "rows": 9,
+  "measured_steps_timing_workers": 96000,
+  "measured_steps_memory_workers": 96000,
+  "csv_sha256": "2de3aaee8dc75ae2e94a6c16b9b498911a7179de7a893b593eba7eb66b20ac7a"
+}

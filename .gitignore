@@ -262,3 +262,15 @@ results/examples/*
 
 # P2-B2 local journals remain ignored under results/
 !results/validation/resume_comparison.csv
+
+# P2-A3 small transition, oracle and measured timing evidence
+!results/validation/inventory_transitions.csv
+!results/validation/inventory_oracle_comparison.csv
+!results/validation/c2_oracle_reconciliation.csv
+!results/validation/p2_a3_transition_checks.json
+!results/validation/c2_reproduced_checks.csv
+!results/validation/p2_a3_c2_reproduction.json
+!results/performance/
+results/performance/*
+!results/performance/environment_timing.csv
+!results/performance/p2_a3_timing_metadata.json
