@@ -23,7 +23,6 @@ nothing to reuse across layers. Values agree with ``qd2.planning.solve``
 (uncached reference) to 1e-12.
 """
 
-import hashlib
 import json
 import time
 from pathlib import Path
@@ -36,6 +35,7 @@ from .planning import (
     normalize_opponent,
     side_mask,
 )
+from .seeds import fingerprint
 
 ORACLE_VERSION = "p2-c3-oracle-v1"
 LABEL = "extra_information_diagnostic"
@@ -45,16 +45,11 @@ def _load(config):
     if isinstance(config, dict):
         return config, None
     path = Path(config)
-    return json.loads(path.read_text(encoding="utf-8")), str(path)
-
-
-def _config_sha256(envelope):
-    text = json.dumps(envelope, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return json.loads(path.read_text(encoding="utf-8")), path.as_posix()
 
 
 def build_transitions(model, opponent_spec):
-    """Cached one-step table: key -> {(q_self', q_opp'): (prob, E[reward])}."""
+    """Group by successor and store (successor, mass, probability-weighted reward)."""
     opponent = normalize_opponent(opponent_spec)
     time_varying = callable(opponent_spec)
     table = {}
@@ -75,8 +70,8 @@ def build_transitions(model, opponent_spec):
 
 def solve_cached(envelope, opponent_spec=4):
     """Backward induction using the cached table. Returns the solution and timings."""
-    model = KnownModel(envelope)
     t0 = time.perf_counter()
+    model = KnownModel(envelope)
     table, time_varying = build_transitions(model, opponent_spec)
     t1 = time.perf_counter()
     states = [(i, j) for i in model.inventories() for j in model.inventories()]
@@ -114,9 +109,18 @@ class Oracle:
     label = LABEL
 
     def __init__(self, envelope, opponent=4, config_path=None):
-        self.opponent = opponent
         self.config_path = config_path
-        self.config_sha256 = _config_sha256(envelope)
+        self.config_sha256 = fingerprint(envelope)
+        self.public_sha256 = fingerprint(envelope["public_config"])
+        if not callable(opponent) and not isinstance(opponent, (str, int)):
+            # Freeze a supplied distribution so later caller edits cannot relabel it.
+            try:
+                opponent = tuple(map(float, opponent))
+            except (ValueError, TypeError) as exc:
+                raise ValueError(
+                    "Expected a fixed action, distribution or policy"
+                ) from exc
+        self.opponent = opponent
         self.result, self.timings = solve_cached(envelope, opponent)
         self.model = self.result["model"]
 
@@ -126,6 +130,8 @@ class Oracle:
         return cls(envelope, opponent, path)
 
     def _check(self, q_self, q_opp, time_remaining):
+        if any(type(x) is not int for x in (q_self, q_opp, time_remaining)):
+            raise ValueError("Inventory and time_remaining must be integers")
         low, high = self.model.bounds
         if not (low <= q_self <= high and low <= q_opp <= high):
             raise ValueError(f"Inventory ({q_self}, {q_opp}) outside {low}..{high}")
@@ -146,7 +152,7 @@ class Oracle:
         return list(self.result["Q"][time_remaining][s])
 
     def action(self, q_self, q_opp, time_remaining):
-        """Greedy id; the smallest id among exact ties."""
+        """Smallest id within 1e-12 of the maximum."""
         s = self._check(q_self, q_opp, time_remaining)
         return self.result["policy"][time_remaining][s]
 
@@ -168,12 +174,17 @@ class Oracle:
         return OracleAgent(self)
 
     def metadata(self):
+        opponent = self.opponent
+        if callable(opponent):
+            opponent = "callable"
+        elif isinstance(opponent, tuple):
+            opponent = list(opponent)
         return {
             "version": ORACLE_VERSION,
             "label": LABEL,
             "config_path": self.config_path,
             "config_sha256": self.config_sha256,
-            "opponent": self.opponent if not callable(self.opponent) else "callable",
+            "opponent": opponent,
             "horizon": self.model.horizon,
             "inventory_bounds": list(self.model.bounds),
             "gamma": self.model.gamma,
@@ -213,8 +224,32 @@ class OracleAgent(AgentRuntime):
         super().__init__()
         self.oracle = oracle
 
+    def reset(self, *, dealer_id, public_config, seed_bundle, mode, checkpoint=None):
+        self._ready = False
+        if fingerprint(public_config) != self.oracle.public_sha256:
+            raise ValueError(
+                "Public settings differ from the solved oracle configuration"
+            )
+        super().reset(
+            dealer_id=dealer_id,
+            public_config=public_config,
+            seed_bundle=seed_bundle,
+            mode=mode,
+            checkpoint=checkpoint,
+        )
+
     def policy_settings(self):
-        return {"class": type(self).__name__, **self.oracle.metadata()}
+        settings = {"class": type(self).__name__, **self.oracle.metadata()}
+        if callable(self.oracle.opponent):
+            # A generic "callable" label alone cannot identify a saved policy.
+            settings["policy_sha256"] = fingerprint(
+                [
+                    (h, state, action)
+                    for h, layer in self.oracle.result["policy"].items()
+                    for state, action in sorted(layer.items())
+                ]
+            )
+        return settings
 
     def act(self, observation):
         ids = self._legal(observation)

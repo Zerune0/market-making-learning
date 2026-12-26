@@ -148,15 +148,22 @@ def normalize_opponent(opponent_policy):
     Accepts ``"uniform"``, a single action id (always play it), a length-9
     sequence used in every state, or a callable with that signature.
     """
-    if opponent_policy == "uniform":
+    if isinstance(opponent_policy, str):
+        if opponent_policy != "uniform":
+            raise ValueError("Unknown opponent policy")
         return lambda q_opp, q_self, h: [1 / 9] * 9
+    if isinstance(opponent_policy, bool):
+        raise ValueError("A boolean is not an opponent action id")
     if isinstance(opponent_policy, int):
         fixed = [1.0 if a == opponent_policy else 0.0 for a in ACTION_IDS]
         quote_offsets(opponent_policy, [0, 0, 0])  # validates the id
         return lambda q_opp, q_self, h: fixed
     if callable(opponent_policy):
         return opponent_policy
-    probs = [float(x) for x in opponent_policy]
+    try:
+        probs = [float(x) for x in opponent_policy]
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Expected a fixed action, distribution or policy") from exc
     if len(probs) != 9:
         raise ValueError("A fixed opponent distribution needs nine entries")
     return lambda q_opp, q_self, h: probs
@@ -167,9 +174,17 @@ def marginal_transitions(model, q_self, q_opp, h, a_self, opponent):
 
     Returns {(q_self', q_opp'): (probability, expected reward to dealer_0)}.
     """
-    pi = opponent(q_opp, q_self, h)
-    if any(p < 0 for p in pi) or not math.isclose(sum(pi), 1.0, abs_tol=1e-12):
-        raise ValueError(f"Opponent probabilities do not sum to one at {h}")
+    raw = opponent(q_opp, q_self, h)
+    try:
+        pi = tuple(map(float, raw))
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Expected nine opponent probabilities") from exc
+    if (
+        len(pi) != len(ACTION_IDS)
+        or any(not 0 <= p <= 1 for p in pi)
+        or not math.isclose(math.fsum(pi), 1.0, rel_tol=0, abs_tol=1e-12)
+    ):
+        raise ValueError(f"Expected nine probabilities summing to one at h={h}")
     acc = {}
     for a_opp, p_opp in enumerate(pi):
         if p_opp == 0:
