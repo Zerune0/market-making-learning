@@ -180,11 +180,13 @@ def test_opponent_validation():
 
 
 def test_learning_agents_do_not_import_the_oracle():
+    # Only the benchmark modules may read the true law (planning.py, oracle.py).
     for path in (ROOT / "src/qd2").rglob("*.py"):
-        if path.name == "planning.py":
+        if path.name in ("planning.py", "oracle.py"):
             continue
         text = path.read_text(encoding="utf-8")
         assert "planning" not in text, f"{path} imports the benchmark oracle"
+        assert "oracle" not in text, f"{path} imports the benchmark oracle"
 
 
 def test_saved_oracle_values_reproduce(tmp_path):
