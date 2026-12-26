@@ -1,98 +1,100 @@
-# P2-C3: Oracle interface and planning cost
+# P2-C3 · fixed-opponent planning benchmark
 
-Issue: [P2-C3 / #63](https://github.com/Zerune0/market-making-learning/issues/63).
-Inputs: [P2-C1](https://github.com/Zerune0/market-making-learning/issues/21) planner, [P2-C2](https://github.com/Zerune0/market-making-learning/issues/62) checks, [P2-A1](https://github.com/Zerune0/market-making-learning/issues/5) simulator, [P2-A3](https://github.com/Zerune0/market-making-learning/issues/31) transition table and simulator timing.
-Code: `src/qd2/oracle.py`. Evidence: [planner_timing.csv](../../results/performance/planner_timing.csv) and its [summary table](../../results/performance/planner_timing_summary.md), plus versioned tables [oracle_debug_v1.json](../../results/validation/oracle_debug_v1.json) and [oracle_base_v1.json](../../results/validation/oracle_base_v1.json).
+[Issue #63](https://github.com/Zerune0/market-making-learning/issues/63) ·
+[Oracle](../../src/qd2/oracle.py) · [Uncached reference](../../src/qd2/planning.py) ·
+[Measurements](../../results/performance/planner_timing.csv) ·
+[Summary](../../results/performance/planner_timing_summary.md)
 
-> **Extra-information diagnostic, not a fair learning opponent.** The oracle reads `simulator_private` (the true execution law) and knows the opponent's fixed policy. Use it to measure how far a learner is from the best response to that opponent. Never feed its values to a learning agent, and never report it as a competitor in the learning comparison. A test checks that no other `src/qd2` module imports `oracle` or `planning`.
+**Extra-information diagnostic.** This benchmark knows the simulator's true execution law and the opponent's policy. Use it to measure the gap to a best response against that same opponent. Keep private inputs and oracle values out of the learners and exclude these runs from fair learning comparisons.
 
-## 1. Interface for B
+## 1. Lookups and runner use
+
+From the repository root with `src` on the Python path, the following example solves once and looks up the first decision.
 
 ```python
 from qd2.oracle import Oracle
 
-oracle = Oracle.from_config(
-    "configs/base.json", opponent=4
-)  # opponent: id, "uniform", nine probs or callable
-
-oracle.value(
-    q_self, q_opp, time_remaining
-)  # V_h: best expected discounted penalized return
-oracle.action(q_self, q_opp, time_remaining)  # greedy id (smallest id among exact ties)
-oracle.optimal_actions(
-    q_self, q_opp, time_remaining
-)  # every id within 1e-12 of the best (boundary aliases)
-oracle.q_values(q_self, q_opp, time_remaining)  # nine Q values, by id
-oracle.action_for(observation)  # same, from an A2 observation dict
-oracle.as_agent()  # OracleAgent for qd2.runner.run_episodes
-oracle.metadata()  # version, label, config hash, opponent, horizon, tie rule
-oracle.export(path)  # versioned JSON table of every state
+oracle = Oracle.from_config("configs/debug.json", opponent=4)
+state = (0, 0, 3)
+print(oracle.value(*state))  # about 0.829516
+print(oracle.action(*state))  # 8
+print(oracle.optimal_actions(2, 0, 3))  # [1, 4, 7]
+print(oracle.q_values(*state))  # nine values in submitted ID order
 ```
 
-- **State convention.** `q_self` is the inventory of the dealer the oracle plays (`dealer_0` when used as an agent), `q_opp` the rival's, and `time_remaining` runs from `horizon` down to 1. Requests outside the inventory bounds or `1..horizon` raise `ValueError`.
-- **Objective.** $V_h = \max_a \mathbb E[r_h + \gamma V_{h-1}]$ with $V_0=0$ and A3's reward (liquidation only at h = 1). It is the same quantity B's runner logs as `discounted_return`, not raw cash profit (P2-C2 §"Why raw profit is not comparable").
-- **Example** (debug config, opponent id 4): `value(0, 0, 3)` = 0.829516, `action(0, 0, 3)` = 8 (quote 3/3), `optimal_actions(2, 0, 3)` = [1, 4, 7]. The bid is disabled at +2, so ids differing only in bid tie.
+The state is `(q_self, q_opp, time_remaining)`. Each input must be an integer. The inventories must be in bounds and time must be in 1 through H. Invalid requests raise `ValueError`. The objective is the expected discounted penalized return logged by B's runner. Liquidation enters the last reward once and the continuation at h = 0 is zero.
 
-### Versioned tables
+Use `action_for(observation)` for an A2 observation. Use `as_agent()` in a diagnostic rollout such as the following. The approved debug tape fixes the submitted action IDs, so this example uses the sampled base environment.
 
-`results/validation/oracle_debug_v1.json` and `oracle_base_v1.json` hold every `(time_remaining, q_self, q_opp)` with `value`, `action_id`, `optimal_ids`, side masks and nine `q_values`. Each carries `version` (`p2-c3-oracle-v1`), `label`, the SHA-256 of the full config envelope, the opponent (id 4) and the tie rule. Later tasks should check `config_sha256` before using a table. A changed config needs a new export, not a reuse.
+```python
+from qd2.agents.baselines import FixedAgent
+from qd2.env import MarketEnvironment, load_config
+from qd2.oracle import Oracle
+from qd2.runner import run_episodes
 
-## 2. Caching
+config = load_config("configs/base.json")
+oracle = Oracle.from_config(config, opponent=4)
+agents = {"dealer_0": oracle.as_agent(), "dealer_1": FixedAgent(4)}
+episodes = run_episodes(
+    MarketEnvironment(),
+    agents,
+    config,
+    run_id="p2c3-diagnostic",
+    master_seed=20261226,
+    episodes=2,
+    frozen=dict.fromkeys(agents),
+)
+for _, summary in episodes:
+    print(summary["dealers"]["dealer_0"]["discounted_return"])
+```
 
-`qd2.planning.solve` (P2-C1, checked in P2-C2) rebuilds every one-step transition at every time layer. Against a **time-invariant** opponent (a fixed id, `"uniform"`, or a fixed nine-entry distribution), the one-step law depends on time only through whether this is the last decision, where the reward includes liquidation. `solve_cached` therefore builds:
+The agent checks the public settings at reset. Only the caller can check the full config hash and ensure that the actual opponent agrees with the solver input. Give a callable opponent the signature `policy(q_opp, q_self, h)` from the opponent's perspective. Its result and any fixed probability vector must have nine finite nonnegative entries summing to one within 1e-12 absolute error. Other accepted forms are a fixed ID from 0 to 8 and `"uniform"`.
 
-- **Cache key:** `(q_self, q_opp, action_id, is_last_step)`, which is 25 × 9 × 2 = 450 entries for the study grid.
-- **Entry:** the list of `((q_self', q_opp'), probability, expected reward to the oracle's dealer)`.
+### Versioned exports
 
-A **callable** opponent may depend on time, so its key becomes `(q_self, q_opp, action_id, time_remaining)` and nothing is reused across layers.
+`export(path)` saves the metadata and one row for every nonterminal state. The [debug table](../../results/validation/oracle_debug_v1.json) contains 75 states and the [base table](../../results/validation/oracle_base_v1.json) contains 1,250. Each row has V, nine Q-values, the chosen ID, optimal IDs and side masks. At the upper bound, bids are disabled and action IDs with the same ask tie. The chosen ID is the smallest ID within 1e-12 of the maximum. Use the saved tie set before rounding for display.
 
-**Numerical agreement.** Every cached Q-value is compared with the uncached reference. The tolerance is 1e-12 absolute; the observed maximum is 2.8e-14, at ±6 inventory and H ≥ 50. Policies and tie sets are identical in every compared row. Summation order differs between the two solvers, which accounts for the last-digit differences. Tests repeat the comparison for both configs and three opponent forms, including a time-varying callable.
+Check `version` (`p2-c3-oracle-v1`), `label`, `config_sha256`, opponent ID 4 and tie rule against `oracle.metadata()` before reuse. The original Windows exports use backslashes in their path labels. The full config digest identifies the input across operating systems. Rebuild for a changed configuration or opponent.
 
-## 3. Timing benchmark
+## 2. Caching and independent checks
 
-`python scripts/benchmark_planner.py` (about 2 minutes) runs a grid:
-- the base law
-- inventory bounds ±2 (the study's 25 states), ±4 (81) and ±6 (169), the last two being timing-only scaled copies
-- horizons 3, 10, 50, 100 and 200
-- opponents fixed id 4 and uniform over nine ids
+For a time-invariant opponent, the key is `(q_self, q_opp, action_id, is_last_step)`. Only the final layer liquidates inventory. There are 25 × 9 × 2 = 450 entries at the study size. Each cached row holds a successor inventory pair, its probability mass and the **probability-weighted reward** summed over events leading to that pair. The recursion adds the weighted reward to the discounted continuation multiplied by probability.
 
-Each row records:
-- **Dimensions:** states, layers, 9 own ids, opponent support, cache entries and cached branch rows
-- **Times:** transition construction, backward induction, total cached solve (median of 3) and uncached solve, plus the speed-up
-- **Lookups:** mean policy-lookup time over 100,000 calls
-- **Memory:** Python allocation peak of one solve (`tracemalloc`, measured separately from the timed runs)
-- **Agreement and machine:** maximum Q difference, policy identity, Python, platform and core count
-- **Code revision:** marked `+uncommitted` if source files differed from it
+For a callable opponent, `time_remaining` replaces the last-step flag. All layers get separate tables. At H = 50 this requires 25 × 9 × 50 = 11,250 entries. Keep the callable deterministic for a given state and time.
 
-The uncached reference runs for every fixed-opponent row and for uniform rows up to H = 50; beyond that it takes minutes.
+The [regression tests](../../tests/test_oracle.py) compare the cached entries with all 328 individual event and price records in A's [transition export](../../results/validation/inventory_transitions.csv), grouped into 28 cases across both laws. They use post-execution inventories, including on terminal steps, and compare aggregated probability and weighted reward. They also check 900 short-horizon Q-values against [A's independent calculation](../../results/validation/inventory_oracle_comparison.csv). These checks use absolute tolerance 1e-12 and zero relative tolerance.
 
-Measured shape of the cost, which holds on any machine (exact numbers are in the summary table):
-1. **Transitions dominate cached solves** at the study size: building the 450 entries costs more than all 50 backward layers combined.
-2. **Cached solve time grows with states × horizon**, and uncached roughly with states × horizon × opponent support. The speed-up therefore grows with H: about 13× (fixed) and 21× (uniform) at 25 states and H = 50.
-3. **Policy lookups take about 0.5 µs**, so acting from a finished plan costs nothing next to the simulator's ~26 µs per step (P2-A3, Apple M4).
-4. **Memory is small:** under about 1 MB of Python allocations at the study size.
+## 3. Reproduce the measurements
 
-## 4. Compute-budget options for B
+```sh
+python -m pytest -q tests/test_oracle.py tests/test_planning.py
+python scripts/benchmark_planner.py --quick
+python scripts/benchmark_planner.py --output results/local/planner_timing.csv
+```
 
-At the study size (25 states, H = 50), one known-model solve took 0.039 s (fixed opponent) to 0.17 s (uniform opponent) on the Windows machine recorded in `planner_timing.csv`. A 50-step episode of the simulator alone costs about 1.3 ms on A's Apple M4 (P2-A3: 26 µs × 50). The two figures come from different machines, so treat ratios between them as rough. Options for how often the oracle or planner replans:
+Quick mode runs two cells and defaults to a local file. A full run with a custom destination writes only the requested CSV and its sibling summary. Running without options regenerates the published measurements and both versioned tables after all comparisons pass. Use a positive repeat count. For a source snapshot outside Git, supply its verified revision with `--source-revision`. The CSV also records the source and base configuration hashes.
 
-| Option | Planning cost per episode | Fits when |
-| --- | --- | --- |
-| Solve once per configuration and opponent (oracle diagnostics) | One solve total, then lookups | **B's learning diagnostics.** The opponent is fixed, so nothing changes between episodes |
-| Replan at each episode end | 1 solve per episode (tens of times the simulator cost of the episode) | The planner's model changes slowly |
-| Replan every K episodes | 1/K solve per episode | Cost must stay close to simulator cost; K in the tens to about 100 brings planning to roughly 1× simulator time |
-| Replan when the fit changes (P1-C2 dirty flag, `K_fit` = 25 decisions) | 1 solve per refit, at most 2 per 50-step episode | The P3 learner; the default in `model_planner.md` |
+The 30-cell grid uses the base law with bounds ±2, ±4 and ±6, horizons 3, 10, 50, 100 and 200, and two opponents (ID 4 and uniform). Only ±2 is approved for the study. The other two bounds are timing-only scale tests. For every cell the script compares the unrounded state and action values against an uncached solve with absolute tolerance 1e-12. Chosen IDs and tie sets must agree exactly.
 
-**What this does not measure.** Online fitting (P3-C1: the MNL MAP fit, Beta counts, screening) and estimated-model planning (P3-C2) add cost that is not measured here.
+The CSV reports separate medians over three cached solves for transition construction, backward induction and total time. Component medians can differ from the median total when added. Speedup divides one uncached time by the median cached time. A separate solve measures peak Python allocations using `tracemalloc`. Lookup times average 100,000 calls with the query indices prepared before timing. They exclude state construction, file I/O and memory tracing.
 
-The P3 planner uses a **state-conditioned, time-varying** opponent model. It is a callable opponent, so the cache cannot be reused across layers, and with a dense nine-id distribution the pure-Python solve took about **1.4 s at H = 50** on a Linux reference machine (about 2.5× faster than the Windows machine above), because all 50 layers × 450 entries are rebuilt. C2's vectorized numpy reference (`docs/design/planner_reference.py`) does the same planning in about 2 ms at H = 50 (P1-C2 §5.1), so P3-C2 should use that implementation pattern. B's preliminary budget should treat this pure-Python figure as an upper bound, not as the P3 planner's cost.
+The [original Windows measurements](https://github.com/Zerune0/market-making-learning/blob/68cc79e489ec74a59c123d7078a05fbf3189b025/results/performance/planner_timing.csv) remain available at the merge commit. That run recorded an uncommitted source state and timed all 30 cached cells. Only 24 had uncached comparisons. The six uniform H = 100 and 200 rows had blank reference fields despite their pass flags. Use the new single-machine measurements for a complete comparison.
 
-## 5. Sign-off against A's transition export
+## 4. Cost inputs for B
 
-P2-A3's `inventory_transitions.csv` (328 branches, 28 cases) was reproduced with `qd2.planning.KnownModel.branches`, which the cached table is built from. Probabilities match exactly, rewards to 4.4e-16, and inventories, terminal flags and liquidation to zero all agree. This was recorded in the P2-A3 review. The cached solver adds no new transition logic: it averages the same branches over the opponent's distribution once instead of once per layer.
+B reran the grid on macOS 27.2.1 (arm64, 10 logical cores, Python 3.13.18) with [source revision 1ab41c0](https://github.com/Zerune0/market-making-learning/commit/1ab41c07023f421d1aec39ef046a3b1cdcc0e845). Across 30 cells, the largest absolute differences in V and Q were both 3.553e-14. The comparisons covered 1,796,850 action values. All chosen IDs and tie sets agreed.
 
-## 6. Limits
+At the study size of 25 states and H = 50, the measured times were as follows.
 
-- Timing comes from one machine per run. The CSV records which, and numbers from different machines should not be mixed in one comparison.
-- Scaled inventory grids (±4, ±6) are timing-only. The study's approved configs use ±2.
-- Only the base law is timed. The debug law (H = 3) is a fixture, not a scale point.
+| Opponent | Build (ms) | Backward (ms) | Cached total (ms) | Uncached (ms) | Speedup | Lookup (µs) | Python peak (bytes) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Fixed ID 4 | 5.065 | 5.223 | 10.288 | 120.172 | 11.68× | 0.291 | 985,804 |
+| Uniform | 40.826 | 5.277 | 46.083 | 976.944 | 21.20× | 0.294 | 985,796 |
+
+For ID 4, transition construction and backward induction cost about the same. For uniform play, transition construction took 89% of the cached solve time. Denser opponent support increases the number of branches averaged into each entry.
+
+- **Fixed-model diagnostics.** Solve once for each configuration and opponent. Reuse the plan during frozen evaluation. Fifty lookups take about 15 µs per episode on this host, excluding simulation and logging.
+- **Periodic updates.** A fresh solve every K episodes adds approximately the cached total divided by K per episode over a long run. At K = 10 this is about 1.03 ms for ID 4 or 4.61 ms for uniform play. At K = 1 use the full cached total.
+- **Updates after training fits.** The [model planner design](model_planner.md) uses `K_fit = 25` and also fits at episode end. In an aligned 50-step training episode, that gives two updates, at steps 25 and 50. Use the next decision after each change to refresh the plan. Count initial planning separately. Frozen evaluation requires no refits.
+
+These timings cover known transitions and time-invariant policies only. Online fitting, screening and estimated-model planning add unmeasured cost. A time-varying opponent requires a separate transition table for each layer. Measure that implementation directly before budgeting the learning runs.
