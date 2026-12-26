@@ -274,3 +274,7 @@ results/examples/*
 results/performance/*
 !results/performance/environment_timing.csv
 !results/performance/p2_a3_timing_metadata.json
+
+# P2-C3 planner timing evidence
+!results/performance/planner_timing.csv
+!results/performance/planner_timing_summary.md
