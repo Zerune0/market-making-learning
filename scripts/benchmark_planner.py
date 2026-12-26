@@ -6,8 +6,8 @@ Fit-free: transitions come from the true law in the config. Online fitting
 Grid: base law; inventory bounds +-2 (the study's 25 states), +-4 and +-6 (timing
 only, scaled copies of the config); horizons 3, 10, 50, 100, 200; opponents
 fixed id 4 and uniform over nine ids. Cached solves are repeated (median
-reported); the uncached reference (qd2.planning.solve) runs once where it is
-affordable, and every cached Q-value and policy is compared with it.
+reported); the uncached reference (qd2.planning.solve) runs once per cell.
+Every state value, Q-value, policy and tie set is compared with it.
 
     python scripts/benchmark_planner.py
     python scripts/benchmark_planner.py --quick     # small grid, local file
@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from qd2.oracle import Oracle, solve_cached  # noqa: E402
 from qd2.planning import solve  # noqa: E402
+from qd2.seeds import fingerprint  # noqa: E402
 
 TOLERANCE = 1e-12
 LOOKUPS = 100_000
@@ -51,6 +52,8 @@ FIELDS = (
     "lookup_microseconds",
     "python_peak_bytes",
     "max_abs_q_diff",
+    "max_abs_v_diff",
+    "ties_identical",
     "policy_identical",
     "passed",
     "python",
@@ -59,6 +62,8 @@ FIELDS = (
     "processor",
     "logical_cores",
     "source_revision",
+    "source_sha256",
+    "base_config_sha256",
 )
 
 
@@ -90,74 +95,90 @@ def scaled(envelope, bound, horizon):
     return e
 
 
-def measure(envelope, opponent, repeats, run_reference):
-    runs = [solve_cached(envelope, opponent) for _ in range(repeats)]
-    result = runs[-1][0]
+def measure(envelope, opponent, repeats):
+    if repeats < 1:
+        raise ValueError("At least one repeat is required")
+    samples = []
+    for _ in range(repeats):
+        result, timing = solve_cached(envelope, opponent)
+        samples.append(timing)
     med = {
-        k: statistics.median(t[k] for _, t in runs)
+        k: statistics.median(t[k] for t in samples)
         for k in ("transition_seconds", "backward_seconds", "solve_seconds")
     }
     tracemalloc.start()
-    solve_cached(envelope, opponent)
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    try:
+        solve_cached(envelope, opponent)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
 
     oracle = Oracle(envelope, opponent)
     low, high = oracle.model.bounds
     span, H = high - low + 1, oracle.model.horizon
+    # Traverse state pairs within each layer, including when H is a multiple of span.
+    queries = [
+        (low + n % span, low + (n // span) % span, 1 + (n // (span * span)) % H)
+        for n in range(LOOKUPS)
+    ]
     t0 = time.perf_counter()
-    for n in range(LOOKUPS):
-        oracle.action(low + n % span, low + (n // span) % span, 1 + n % H)
+    for i, j, h in queries:
+        oracle.action(i, j, h)
     lookup = (time.perf_counter() - t0) / LOOKUPS * 1e6
 
     row = {
-        "cache_entries": runs[-1][1]["cache_entries"],
-        "cached_branch_rows": runs[-1][1]["cached_branch_rows"],
+        "cache_entries": timing["cache_entries"],
+        "cached_branch_rows": timing["cached_branch_rows"],
         "repeats": repeats,
         "transition_seconds": f"{med['transition_seconds']:.6f}",
         "backward_seconds": f"{med['backward_seconds']:.6f}",
         "cached_solve_seconds": f"{med['solve_seconds']:.6f}",
         "lookup_microseconds": f"{lookup:.3f}",
         "python_peak_bytes": peak,
-        "uncached_solve_seconds": "",
-        "speedup": "",
-        "max_abs_q_diff": "",
-        "policy_identical": "",
-        "passed": True,
     }
-    if run_reference:
-        t0 = time.perf_counter()
-        ref = solve(envelope, opponent)
-        uncached = time.perf_counter() - t0
-        diff = max(
-            abs(result["Q"][h][s][a] - ref["Q"][h][s][a])
-            for h in ref["Q"]
-            for s in ref["Q"][h]
-            for a in range(9)
-        )
-        same = all(
-            result["ties"][h][s] == ref["ties"][h][s]
-            for h in ref["ties"]
-            for s in ref["ties"][h]
-        )
-        row.update(
-            uncached_solve_seconds=f"{uncached:.6f}",
-            speedup=f"{uncached / med['solve_seconds']:.2f}",
-            max_abs_q_diff=f"{diff:.3e}",
-            policy_identical=same,
-            passed=diff <= TOLERANCE and same,
-        )
+    t0 = time.perf_counter()
+    ref = solve(envelope, opponent)
+    uncached = time.perf_counter() - t0
+    q_diff = max(
+        abs(result["Q"][h][state][a] - ref["Q"][h][state][a])
+        for h in ref["Q"]
+        for state in ref["Q"][h]
+        for a in range(9)
+    )
+    v_diff = max(
+        abs(result["V"][h][state] - ref["V"][h][state])
+        for h in ref["V"]
+        for state in ref["V"][h]
+    )
+    same_policy = result["policy"] == ref["policy"]
+    same_ties = result["ties"] == ref["ties"]
+    row.update(
+        uncached_solve_seconds=f"{uncached:.6f}",
+        speedup=f"{uncached / med['solve_seconds']:.2f}",
+        max_abs_q_diff=f"{q_diff:.3e}",
+        max_abs_v_diff=f"{v_diff:.3e}",
+        policy_identical=same_policy,
+        ties_identical=same_ties,
+        passed=q_diff <= TOLERANCE
+        and v_diff <= TOLERANCE
+        and same_policy
+        and same_ties,
+    )
     return row
 
 
 def write_summary(path, rows, host):
-    """Markdown table of the study-size rows (25 states) for the API doc."""
+    """Summarize the measured grid, including scaled timing-only cases."""
     lines = [
         "# Planner timing summary (generated by scripts/benchmark_planner.py)",
         "",
-        f"Machine: {host['platform']}, {host['machine']}, "
+        f"Measured on {host['platform']}, {host['machine']}, "
         f"{host['logical_cores']} logical cores, Python {host['python']}. "
-        f"Code revision: `{host['source_revision']}`.",
+        f"Source revision `{host['source_revision']}`.",
+        "",
+        f"Compared all {len(rows)} cells with uncached solves. "
+        f"{sum(r['passed'] for r in rows)} passed the 1e-12 absolute value tolerance "
+        "and exact policy and tie checks.",
         "",
         "| Opponent | States | H | Transitions (s) | Cached solve (s) "
         "| Uncached solve (s) | Speed-up | Lookup (us) | Python peak (MB) |",
@@ -184,6 +205,9 @@ def main(argv=None):
     parser.add_argument("--source-revision", default=None)
     args = parser.parse_args(argv)
 
+    if args.repeats < 1:
+        parser.error("--repeats must be positive")
+
     if args.quick:
         bounds, horizons, opponents = (2,), (3, 10), (4,)
         default_out = ROOT / "results/local/planner_timing_quick.csv"
@@ -194,8 +218,38 @@ def main(argv=None):
     if not out.is_absolute():
         out = ROOT / out
 
+    summary = out.with_name(out.stem + "_summary.md")
+    official = ROOT / "results/performance/planner_timing.csv"
+    exports = {
+        name: ROOT / f"results/validation/oracle_{name}_v1.json"
+        for name in ("debug", "base")
+    }
+
+    def same_file(a, b):
+        return a.resolve() == b.resolve() or (
+            a.exists() and b.exists() and a.samefile(b)
+        )
+
+    official_summary = official.with_name("planner_timing_summary.md")
+    protected = [official, official_summary, *exports.values()]
+    if args.quick or not same_file(out, official):
+        for target in (out, summary):
+            if any(same_file(target, saved) for saved in protected):
+                parser.error(
+                    "Choose a local output path separate from published evidence"
+                )
+
     base = json.loads((ROOT / "configs/base.json").read_text(encoding="utf-8"))
+    sources = (
+        "src/qd2/planning.py",
+        "src/qd2/oracle.py",
+        "scripts/benchmark_planner.py",
+    )
     host = {
+        "base_config_sha256": fingerprint(base),
+        "source_sha256": fingerprint(
+            {p: (ROOT / p).read_text(encoding="utf-8") for p in sources}
+        ),
         "python": platform.python_version(),
         "platform": platform.platform(),
         "machine": platform.machine(),
@@ -208,10 +262,7 @@ def main(argv=None):
         for bound in bounds:
             for horizon in horizons:
                 env = scaled(base, bound, horizon)
-                # Uncached reference: always for the fixed opponent; for the
-                # uniform opponent only up to H = 50 (it takes minutes beyond).
-                reference = opponent == 4 or horizon <= 50
-                row = measure(env, opponent, args.repeats, reference)
+                row = measure(env, opponent, args.repeats)
                 row.update(
                     opponent=opponent,
                     inventory_bound=bound,
@@ -231,21 +282,26 @@ def main(argv=None):
                     f"lookup {row['lookup_microseconds']}us"
                 )
 
+    failed = [r for r in rows if not r["passed"]]
+    if failed and same_file(out, official):
+        print(
+            f"{len(failed)} comparisons failed. Keeping published artifacts unchanged."
+        )
+        return 1
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    failed = [r for r in rows if not r["passed"]]
-    print(f"wrote {out.relative_to(ROOT)} ({len(rows)} rows, {len(failed)} failed)")
-    summary = out.with_name(out.stem + "_summary.md")
+    print(f"wrote {out} ({len(rows)} rows, {len(failed)} failed)")
     write_summary(summary, rows, host)
-    print(f"wrote {summary.relative_to(ROOT)}")
+    print(f"wrote {summary}")
 
-    if not args.quick:
-        for name in ("debug", "base"):
-            path = ROOT / f"results/validation/oracle_{name}_v1.json"
-            Oracle.from_config(f"configs/{name}.json", opponent=4).export(path)
+    if not args.quick and args.output is None:
+        for name, path in exports.items():
+            config = f"configs/{name}.json"
+            envelope = json.loads((ROOT / config).read_text(encoding="utf-8"))
+            Oracle(envelope, opponent=4, config_path=config).export(path)
             print(f"wrote {path.relative_to(ROOT)}")
     return 1 if failed else 0
 
