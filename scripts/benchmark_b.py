@@ -260,10 +260,12 @@ def components(rows):
         )
 
     ratios = [cost(k) / cost(k, 2) for k in ("pool_durable", "pool_reference")]
-    workers = max(1, min(2, *ratios))
+    # Choose one process when the two-process pool slows either workload.
+    workers = 1 if min(ratios) <= 1 else min(2, *ratios)
     return dict(
         fixed_s=cost("fixed"),
         env_s=cost("environment"),
+        oracle_s=cost("oracle"),
         json_s=cost("json"),
         durable_s=cost("durable"),
         fit_s=cost("refit"),
@@ -281,13 +283,71 @@ def components(rows):
     )
 
 
+def handoff_costs(data):
+    """Reduce the pinned H=50 handoffs to seconds. Never add them to runner time."""
+    env = data["A3"]["rows"]
+    if (
+        len(env) != 3
+        or {r["repeat"] for r in env} != {"1", "2", "3"}
+        or any(
+            int(r["horizon"]) != H or int(r["measured_steps"]) != H * int(r["episodes"])
+            for r in env
+        )
+    ):
+        raise ValueError("Incomplete A3 measurements")
+
+    def positive(row, key):
+        x = float(row[key])
+        if not math.isfinite(x) or x <= 0:
+            raise ValueError(f"Invalid timing for {key}")
+        return x
+
+    costs = {
+        "measured_a3_step_s": median(positive(r, "seconds_per_step") for r in env),
+        "measured_a3_loop_s_per_ep": median(
+            positive(r, "loop_seconds") / int(r["episodes"]) for r in env
+        ),
+    }
+    for input_name, host in (("C3_original", "windows"), ("C3_review", "mac")):
+        rows = data[input_name]["rows"]
+        if len(rows) != 2 or {r["opponent"] for r in rows} != {"4", "uniform"}:
+            raise ValueError("Incomplete C3 measurements")
+        for r in rows:
+            if (
+                int(r["horizon"]) != H
+                or int(r["states"]) != 25
+                or int(r["inventory_bound"]) != 2
+                or int(r["actions"]) != 9
+                or r["passed"] != "True"
+                or r["policy_identical"] != "True"
+                or not 0 <= float(r["max_abs_q_diff"]) <= 1e-12
+            ):
+                raise ValueError("Unverified C3 measurement")
+            if host == "mac" and (
+                r["base_config_sha256"] != fingerprint(BASE)
+                or r["ties_identical"] != "True"
+                or not 0 <= float(r["max_abs_v_diff"]) <= 1e-12
+            ):
+                raise ValueError("C3 review does not match the study")
+            opponent = "fixed" if r["opponent"] == "4" else "uniform"
+            for method in ("cached", "uncached"):
+                costs[f"measured_c3_{host}_{opponent}_{method}_s"] = positive(
+                    r, f"{method}_solve_seconds"
+                )
+    return costs
+
+
 def forecast(c, train, evaluate, available=None):
-    if min(train, evaluate) <= 0 or (
+    if any(type(n) is not int or n <= 0 for n in (train, evaluate)) or (
         available is not None and (not math.isfinite(available) or available <= 0)
     ):
-        raise ValueError("Use positive scenario counts and machine hours")
-    if RESERVE < 0.30 or H % K:
+        raise ValueError(
+            "Use positive integer episode counts and positive machine hours"
+        )
+    if RESERVE < 0.30 or K <= 0 or H % K:
         raise ValueError("Recheck reserve or count refreshes for this horizon")
+    path = ROOT / "results/performance/b_handoff_timing.json"
+    handoffs = handoff_costs(json.loads(path.read_text(encoding="utf-8")))
     runs = DRAFT["independent_runs_per_cell"]
     io = max(0, c["durable_s"] - c["fixed_s"], c["json_s"] - c["fixed_s"])
     steps = train * H
@@ -317,7 +377,9 @@ def forecast(c, train, evaluate, available=None):
                     scenario_train_steps_per_run=steps,
                     scenario_eval_steps_per_run=ev_steps,
                     model_refreshes_per_run=refreshes,
+                    **handoffs,
                     measured_env_s_per_ep=c["env_s"],
+                    measured_uncached_id4_s=c["oracle_s"],
                     measured_fixed_s_per_ep=c["fixed_s"],
                     measured_fixed_json_s_per_ep=c["json_s"],
                     measured_fixed_json_db_s_per_ep=c["durable_s"],
@@ -347,13 +409,27 @@ def forecast(c, train, evaluate, available=None):
                     estimated_wall_h_per_cell=hours,
                     reserve=RESERVE,
                     estimated_reserved_h_per_cell=hours * (1 + RESERVE),
-                    missing="A3 C3 production learners frozen evaluation pilot counts sustained capacity",
+                    missing="production learners, frozen evaluation, pilot counts, sustained capacity"
+                    + (", machine allocation" if available is None else ""),
                     status="uncertain",
                 )
             )
     total = math.fsum(r["estimated_reserved_h_per_cell"] for r in rows)
+    # Replace only the replan cost in each sensitivity scenario. The initial
+    # frozen plan is additional. These are diagnostic workloads on B's host.
+    total_plans = sum(
+        r["planned_runs"] * (r["model_refreshes_per_run"] + r["model_dealers"])
+        for r in rows
+    )
     for row in rows:
         row["estimated_matrix_h_including_reserve"] = total
+        row["estimated_matrix_h_before_reserve"] = total / (1 + RESERVE)
+        row["estimated_rerun_reserve_h"] = total * RESERVE / (1 + RESERVE)
+        for opponent in ("fixed", "uniform"):
+            delta = handoffs[f"measured_c3_mac_{opponent}_cached_s"] - c["plan_s"]
+            row[f"diagnostic_matrix_h_c3_{opponent}_with_reserve"] = total + (
+                total_plans * delta * (1 + RESERVE) / (3600 * c["effective_workers"])
+            )
         if total > min(96, available if available is not None else 96):
             row["status"] = "fail_scenario"
     return rows
@@ -381,6 +457,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if min(args.episodes, args.repeats) < 1:
         parser.error("Use positive measurement lengths")
+    if min(args.train, args.evaluate) < 1 or (
+        args.available_hours is not None
+        and (not math.isfinite(args.available_hours) or args.available_hours <= 0)
+    ):
+        parser.error("Scenario counts and available hours must be positive and finite")
     timing = measure(args.episodes, args.repeats)
     costs = components(timing)
     budget = forecast(costs, args.train, args.evaluate, args.available_hours)

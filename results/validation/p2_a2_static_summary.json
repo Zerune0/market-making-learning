@@ -1,0 +1,327 @@
+{
+  "task": "P2-A2 / issue #30",
+  "scope": "Static no-inventory diagnostic; not a dynamic equilibrium or learner experiment",
+  "source_revision": "c21a6fba45f488daf55aa0606f8f1c94606c7e9b",
+  "source_sha256": {
+    "src/qd2/benchmarks.py": "8c25dc75f0f21d9f7f097ba5288b04e6a7840c9b0d814aa4737c2d0f04de2850",
+    "scripts/static_benchmarks.py": "7fef047341c697e7ba388d667c8dd4f481cd954864fc4567ac15410e81a84402",
+    "src/qd2/env.py": "9b5dcecb236f477410f6c2981808fa5eeac97263aab4a1aed4c371064a0a8900",
+    "src/qd2/seeds.py": "db2c145469017f8188caeb0eb8b9cdd6f21b4a790a4fd522355e7af3640a906c",
+    "configs/base.json": "85d2dd3451bf611b12ef97d320a23128146546fd8b5eb6245eb71ddb3567d5ad",
+    "configs/debug.json": "9d371e46dc405ffb3d46ac7540aeca14d3b0e78600d1004a51656340008f83d0"
+  },
+  "command": [
+    "python",
+    "-S",
+    "scripts/static_benchmarks.py",
+    "--samples",
+    "10000",
+    "--seed",
+    "20261224",
+    "--source-revision",
+    "c21a6fba45f488daf55aa0606f8f1c94606c7e9b"
+  ],
+  "python": "3.13.5",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "elapsed_seconds": 13.566977042006329,
+  "samples_per_pair": 10000,
+  "total_simulator_trials": 120000,
+  "seed_namespace": "qd2-v1",
+  "master_seed": 20261224,
+  "fixed_pairs": [
+    [
+      0,
+      0
+    ],
+    [
+      4,
+      4
+    ],
+    [
+      8,
+      8
+    ],
+    [
+      0,
+      8
+    ],
+    [
+      8,
+      0
+    ],
+    [
+      2,
+      6
+    ]
+  ],
+  "sampling_rule": "Independent single-period MarketEnvironment episodes with four B-derived seeds per trial; no forced outcomes",
+  "uncertainty": "Marginal 95% Wilson frequency and approximate normal profit intervals; pass/fail uses bounded Bernstein with 0.01 family error budget across all metrics",
+  "family_size": 144,
+  "configurations": [
+    {
+      "benchmark_id": "406ee674ed0bf8fa669bfeeec1ff95941ff7614ca8a58544d058071f56effc67",
+      "config_path": "configs/base.json",
+      "source_config_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+      "mode": "static_no_inventory",
+      "settings": {
+        "benchmark": "static_no_inventory",
+        "version": "p2-a2-v1",
+        "units": "currency_per_dealer_per_period",
+        "outside_weight": 1,
+        "inventory_constraints": false,
+        "inventory_penalty": 0,
+        "inventory_carry": false,
+        "liquidation_cost": 0,
+        "price_exposure": false,
+        "discounting": false,
+        "offsets": [
+          1,
+          2,
+          3
+        ],
+        "arrival": 0.8,
+        "customer_buy": 0.5,
+        "intercept": 0,
+        "sensitivity": 1.0,
+        "fee": 0.05
+      },
+      "simulator_projection": {
+        "schema_version": 1,
+        "config_id": "p1-a3-base-v2-static-no-inventory",
+        "rules_version": "p1-a3-accounting-v1",
+        "execution_mode": "stochastic_candidate",
+        "status": "diagnostic_only",
+        "approved_for_integration": false,
+        "parameter_review": {
+          "scope": "P2-A2 static no-inventory diagnostic only",
+          "source_config_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82"
+        },
+        "public_config": {
+          "contract_version": "1.0.0-draft.1",
+          "approved_for_integration": false,
+          "offsets": [
+            1,
+            2,
+            3
+          ],
+          "offset_units": "currency_per_asset_unit",
+          "inventory_bounds": [
+            -2,
+            2
+          ],
+          "horizon": 1,
+          "gamma": 0.95,
+          "fee": 0.05,
+          "inventory_penalty": 0,
+          "liquidation_rule": "negative_cost_times_absolute_inventory",
+          "liquidation_cost": 0,
+          "mask_policy_version": "side-disable-nine-ids-draft.1"
+        },
+        "initial_state": {
+          "reference_price": 100,
+          "cash": {
+            "dealer_0": 0,
+            "dealer_1": 0
+          },
+          "inventories": {
+            "dealer_0": 0,
+            "dealer_1": 0
+          }
+        },
+        "simulator_private": {
+          "arrival_probability": 0.8,
+          "customer_buy_probability": 0.5,
+          "choice_model": "masked_mnl_with_outside_option",
+          "fill_intercept": 0,
+          "fill_sensitivity": 1.0,
+          "outside_weight": 1,
+          "price_increments": [
+            0
+          ],
+          "price_increment_probabilities": [
+            1
+          ],
+          "price_move_timing": "after_execution_before_reward",
+          "price_move_independent_of_order_event": true
+        }
+      },
+      "exact_simulator_check": {
+        "joint_actions_checked": 81,
+        "events_per_joint_action": 7,
+        "probability_max_abs_error": 5.551115123125783e-17,
+        "reward_max_abs_error": 2.886579864025407e-15,
+        "passed": true
+      },
+      "pure_nash": [
+        {
+          "action_0": 0,
+          "action_1": 0,
+          "profit_0": 0.16107558378898496,
+          "profit_1": 0.16107558378898496,
+          "joint_profit": 0.3221511675779699,
+          "best_response_ids_0": "0",
+          "best_response_ids_1": "0",
+          "max_unilateral_gain_0": 0.0,
+          "max_unilateral_gain_1": 0.0,
+          "pure_nash": true,
+          "joint_profit_maximum": false,
+          "absolute_tolerance": 1e-12
+        }
+      ],
+      "nash_status": "pure_nash_found",
+      "joint_profit_maxima": [
+        {
+          "action_0": 4,
+          "action_1": 4,
+          "profit_0": 0.1661508871139532,
+          "profit_1": 0.1661508871139532,
+          "joint_profit": 0.3323017742279064,
+          "best_response_ids_0": "0",
+          "best_response_ids_1": "0",
+          "max_unilateral_gain_0": 0.019842750887693023,
+          "max_unilateral_gain_1": 0.019842750887693023,
+          "pure_nash": false,
+          "joint_profit_maximum": true,
+          "absolute_tolerance": 1e-12
+        }
+      ],
+      "sampling_checks_passed": true
+    },
+    {
+      "benchmark_id": "6a16d3fbf31e9a0c3c9679fde190d176f6c531d7718dba2815976c55de1e72d1",
+      "config_path": "configs/debug.json",
+      "source_config_sha256": "5338aa50eb751e9fa1048273340d53736f95b437d9d93aab55fc32dc2bd3b46a",
+      "mode": "static_no_inventory",
+      "settings": {
+        "benchmark": "static_no_inventory",
+        "version": "p2-a2-v1",
+        "units": "currency_per_dealer_per_period",
+        "outside_weight": 1,
+        "inventory_constraints": false,
+        "inventory_penalty": 0,
+        "inventory_carry": false,
+        "liquidation_cost": 0,
+        "price_exposure": false,
+        "discounting": false,
+        "offsets": [
+          1,
+          2,
+          3
+        ],
+        "arrival": 0.8,
+        "customer_buy": 0.5,
+        "intercept": 0,
+        "sensitivity": 0.5,
+        "fee": 0.05
+      },
+      "simulator_projection": {
+        "schema_version": 1,
+        "config_id": "p1-a3-debug-v2-static-no-inventory",
+        "rules_version": "p1-a3-accounting-v1",
+        "execution_mode": "stochastic_candidate",
+        "status": "diagnostic_only",
+        "approved_for_integration": false,
+        "parameter_review": {
+          "scope": "P2-A2 static no-inventory diagnostic only",
+          "source_config_sha256": "5338aa50eb751e9fa1048273340d53736f95b437d9d93aab55fc32dc2bd3b46a"
+        },
+        "public_config": {
+          "contract_version": "1.0.0-draft.1",
+          "approved_for_integration": false,
+          "offsets": [
+            1,
+            2,
+            3
+          ],
+          "offset_units": "currency_per_asset_unit",
+          "inventory_bounds": [
+            -2,
+            2
+          ],
+          "horizon": 1,
+          "gamma": 0.95,
+          "fee": 0.05,
+          "inventory_penalty": 0,
+          "liquidation_rule": "negative_cost_times_absolute_inventory",
+          "liquidation_cost": 0,
+          "mask_policy_version": "side-disable-nine-ids-draft.1"
+        },
+        "initial_state": {
+          "reference_price": 100,
+          "cash": {
+            "dealer_0": 0,
+            "dealer_1": 0
+          },
+          "inventories": {
+            "dealer_0": 0,
+            "dealer_1": 0
+          }
+        },
+        "simulator_private": {
+          "arrival_probability": 0.8,
+          "customer_buy_probability": 0.5,
+          "choice_model": "masked_mnl_with_outside_option",
+          "fill_intercept": 0,
+          "fill_sensitivity": 0.5,
+          "outside_weight": 1,
+          "price_increments": [
+            0
+          ],
+          "price_increment_probabilities": [
+            1
+          ],
+          "price_move_timing": "after_execution_before_reward",
+          "price_move_independent_of_order_event": true
+        }
+      },
+      "exact_simulator_check": {
+        "joint_actions_checked": 81,
+        "events_per_joint_action": 7,
+        "probability_max_abs_error": 1.3877787807814457e-17,
+        "reward_max_abs_error": 2.886579864025407e-15,
+        "passed": true
+      },
+      "pure_nash": [
+        {
+          "action_0": 8,
+          "action_1": 8,
+          "profit_0": 0.3641026242372515,
+          "profit_1": 0.3641026242372515,
+          "joint_profit": 0.728205248474503,
+          "best_response_ids_0": "8",
+          "best_response_ids_1": "8",
+          "max_unilateral_gain_0": 0.0,
+          "max_unilateral_gain_1": 0.0,
+          "pure_nash": true,
+          "joint_profit_maximum": true,
+          "absolute_tolerance": 1e-12
+        }
+      ],
+      "nash_status": "pure_nash_found",
+      "joint_profit_maxima": [
+        {
+          "action_0": 8,
+          "action_1": 8,
+          "profit_0": 0.3641026242372515,
+          "profit_1": 0.3641026242372515,
+          "joint_profit": 0.728205248474503,
+          "best_response_ids_0": "8",
+          "best_response_ids_1": "8",
+          "max_unilateral_gain_0": 0.0,
+          "max_unilateral_gain_1": 0.0,
+          "pure_nash": true,
+          "joint_profit_maximum": true,
+          "absolute_tolerance": 1e-12
+        }
+      ],
+      "sampling_checks_passed": true
+    }
+  ],
+  "passed": true,
+  "artifacts": {
+    "static_payoffs.csv": "b904e7f275681633c9281832cb0420ecdf268420de22e5a58aa0e8987fff7202",
+    "equilibrium_candidates.csv": "ea7712dff36a18e5f66379f4ccfc3923a7910f1b10fa5badbd8182e5d9fd12c0",
+    "probability_checks.csv": "09669d14e1ecb704d66e037a0d0cafead04de0ebf0d14939ce683319bf0c5ab6",
+    "unilateral_deviations.csv": "9564feac5a23ce77e9fdf083aac862b9e5ce7bd3f3955ee4e47922927857eea1"
+  }
+}

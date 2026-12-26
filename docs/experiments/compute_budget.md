@@ -1,103 +1,150 @@
 # P2-B3 · preliminary compute budget
 
-**Uncertain as of 24 December 2026, Beijing.** The illustrative 180-run
-matrix costs **4.66 hours** on B's machine including 30% reserve. This
-does not establish feasibility by noon on 10 January. Actual machine hours
-and pilot budgets are unknown. The largest assumption is the number of
-training episodes. Serial analysis contributes 3.90 reserved hours in this
-short scenario. Among measured learning operations, replanning dominates
-refitting. The integrated learners, long-run checkpoint sizes and sustained
-throughput still need measurement.
+**Decision for A and C on 27 December 2026 (Beijing) — uncertain.** In the
+illustrative 180-run scenario, B's machine needs an estimated **3.59 hours**
+plus **1.08 hours for reruns**, or **4.67 hours total**. Serial analysis
+accounts for 3.90 hours including reserve. The largest uncertainty is the
+training length. Replanning is the most expensive measured reference
+operation per refresh. We still need integrated learner costs and confirmed
+machine allocations before assessing the 10 January deadline.
 
-## Reproduce the measurements
+[Issue #47](https://github.com/Zerune0/market-making-learning/issues/47) ·
+[Six-cell budget](../../results/performance/compute_budget_v0.csv) ·
+[B's measurements](../../results/performance/b_component_timing.csv) ·
+[A3 and C3 inputs](../../results/performance/b_handoff_timing.json)
+
+## Scope and reproduction
+
+The [draft](../../configs/experiment_draft.json) leaves both episode counts
+unset. The calculation assumes 1,000 training and 100 frozen evaluation
+episodes per run, each with 50 joint steps. Three pairings, two exploration
+levels and 30 independent seeds per cell give 180 runs. This diagnostic
+does not train the matrix or authorize a launch.
 
 ```sh
 python scripts/build_experiment_manifest.py --check
-python scripts/benchmark_b.py --output results/local_budget --episodes 10 --repeats 3 --train 1000 --evaluate 100
 python -m pytest -q tests/test_compute_budget.py
+python scripts/benchmark_b.py --output results/local_budget --episodes 25 --repeats 3 --train 1000 --evaluate 100
 ```
 
-The [component measurements](../../results/performance/b_component_timing.csv)
-and [six-cell forecast](../../results/performance/compute_budget_v0.csv)
-are a frozen v0 snapshot. The benchmark runs diagnostics only. The train and
-evaluate options scale costs without launching the matrix. Use a fresh output
-directory for later samples. Supply `--available-hours` only after confirming
-the machine allocation. A blank value means unknown.
+The tests reconstruct the archived CSV from the recorded measurements.
+The last command remeasures on the current host. Its timings will vary.
+The C3 sensitivity columns always refer to B's archived Mac measurements.
+Supply `--available-hours` only for a confirmed allocation on one machine.
 
-B used a MacBook Air with an Apple M4, 24 GB RAM, macOS 27.2.1 arm64,
-CPython 3.13.18 and the ten pinned dependencies. The timing rows record
-seed 20261224, source and input hashes. Pool job j uses seed 20261224 + j
-for j from 0 through 3. All workloads use the accepted 50-step base market.
-Numbers below are medians of three warmed measurements unless marked otherwise.
+## What B measured
 
-| Measured operation | Time | Scope |
+B used a MacBook Air with Apple M4, 24 GB RAM, macOS 27.2.1 arm64 and
+CPython 3.13.18. Each serial sample ran 25 complete base-market episodes
+after warmup. Values below are medians of three samples. Seed 20261224,
+source and configuration hashes are in the component CSV. The seed is held
+fixed across time trials to measure comparable work.
+
+| Measured operation | Time | Includes |
 | --- | ---: | --- |
-| A1 market only | 1.165 ms/episode | Reset, fixed actions and 50 joint steps |
-| B1 fixed pair | 6.670 ms/episode | Market, both policies, reconciliation and in-memory logs |
-| Fixed with JSONL | 7.332 ms/episode | Includes file close |
-| Fixed with JSONL and B2 journal | 9.624 ms/episode | Includes one SQLite commit per episode |
-| Two C reference planners | 14.333 ms/episode | Real feedback and JSONL, no learner checkpoint |
-| Reference refit | 0.216 ms/call | Includes sparse-data fallback attempts |
-| Reference replan | 1.388 ms/call | Vectorized table rebuild |
-| Other reference work | 8.12 µs/dealer step | Act and update excluding the two timed calls |
-| C1 known-model solve | 117.183 ms/solve | Fixed opponent ID 4, diagnostic only |
+| B's market loop | 1.176 ms/episode | Reset, seed generation and 50 fixed joint steps |
+| B1 fixed pair | 6.771 ms/episode | Market, both agents, reconciliation and in-memory logs |
+| Fixed with JSONL | 7.399 ms/episode | Serialization, file writes and close |
+| Fixed with JSONL and B2 journal | 9.985 ms/episode | One SQLite commit per episode |
+| Two reference planners | 14.704 ms/episode | Public feedback and JSONL, without learner checkpoint writes |
+| Reference refit | 0.225 ms/call | Includes sparse-data fallbacks |
+| Reference replan | 1.421 ms/call | Vectorized table rebuild |
+| Remaining model work | 8.251 µs/dealer step | Act and update excluding fit and plan |
+| Uncached ID 4 solve | 119.013 ms/solve | Separate known-model diagnostic |
 
-Each serial batch uses ten complete episodes. Model measurements use
-C's reference defaults, including estimated buy share. Each batch spans
-40 refreshes per component across both dealers. Peak process RSS observed
-across the benchmark was **51.38 MiB**. Integrated learners may require more memory. The largest fixed-agent JSONL plus database
-size per episode projects to about **37.77 GiB** for one matrix before retries.
-Growing learner snapshots, analysis files and backups need extra space.
+The two reference agents together performed 100 refits and 100 plans per
+sample. Six fits per sample used fallback. Peak process RSS was **52.41 MiB**
+across these workloads. The largest observed ratio of fixed-agent journal
+plus JSONL bytes to episodes projects to **36.14 GiB** before retries.
+Learner snapshots, analysis outputs and backups require additional capacity.
 
-For each pool, run the same four ten-episode jobs with one and two live
-processes. Exclude pool startup and warmup. Include dispatch, generation and
-file writes. Median wall-time ratios were **1.900** for journaled fixed
-policies and **2.030** for the two-reference workload. Bound the smaller
-ratio to [1, 2] for effective concurrency **1.900**. This short measurement
-cannot rule out throttling. One worker would cost about 5.35 reserved hours.
+With each of one and two live workers, the benchmark timed the same four
+25-episode jobs with seeds 20261224 through 20261227. Pool startup and
+warmup were excluded. Dispatch, computation and file writes were included.
+The single-worker to two-worker median wall-time ratio was **1.924** for
+journaled fixed policies and **1.937** for two reference planners. Use the
+smaller ratio, capped at two. Select a single worker if either workload
+slows down. One worker would take an estimated **5.38 reserved hours**.
+Sustained throughput still needs a longer pilot.
 
-## Formula and assumptions
+## Reconciliation with A and C
 
-The draft allocates 30 seeds per pairing and exploration level. Low and high
-share cost proxies. The 1,000 training and 100 frozen evaluation episodes
-are illustrative. The draft keeps both official counts unset. The model
-refits every 25 training periods and at episode end. At H = 50 the last
-period coincides with a scheduled refit. Count each boundary once and
-include the initial plan in the two plans per episode.
+The input snapshot contains verbatim CSV fields for H = 50 at the study
+bounds ±2. Each entry identifies its source commit, file path and SHA-256
+of the full original CSV. The snapshot keeps this estimate reproducible if
+a later timing run replaces a shared file.
 
-Let T and E be training and evaluation episode counts, m the number of
-model dealers, F the measured fixed episode cost, R and P the measured
-refit and replan costs and U the measured remaining model cost per step.
-Use seconds throughout. Let D be the larger of the two logged episode
-costs less F, floored at zero. The market is already included in F.
+- [A3 on A's M4](https://github.com/Zerune0/market-making-learning/blob/68cc79e489ec74a59c123d7078a05fbf3189b025/results/performance/environment_timing.csv)
+  measured three batches of 200 episodes. Median step time was 26.271 µs,
+  or 1.314 ms for 50 steps. The complete loop including reset and caller
+  checks took 1.391 ms/episode. B's loop has a different host and checks.
+  Both measurements are cross-checks. B's fixed runner already includes the market.
+- [C3 on Windows](https://github.com/Zerune0/market-making-learning/blob/68cc79e489ec74a59c123d7078a05fbf3189b025/results/performance/planner_timing.csv)
+  included both uncached comparisons at H = 50. The original source label
+  includes local changes. The [C3 review on B's Mac](https://github.com/Zerune0/market-making-learning/blob/9d515914e37148cdc234f8901aa4cd0004dc0e26/results/performance/planner_timing.csv)
+  separately verified all 30 cells. Use only the Mac results in B's two
+  alternative planning scenarios.
+
+| Measured C3 solve | Fixed ID 4 cached / uncached | Uniform cached / uncached |
+| --- | ---: | ---: |
+| C's Windows host | 38.615 / 502.715 ms | 172.179 / 3,599.134 ms |
+| B's Mac | 10.288 / 120.172 ms | 46.083 / 976.944 ms |
+
+The baseline uses C's vectorized reference agent, which consumes public
+feedback. The known-model oracle has private information. To show sensitivity
+to planning cost, replace only the replan time in the baseline with each
+cached Mac solve time. There are 180 model dealers across the matrix and
+2,001 plans per model dealer including frozen evaluation. The resulting
+totals with reserve are **5.27 hours** for ID 4 and **7.69 hours** for
+uniform play. These alternatives cannot bound the production learner's
+time-varying opponent model. Do not add the oracle costs to the baseline.
+
+## Cost calculation
+
+Let T and E be training and evaluation episodes per run, m the number of
+model dealers, F the measured fixed-pair time per episode, R and P the
+measured refit and replan times, and U the remaining model time per dealer
+step. D is the larger logged episode time minus F, floored at zero. Use
+unrounded seconds in the following formulas.
 
 - Training per run is T × F + 2Tm × (R + P) + 50T × [mU + (2 − m) × 0.000050].
-- Frozen evaluation per run is E × F + 100E × 0.000010 + mP. Allow one initial model plan and no fitting or learning.
+  The reference refits at steps 25 and 50. Count the terminal boundary once.
+  Each dealer plans initially and after each change before the next decision.
+- Frozen evaluation per run is E × F + 100E × 0.000010 + mP. This includes
+  one initial plan per model dealer. The evaluation makes no updates.
 - Logging per run is (T + E) × (D + 0.005).
-- Reserved hours per cell are 1.30 × [30 × (training + evaluation + logging) / effective concurrency + 1800] / 3600.
-- Sum six cell hours once. The matrix total, window and machine allocation columns repeat for context. Do not sum those columns.
+- Hours per cell before reserve are [30 × (training + evaluation + logging)
+  / effective concurrency + 1,800] / 3,600. Serial analysis is charged once
+  per cell. Multiply the sum over six cells by 1.30 for the reserved total.
+  Matrix totals, capacity and sensitivity columns repeat across rows.
 
-The 50 µs Q surcharge per dealer step, 10 µs frozen lookup, 5 ms extra
-snapshot allowance per episode and 1,800 s serial analysis per cell are
-**unmeasured assumptions**. Adding full learner costs on top of the fixed
-policies conservatively retains baseline agent overhead. The 30% reserve
-covers reruns and analysis time. It adds no independent observations.
+**Unmeasured allowances** are 50 µs per Q dealer step, 10 µs per frozen
+dealer lookup, 5 ms per episode for larger snapshots and 1,800 seconds of
+analysis per cell. Keeping baseline policy overhead while adding learning
+costs is conservative. The 30% reserve provides extra compute time.
 
-| Pairing | Estimated training s/run | Estimated evaluation s/run | Estimated logging s/run | Reserved hours per 30-run cell |
+| Pairing, each exploration level | Estimated training s/run | Evaluation s/run | Logging s/run | Reserved hours per 30 runs |
 | --- | ---: | ---: | ---: | ---: |
-| Q–Q | 11.670 | 0.767 | 8.750 | 0.771 |
-| Model–Q | 12.784 | 0.768 | 8.750 | 0.777 |
-| Model–Model | 13.898 | 0.770 | 8.750 | 0.784 |
+| Q–Q | 11.771 | 0.777 | 9.036 | 0.772 |
+| Model–Q | 12.975 | 0.778 | 9.036 | 0.778 |
+| Model–Model | 14.180 | 0.780 | 9.036 | 0.785 |
 
-## Decision and handoffs
+## Capacity and next measurements
 
-From noon on 6 January to noon on 10 January 2027 Beijing time, the maximum
-window is 96 hours. This leaves at most 73.85 hours before reserve. Assign
-only confirmed availability, compare the slowest machine finish and charge
-analysis once. A scenario over capacity fails. All other v0 cases remain
-uncertain.
+The window from noon on 6 January to noon on 10 January 2027 Beijing time
+has a ceiling of 96 hours, or 73.85 hours before adding the reserve.
+Confirmed machine hours are blank. No capacity from A or C is assumed.
+At 10,000 training and 1,000 evaluation episodes, the same assumptions
+would imply 11.60 reserved hours. At 100,000 and 10,000 they imply 80.90.
+A scenario exceeding the smaller of confirmed hours and the window fails.
+All other preliminary scenarios stay uncertain.
 
-1. Replace B's simulator cross-check with A's [#31](https://github.com/Zerune0/market-making-learning/issues/31) environment timing when released. Reconcile differences with the complete episode measurement to avoid counting the market twice.
-2. Compare C's [#63](https://github.com/Zerune0/market-making-learning/issues/63) cached and uncached timings with the reference refresh rate. The known-model diagnostic uses extra information and cannot price a trained agent by itself. Neither timing table was available on main on 24 December.
-3. At P4-B2, replace the assumed episode budgets and marginal costs with paired inventory pilot measurements for every cell. Include Q updates, fit failures, replanning, frozen evaluation, full checkpoint writes and restores, sustained memory, storage, analysis and effective concurrency.
-4. At the P5 restart, repeat on each approved machine using the actual manifest, restart overhead, free disk and confirmed hours. Reallocate balanced seeds and recompute the reserve before committing to the deadline.
+1. At [P4-B2](https://github.com/Zerune0/market-making-learning/issues/50),
+   replace episode assumptions and marginal costs with paired inventory
+   pilots in every cell. Measure Q updates, fits and failures, planning,
+   frozen evaluation, checkpoint writes and restores, memory, disk,
+   analysis and sustained concurrency.
+2. At the P5 restart, repeat on each approved machine with the actual
+   manifest, restart overhead, free space and confirmed availability.
+   Allocate balanced seeds, use the slowest finish, charge analysis once
+   and recompute the reserve before making a deadline commitment.
