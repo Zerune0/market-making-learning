@@ -1,5 +1,7 @@
 # Tabular Q-learning design — P1-B1 / Issue #12
 
+[Run the P3-B1 learner and inspect a checkpoint](../experiments/q_learning.md). The original P1-B1 design follows.
+
 Draft for review against [A2 §4](agent_api.md#4-actions-side-masks-and-aliases) and the B2 fixture. The shared interface and numerical parameters still require final approval.
 Sources: [Issue #12](https://github.com/Zerune0/market-making-learning/issues/12), [P1-A1 / #4](https://github.com/Zerune0/market-making-learning/issues/4), and repository README. The old partial `design/q_learning.md` is superseded by this file. This delivery specifies behavior and configuration; it does not implement a learner or add policy learning to the initial stub.
 
@@ -127,7 +129,7 @@ Save episode reward, marked profit, volume, spread and inventory-risk summaries 
 | Step 2: legal maximum, terminal zero, liquidation once, one entry | Section 3 | Written; A review pending |
 | Step 3: 2.85 and 1.5 | Section 3 independent calculations | Arithmetic verified locally |
 | Step 4: independent RNGs, legal exploration, ties, two intensities/init/ranges | Section 4; JSON learning/exploration/randomness | Proposals awaiting team approval |
-| Step 5: transition logs and visits, initial stub without learning | Sections 5–6; JSON modes/logging | Specified; no learner implemented |
+| Step 5: transition logs and visits, initial stub without learning | Sections 5–6; JSON modes/logging | Implemented in [P3-B1](../experiments/q_learning.md) with the original stub unchanged |
 | Required artifact paths | This file and configs/learner_draft.json | Local files delivered |
 | Acceptance: A can independently calculate updates | Section 3 | Examples supplied; no claim A has reviewed |
 | Acceptance: legal maximization, time and separate modes | Sections 1, 3–5 | Present; interface finalization pending |
