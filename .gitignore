@@ -283,3 +283,12 @@ results/performance/*
 !results/performance/b_component_timing.csv
 !results/performance/compute_budget_v0.csv
 !results/performance/b_handoff_timing.json
+
+# P3-B2 derived pilot tables and curves. Keep step logs and policies local.
+!results/pilots/
+results/pilots/*
+!results/pilots/q_pilot.json
+!results/pilots/q_fixed_opponent.csv
+!results/pilots/q_coverage.csv
+!results/pilots/q_visits.csv.gz
+!results/pilots/q_learning_curves.svg
