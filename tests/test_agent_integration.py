@@ -230,6 +230,21 @@ def test_true_law_is_seat_symmetric_so_one_oracle_serves_both_seats():
             assert values == pytest.approx(laws[1][key], abs=1e-12)
 
 
+def test_oracle_must_match_the_run_config_and_opponent():
+    last = check.scenario_config(BASE, SCENARIOS["last_step"], 1)
+    config = check.oracle_config(BASE, last)
+    oracle = Oracle(config, opponent=8)
+    check.check_oracle(oracle, config, 8)
+    with pytest.raises(ValueError, match="another opponent"):
+        check.check_oracle(oracle, config, 0)
+    with pytest.raises(ValueError, match="different configuration"):
+        check.check_oracle(oracle, BASE, 8)
+    changed = deepcopy(config)
+    changed["simulator_private"]["fill_sensitivity"] = 2.0
+    with pytest.raises(ValueError, match="different configuration"):
+        check.check_oracle(oracle, changed, 8)
+
+
 def test_cli_exports_raw_rows_and_separate_oracle_reference(tmp_path):
     out = tmp_path / "run"
     arguments = ["--agent", "qd2.agents.baselines:FixedAgent", "--output", str(out)]
@@ -249,6 +264,15 @@ def test_cli_exports_raw_rows_and_separate_oracle_reference(tmp_path):
     assert len(summary) == 24 and all("oracle" in s for s in summary)
     metadata = json.loads((out / "metadata.json").read_text())
     assert metadata["completed_cases"] == 12 and metadata["failures"] == []
+    solved = metadata["oracles"]
+    assert {(o["horizon"], o["opponent"]) for o in solved} == {
+        (h, opponent) for h in (1, 50) for opponent in (0, 8, "uniform")
+    }
+    # At the full horizon the oracle must be the one for the accepted base config.
+    assert all(
+        (o["config_sha256"] == metadata["base_config_sha256"]) == (o["horizon"] == 50)
+        for o in solved
+    )
     with pytest.raises(SystemExit):  # Never overwrite an earlier export.
         check.main(arguments)
 

@@ -3,13 +3,15 @@
 Issue: [P3-A1 / #7](https://github.com/Zerune0/market-making-learning/issues/7).
 Inputs: [P2-A3](https://github.com/Zerune0/market-making-learning/issues/31) simulator,
 [P2-B2](https://github.com/Zerune0/market-making-learning/issues/46) runner and
-[P2-C3](https://github.com/Zerune0/market-making-learning/issues/63) oracle, all at `68cc79e`.
+[P2-C3](https://github.com/Zerune0/market-making-learning/issues/63) oracle with its review
+fixes ([PR #102](https://github.com/Zerune0/market-making-learning/pull/102)), from main at
+`6e9bce1`.
 Files: [fixed_opponents.json](../../fixtures/fixed_opponents.json),
 [check_agent_integration.py](../../scripts/check_agent_integration.py) and
 [test_agent_integration.py](../../tests/test_agent_integration.py).
 
 **Status:** ready for B and C to run with their own learners. The Q-learner (P3-B1) and
-the integrated estimator (P3-C1, P3-C2) were not available for this check.
+the integrated estimator (P3-C1, P3-C2) were not merged when this check ran.
 
 ## Run your agent
 
@@ -30,7 +32,7 @@ directory is never overwritten.
 | `raw_transitions.jsonl` | B's runner rows plus scenario, opponent and learner seat. No oracle data |
 | `oracle_reference.jsonl` | For each learner decision: nine oracle values, optimal IDs and action gap |
 | `summary.jsonl` | Episode metrics, oracle start value and discounted action gap |
-| `metadata.json` | Agent, revision, hashes, failures and every field the agent received |
+| `metadata.json` | Agent, revision, hashes, failures, every field the agent received and each oracle's version, config hash and opponent |
 
 **Agent requirement not listed in A2:** B's runner reads `agent.last_exploration` after
 each `act`. It must be a bool. C's reference `PlannerAgent` does not set it, so it needs
@@ -108,7 +110,7 @@ Two points to keep in mind when comparing learners:
 
 ## Results
 
-Run on 2026-12-26 with Python 3.13 on macOS (Apple silicon).
+Rerun on 2026-12-27 against the updated P2-C3 with Python 3.13 on macOS (Apple silicon).
 
 | Agent | Cases | Result |
 | --- | --- | --- |
@@ -127,6 +129,10 @@ and +0.037, all within one standard error (about 0.06).
 
 - The oracle knows the true law and the opponent's fixed policy, so it is an
   extra-information diagnostic and not a competitor.
+- P2-C3 leaves matching the oracle to the run to its caller. The script compares the full
+  config hash and the opponent for every run and stops on a mismatch. The oracle covers all
+  states, so it is solved on the base config with only the horizon changed. At H = 50 its
+  `config_sha256` is the accepted base config's hash.
 - `action_gap` is the oracle value of the state minus the oracle value of the chosen
   action. It is zero for any optimal ID, including boundary aliases.
 - One episode's return is noisy and can exceed `start_value`. Do not use one episode as a

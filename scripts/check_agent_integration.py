@@ -327,6 +327,24 @@ def run_case(
     return rows, summaries, audited.seen
 
 
+def oracle_config(base, config):
+    """The run's rules and true law without its starting state or labels.
+
+    The oracle covers every state, so scenarios with equal rules share one solve.
+    """
+    return {**base, **{k: config[k] for k in ("public_config", "simulator_private")}}
+
+
+def check_oracle(oracle, config, opponent):
+    """P2-C3 leaves matching the config and opponent to the caller."""
+    solved = oracle.metadata()
+    _require(
+        solved["config_sha256"] == fingerprint(config),
+        "Oracle was solved for a different configuration",
+    )
+    _require(solved["opponent"] == opponent, "Oracle was solved for another opponent")
+
+
 def oracle_reference(rows, oracle):
     """Best-response values for the learner's visited states, after the run."""
     records = []
@@ -448,10 +466,12 @@ def main(argv=None):
     for total in summaries:
         scenario, name = scenarios[total["scenario"]], total["opponent"]
         key = (scenario["initial_state"]["time_remaining"], name)
+        seat = DEALERS.index(total["learner_id"])
+        config = oracle_config(base, scenario_config(base, scenario, seat))
+        opponent = fixture["opponents"][name]["oracle_opponent"]
         if key not in oracles:
-            config = scenario_config(base, scenario, 0)
-            opponent = fixture["opponents"][name]["oracle_opponent"]
             oracles[key] = Oracle(config, opponent=opponent)
+        check_oracle(oracles[key], config, opponent)
         rows = episodes[tuple(total[k] for k in case)]
         records = oracle_reference(rows, oracles[key])
         gamma = base["public_config"]["gamma"]
@@ -483,6 +503,7 @@ def main(argv=None):
         "failures": failures,
         "fields_received": {k: sorted(v) for k, v in sorted(seen.items())},
         "oracle_label": Oracle.label,
+        "oracles": [oracle.metadata() for oracle in oracles.values()],
     }
     (output / "metadata.json").write_text(
         json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
