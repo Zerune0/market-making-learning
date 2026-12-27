@@ -278,3 +278,8 @@ results/performance/*
 # P2-C3 planner timing evidence
 !results/performance/planner_timing.csv
 !results/performance/planner_timing_summary.md
+
+# P2-B3 measured components and initial forecast
+!results/performance/b_component_timing.csv
+!results/performance/compute_budget_v0.csv
+!results/performance/b_handoff_timing.json

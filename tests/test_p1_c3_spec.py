@@ -125,7 +125,7 @@ def test_schema_defaults_match_reference_agent():
 
 
 def test_experiment_and_planner_drafts_agree():
-    """Only the unapproved B3 draft may still use a fixed customer side share."""
+    """Keep the budget and the C reference on the same estimator defaults."""
     experiment = json.loads((ROOT / "configs/experiment_draft.json").read_text())
     reference = experiment["model_reference"]
     est, opp = SCHEMA["estimator"], SCHEMA["opponent_model"]
@@ -149,12 +149,6 @@ def test_experiment_and_planner_drafts_agree():
         "kappa": opp["kappa"],
         "zeta": opp["zeta"],
     }
-    if reference["estimate_side_share"] is not True:
-        assert reference["estimate_side_share"] is False
-        assert experiment["status"] == "draft_not_runnable"
-        assert experiment["approved_for_integration"] is False
-        assert SCHEMA["approved_for_integration"] is False
-        expected["estimate_side_share"] = False
     assert reference == expected
 
 
