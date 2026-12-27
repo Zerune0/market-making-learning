@@ -1,0 +1,440 @@
+{
+  "fixture_version": "p3-a1-fixed-opponents-v1",
+  "task": "P3-A1",
+  "contract_version": "1.0.0-draft.1",
+  "base_config": "configs/base.json",
+  "scope": "Integration diagnostics only. Scenario configs keep the accepted base law and change only starting inventories and, in last_step, the horizon. They are not experimental settings.",
+  "action_encoding": "action_id = 3 * bid_index + ask_index; offsets [1, 2, 3]",
+  "boundary_rule": "Opponents submit the same IDs at every inventory. The environment disables the bid at +2 and the ask at -2, so a disabled side has no price and cannot trade. An empty boundary_offsets list means that side is disabled.",
+  "seed_rule": "Training mode, episode 0: seed_bundle(master_seed, run_id, \"training\", \"environment\", episode=0). Both saved first events hold for all 81 joint actions.",
+  "opponents": {
+    "fixed_narrow": {
+      "description": "Always 1/1.",
+      "policy": "FixedAgent",
+      "arguments": {
+        "preferred_action": 0
+      },
+      "action_ids": [
+        0
+      ],
+      "oracle_opponent": 0,
+      "boundary_offsets": {
+        "+2": {
+          "bid": [],
+          "ask": [
+            1
+          ]
+        },
+        "-2": {
+          "bid": [
+            1
+          ],
+          "ask": []
+        }
+      }
+    },
+    "fixed_wide": {
+      "description": "Always 3/3.",
+      "policy": "FixedAgent",
+      "arguments": {
+        "preferred_action": 8
+      },
+      "action_ids": [
+        8
+      ],
+      "oracle_opponent": 8,
+      "boundary_offsets": {
+        "+2": {
+          "bid": [],
+          "ask": [
+            3
+          ]
+        },
+        "-2": {
+          "bid": [
+            3
+          ],
+          "ask": []
+        }
+      }
+    },
+    "random_legal": {
+      "description": "Uniform over the nine legal IDs, so each enabled boundary quote has probability 1/3.",
+      "policy": "RandomLegalAgent",
+      "arguments": {},
+      "action_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "oracle_opponent": "uniform",
+      "boundary_offsets": {
+        "+2": {
+          "bid": [],
+          "ask": [
+            1,
+            2,
+            3
+          ]
+        },
+        "-2": {
+          "bid": [
+            1,
+            2,
+            3
+          ],
+          "ask": []
+        }
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "id": "neutral",
+      "description": "Both dealers flat; both sides enabled.",
+      "run_id": "p3a1-neutral",
+      "master_seed": 20261226,
+      "initial_state": {
+        "reference_price": 100,
+        "learner_inventory": 0,
+        "opponent_inventory": 0,
+        "time_remaining": 50
+      },
+      "expected": {
+        "learner_side_mask": {
+          "bid": true,
+          "ask": true
+        },
+        "opponent_side_mask": {
+          "bid": true,
+          "ask": true
+        },
+        "legal_action_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "first_event": null
+      }
+    },
+    {
+      "id": "both_at_upper_limit",
+      "description": "Both dealers at +2: bids disabled, so a customer sell can only be rejected.",
+      "run_id": "p3a1-both_at_upper_limit",
+      "master_seed": 20261226,
+      "initial_state": {
+        "reference_price": 100,
+        "learner_inventory": 2,
+        "opponent_inventory": 2,
+        "time_remaining": 50
+      },
+      "expected": {
+        "learner_side_mask": {
+          "bid": false,
+          "ask": true
+        },
+        "opponent_side_mask": {
+          "bid": false,
+          "ask": true
+        },
+        "legal_action_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "first_event": null
+      }
+    },
+    {
+      "id": "both_at_lower_limit",
+      "description": "Both dealers at -2: asks disabled, so a customer buy can only be rejected.",
+      "run_id": "p3a1-both_at_lower_limit",
+      "master_seed": 20261226,
+      "initial_state": {
+        "reference_price": 100,
+        "learner_inventory": -2,
+        "opponent_inventory": -2,
+        "time_remaining": 50
+      },
+      "expected": {
+        "learner_side_mask": {
+          "bid": true,
+          "ask": false
+        },
+        "opponent_side_mask": {
+          "bid": true,
+          "ask": false
+        },
+        "legal_action_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "first_event": null
+      }
+    },
+    {
+      "id": "opposite_limits",
+      "description": "Learner at +2 and opponent at -2: one dealer is available on each customer side.",
+      "run_id": "p3a1-opposite_limits",
+      "master_seed": 20261226,
+      "initial_state": {
+        "reference_price": 100,
+        "learner_inventory": 2,
+        "opponent_inventory": -2,
+        "time_remaining": 50
+      },
+      "expected": {
+        "learner_side_mask": {
+          "bid": false,
+          "ask": true
+        },
+        "opponent_side_mask": {
+          "bid": true,
+          "ask": false
+        },
+        "legal_action_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "first_event": null
+      }
+    },
+    {
+      "id": "last_step",
+      "description": "One decision left with open inventory. Liquidation is charged once and there is no next action.",
+      "run_id": "p3a1-last_step",
+      "master_seed": 20261226,
+      "initial_state": {
+        "reference_price": 100,
+        "learner_inventory": 1,
+        "opponent_inventory": -1,
+        "time_remaining": 1
+      },
+      "expected": {
+        "learner_side_mask": {
+          "bid": true,
+          "ask": true
+        },
+        "opponent_side_mask": {
+          "bid": true,
+          "ask": true
+        },
+        "legal_action_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "first_event": null
+      }
+    },
+    {
+      "id": "no_arrival",
+      "description": "No customer arrives in the first period, whatever the two dealers quote.",
+      "run_id": "p3a1-no_arrival",
+      "master_seed": 20261226,
+      "initial_state": {
+        "reference_price": 100,
+        "learner_inventory": 0,
+        "opponent_inventory": 0,
+        "time_remaining": 50
+      },
+      "expected": {
+        "learner_side_mask": {
+          "bid": true,
+          "ask": true
+        },
+        "opponent_side_mask": {
+          "bid": true,
+          "ask": true
+        },
+        "legal_action_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "first_event": {
+          "opportunity_occurred": false,
+          "order_side": null,
+          "outcome": null
+        }
+      }
+    },
+    {
+      "id": "outside_rejection",
+      "description": "A customer arrives in the first period and rejects both dealers, whatever they quote.",
+      "run_id": "p3a1-outside_rejection",
+      "master_seed": 20261226,
+      "initial_state": {
+        "reference_price": 100,
+        "learner_inventory": 0,
+        "opponent_inventory": 0,
+        "time_remaining": 50
+      },
+      "expected": {
+        "learner_side_mask": {
+          "bid": true,
+          "ask": true
+        },
+        "opponent_side_mask": {
+          "bid": true,
+          "ask": true
+        },
+        "legal_action_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "first_event": {
+          "opportunity_occurred": true,
+          "order_side": "sell",
+          "outcome": "no_trade"
+        }
+      }
+    }
+  ],
+  "learner_packets": {
+    "public_config": [
+      "approved_for_integration",
+      "contract_version",
+      "fee",
+      "gamma",
+      "horizon",
+      "inventory_bounds",
+      "inventory_penalty",
+      "liquidation_cost",
+      "liquidation_rule",
+      "mask_policy_version",
+      "offset_units",
+      "offsets"
+    ],
+    "seed_bundle": [
+      "exploration_gate",
+      "exploratory_action",
+      "greedy_tie_break"
+    ],
+    "observation": [
+      "dealer_id",
+      "q_self_inventory",
+      "q_opponent_inventory",
+      "time_remaining",
+      "reference_price",
+      "side_mask",
+      "side_mask.bid",
+      "side_mask.ask",
+      "legal_action_ids"
+    ],
+    "result": [
+      "observations",
+      "rewards",
+      "terminal",
+      "truncated",
+      "termination_reason",
+      "feedback",
+      "observations.dealer_0",
+      "observations.dealer_0.dealer_id",
+      "observations.dealer_0.q_self_inventory",
+      "observations.dealer_0.q_opponent_inventory",
+      "observations.dealer_0.time_remaining",
+      "observations.dealer_0.reference_price",
+      "observations.dealer_0.side_mask",
+      "observations.dealer_0.side_mask.bid",
+      "observations.dealer_0.side_mask.ask",
+      "observations.dealer_0.legal_action_ids",
+      "rewards.dealer_0",
+      "observations.dealer_1",
+      "observations.dealer_1.dealer_id",
+      "observations.dealer_1.q_self_inventory",
+      "observations.dealer_1.q_opponent_inventory",
+      "observations.dealer_1.time_remaining",
+      "observations.dealer_1.reference_price",
+      "observations.dealer_1.side_mask",
+      "observations.dealer_1.side_mask.bid",
+      "observations.dealer_1.side_mask.ask",
+      "observations.dealer_1.legal_action_ids",
+      "rewards.dealer_1",
+      "feedback.step_t",
+      "feedback.shared_state",
+      "feedback.shared_state.inventories",
+      "feedback.shared_state.time_remaining",
+      "feedback.shared_state.reference_price",
+      "feedback.joint_action",
+      "feedback.action_masks",
+      "feedback.realized_quotes",
+      "feedback.opportunity_occurred",
+      "feedback.order_side",
+      "feedback.outcome",
+      "feedback.execution_price",
+      "feedback.quantity",
+      "feedback.shared_state.inventories.dealer_0",
+      "feedback.joint_action.dealer_0",
+      "feedback.action_masks.dealer_0",
+      "feedback.action_masks.dealer_0.bid",
+      "feedback.action_masks.dealer_0.ask",
+      "feedback.realized_quotes.dealer_0",
+      "feedback.realized_quotes.dealer_0.bid_offset",
+      "feedback.realized_quotes.dealer_0.ask_offset",
+      "feedback.realized_quotes.dealer_0.bid_price",
+      "feedback.realized_quotes.dealer_0.ask_price",
+      "feedback.shared_state.inventories.dealer_1",
+      "feedback.joint_action.dealer_1",
+      "feedback.action_masks.dealer_1",
+      "feedback.action_masks.dealer_1.bid",
+      "feedback.action_masks.dealer_1.ask",
+      "feedback.realized_quotes.dealer_1",
+      "feedback.realized_quotes.dealer_1.bid_offset",
+      "feedback.realized_quotes.dealer_1.ask_offset",
+      "feedback.realized_quotes.dealer_1.bid_price",
+      "feedback.realized_quotes.dealer_1.ask_price"
+    ]
+  }
+}
