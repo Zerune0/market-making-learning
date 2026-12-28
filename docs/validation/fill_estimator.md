@@ -60,9 +60,15 @@ Records are kept in `history`. Predictions always use `theta_used`, so they are 
 - counts: non-negative integers, buys ≤ arrivals ≤ periods, forced arrivals ≤ arrivals, decisions = periods
 - cells: offsets on the grid, a valid winner position, positive counts, no duplicates, and a total equal to arrivals − forced arrivals
 - θ and last accepted θ: two finite numbers each, with θ either the prior or inside the bounds and the last accepted θ inside the bounds
-- status and history reasons
+- each refit’s decision, cumulative observations, active offsets, solver diagnostics, probabilities, reason and fallback choice
+- the latest status against the last record, or the initial prior status before any refit
+- the current and last accepted parameters against the sequence of fit decisions
 
 An incompatible checkpoint raises `ValueError` and leaves the current estimator exactly as it was.
+
+**Diagnostics.** `diagnostics()` reports the current choice count (`n_fit_obs`, also available as `choice_observations`) and the sorted `distinct_active_offsets`. The most recent fit determines `fit_reason` (also available as `reason`), `fallback_active` and `fallback_rung`. Before any refit the reason is `no_fit_yet`.
+
+The `fallback_rung_counts` object counts refit calls by outcome. Key `"0"` counts accepted fits, `"2"` counts uses of the previous accepted fit and `"3"` counts uses of the prior. Initialization and prediction do not increment the counts. Restore reconstructs them from the validated history so existing v1 checkpoints need no migration.
 
 **Outputs:**
 - `predict_choice(side, own, rival)` gives P(own fills, rival fills, no trade | arrival)
@@ -99,15 +105,17 @@ The fit beats both baselines and comes within 0.0012 of the truth. Its largest c
 
 This uses B's runner on A's simulator (base config, 40 episodes × 50 periods). The estimator plays `dealer_0` and reads each log row's `feedback`. The true law (α 0, β 1) is read **only by the demo script, to score predictions**.
 
-| Learner vs opponent (P3-A1) | Distinct offsets | Status | θ used (α, β) | Max choice error vs true law |
-| --- | --- | --- | --- | --- |
-| random legal vs fixed narrow | 1, 2, 3 | accepted | (0.120, 1.111) | 0.017 |
-| random legal vs fixed wide | 1, 2, 3 | accepted | (−0.063, 1.033) | 0.023 |
-| random legal vs random legal | 1, 2, 3 | accepted | (−0.045, 0.950) | 0.009 |
-| fixed mid (id 4) vs fixed narrow | 1, 2 | accepted | (−0.189, 0.886) | 0.018 |
-| fixed mid vs fixed mid | 2 | fallback (`one_active_offset`) | prior (0, 0.347) | 0.324 |
+The grid maximum covers every legal single offset and pair of active offsets. The observed maximum covers only active quotes that entered the likelihood in that run. Both columns report the largest absolute probability error over dealer fills and the outside option, using the final parameters.
 
-All runs had 80 refits, $\hat p$ ≈ 0.78–0.80 and $\hat\rho$ ≈ 0.49–0.51 (true 0.8 and 0.5). Variation in the **rival's** offsets alone identifies the slope (fixed mid vs fixed narrow), because the likelihood uses both dealers' quotes.
+| Learner vs opponent (P3-A1) | Distinct offsets | Status | θ used (α, β) | Grid max | Observed max |
+| --- | --- | --- | --- | --- | --- |
+| random legal vs fixed narrow | 1, 2, 3 | accepted | (0.120, 1.111) | 0.017 | 0.010 |
+| random legal vs fixed wide | 1, 2, 3 | accepted | (−0.063, 1.033) | 0.023 | 0.021 |
+| random legal vs random legal | 1, 2, 3 | accepted | (−0.045, 0.950) | 0.009 | 0.009 |
+| fixed mid (id 4) vs fixed narrow | 1, 2 | accepted | (−0.189, 0.886) | 0.018 | 0.014 |
+| fixed mid vs fixed mid | 2 | fallback (`one_active_offset`) | prior (0, 0.347) | 0.324 | 0.287 |
+
+All runs had 80 refits, $\hat p$ ≈ 0.78–0.80 and $\hat\rho$ ≈ 0.49–0.51 (true 0.8 and 0.5). In fixed mid vs fixed narrow both policies are fixed. Their active offsets differ across dealers (2 and 1). When both compete, the log ratio of their fill probabilities is $-\beta(2-1)$, so the slope can be identified even though neither policy varies its preferred quote over time.
 
 ### D. Failure cases
 
@@ -135,7 +143,9 @@ Tests also reject a wrong schema, a non-strict-JSON checkpoint, θ of the wrong 
 
 ## 5. Known limitation (for P3-C2)
 
-At rung 3 the estimator keeps the whole prior. In C's fixed mid vs fixed mid run this gives a choice error of 0.32 even at the quotes actually used: the prior predicts 0.25 / 0.25 / 0.50 at offsets (2, 2), against a true 0.11 / 0.11 / 0.78. With a single offset, the data still identify $\alpha - 2\beta$. Fitting α with β fixed at the prior would match the observed fill rate without claiming a slope. That changes the reviewed fallback ladder (P1-C3 §9), so it is proposed for P3-C2 review rather than implemented here.
+In fixed mid vs fixed mid, all 80 refits use the prior (rung 3). At the observed pair (2, 2), the prior assigns 0.25 / 0.25 / 0.50 to the two dealers and the outside option. The true probabilities are 0.106507 / 0.106507 / 0.786986. The largest observed error is **0.286986** on the outside option. The full-grid maximum of **0.323657** occurs at (3, 3), which this matchup never quotes.
+
+With a single offset, the data still identify $\alpha - 2\beta$. Fitting α with β fixed at the prior would match the observed fill rate without claiming a slope. That changes the reviewed fallback ladder (P1-C3 §9), so it is proposed for P3-C2 review rather than implemented here.
 
 ## 6. For A
 
@@ -150,4 +160,4 @@ The estimator is runnable now. A can drop it into `scripts/check_agent_integrati
 | `restore()` could overwrite identity and settings | Full validation before any change; incompatible checkpoints rejected |
 | Missing regression tests | 20 new tests: solver exception (both rungs), non-finite fit, strict-JSON round trip after failed fits, 15 incompatible checkpoints (5 changed settings including another dealer, 10 tampered fields), a non-strict-JSON checkpoint, and the saved robustness evidence. Every rejection test confirms the original state is preserved |
 
-The fitted results in §4 A–D did not change: the regenerated evidence matches the previous run for every field of parts A–D.
+The second review added checks for incomplete and inconsistent fit records, including failed restores into an estimator with existing observations. Continuation tests cover all three rungs and verify identical counts after a strict JSON round trip. Section 4C now reports both error measures and the evidence includes per-rung counts. Existing fitted values and grid scores are unchanged.

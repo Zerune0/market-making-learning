@@ -405,3 +405,103 @@ def test_saved_robustness_evidence():
     assert e["non_finite_fit"]["snapshot_strict_json_round_trip"] is True
     for r in e["incompatible_restores"].values():
         assert r["rejected"] and r["target_unchanged"]
+
+
+def test_restore_rejects_incomplete_or_inconsistent_fit_records_atomically():
+    source = FillEstimator(PUBLIC)
+    for packet_ in demo.synthetic_stream(100, 123):
+        source.observe(packet_)
+    saved = strict(source.snapshot())
+    assert saved["status"]["reason"] == "accepted"
+    target = FillEstimator(PUBLIC)
+    for packet_ in demo.synthetic_stream(63, 98):
+        target.observe(packet_)
+    before, diagnostics = target.snapshot(), target.diagnostics()
+
+    def reject(state):
+        with pytest.raises(ValueError):
+            target.restore(state)
+        assert target.snapshot() == before
+        assert target.diagnostics() == diagnostics
+
+    reject({**saved, "status": {"reason": "accepted"}})
+    reject({**saved, "status": saved["history"][0]})
+    reject({**saved, "history": []})
+    reject({**saved, "last_accepted": None})
+    reject({**saved, "theta": [0.0, 1.0]})
+    reject({**saved, "theta": [True, True]})
+    bad = strict(saved)
+    bad["history"][0] = {"reason": bad["history"][0]["reason"]}
+    reject(bad)
+    # Matching the two copies alone must not bypass the record validation.
+    for field in saved["status"]:
+        bad = strict(saved)
+        del bad["status"][field]
+        del bad["history"][-1][field]
+        reject(bad)
+    for field, value in (
+        ("decision", 101),
+        ("n_fit_obs", -1),
+        ("distinct_active_offsets", [7]),
+        ("solver_run", False),
+        ("p_buy", 1.1),
+        ("status", "fallback"),
+        ("fallback_rung", 3),
+        ("reason", "non_finite"),
+        ("theta_used", [0.0, 1.0]),
+    ):
+        bad = strict(saved)
+        bad["status"][field] = bad["history"][-1][field] = value
+        reject(bad)
+
+
+def test_rung_counts_survive_restore_and_continuation(monkeypatch):
+    import numpy as np
+
+    a = FillEstimator(PUBLIC, K_fit=1000)
+    fresh = a.diagnostics()
+    assert fresh["fit_reason"] == "no_fit_yet"
+    assert fresh["distinct_active_offsets"] == []
+    assert fresh["fallback_rung_counts"] == {"0": 0, "2": 0, "3": 0}
+    a.restore(strict(a.snapshot()))
+    a.refit()  # too few observations
+    for packet_ in demo.synthetic_stream(100, 123):
+        a.observe(packet_)
+    assert a.refit()["reason"] == "accepted"
+
+    def singular(*args):
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    with monkeypatch.context() as m:
+        m.setattr(np.linalg, "solve", singular)
+        a.refit()
+    d = a.diagnostics()
+    assert d["fit_reason"] == d["reason"] == "solver_error"
+    assert d["fallback_active"] and d["fallback_rung"] == 2
+    assert d["distinct_active_offsets"] == [1, 2, 3]
+    assert d["n_fit_obs"] == a.status["n_fit_obs"]
+    assert d["fallback_rung_counts"] == {"0": 1, "2": 1, "3": 1}
+    d["fallback_rung_counts"]["0"] = 99
+    b = FillEstimator(PUBLIC, K_fit=1000)
+    b.restore(strict(a.snapshot()))
+    assert b.diagnostics() == a.diagnostics()
+    for packet_ in demo.synthetic_stream(50, 81):
+        a.observe(packet_)
+        b.observe(packet_)
+    assert a.refit() == b.refit()
+    assert a.snapshot() == b.snapshot()
+    assert a.diagnostics() == b.diagnostics()
+    assert b.diagnostics()["fallback_rung_counts"] == {"0": 2, "2": 1, "3": 1}
+
+
+def test_runner_evidence_separates_grid_and_observed_errors():
+    runs = SAVED["C_runner_logs_fixed_opponents"]["matchups"]
+    for run in runs.values():
+        assert sum(run["fallback_rung_counts"].values()) == run["refits"]
+    mid = runs["fixed_mid_vs_fixed_mid"]
+    # At (2, 2) the largest gap is the outside option. The grid maximum is at (3, 3).
+    observed = 1 / (1 + 2 * math.exp(-2)) - 0.5
+    grid = 1 / (1 + 2 * math.exp(-3)) - 1 / (1 + 2 * 2**-1.5)
+    assert mid["diagnostic_max_abs_choice_error_observed"] == round(observed, 6)
+    assert mid["diagnostic_max_abs_choice_error_vs_true_law"] == round(grid, 6)
+    assert mid["fallback_rung_counts"] == {"0": 0, "2": 0, "3": 80}

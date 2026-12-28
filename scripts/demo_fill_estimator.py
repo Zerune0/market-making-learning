@@ -1,6 +1,6 @@
 """P3-C1 demonstration of the online fill estimator (src/qd2/models/fill.py).
 
-Four parts, all written to results/validation/fill_estimator_demo.json:
+Five parts, all written to results/validation/fill_estimator_demo.json:
 
 A. Informative synthetic data. A2-format packets drawn from a *synthetic* law
    (alpha 0.3, beta 0.8, chosen here, not the simulator's) with random legal
@@ -41,13 +41,8 @@ SEED = 20261227
 BASE = json.loads((ROOT / "configs/base.json").read_text(encoding="utf-8"))
 PUBLIC = BASE["public_config"]
 OFFSETS = PUBLIC["offsets"]
-QUOTE_PAIRS = [  # (side, own offset, own on, rival offset, rival on) scoring grid
-    (side, a, True, b, rb)
-    for side in ("buy",)
-    for a in OFFSETS
-    for b in OFFSETS
-    for rb in (True, False)
-]
+# One or two active dealers. Side and dealer labels do not affect the maximum.
+QUOTE_GRID = [(a,) for a in OFFSETS] + [(a, b) for a in OFFSETS for b in OFFSETS]
 
 
 def r6(x):
@@ -111,11 +106,12 @@ def fit_stream(packets, **kwargs):
     return est
 
 
-def max_choice_error(theta, alpha, beta):
+def max_choice_error(theta, alpha, beta, quotes=QUOTE_GRID):
     worst = 0.0
-    for _, a, a_on, b, b_on in QUOTE_PAIRS:
-        fitted = choice_probabilities(theta, (a, b), (a_on, b_on))
-        truth = choice_probabilities((alpha, beta), (a, b), (a_on, b_on))
+    for offsets in quotes:
+        enabled = [True] * len(offsets)
+        fitted = choice_probabilities(theta, offsets, enabled)
+        truth = choice_probabilities((alpha, beta), offsets, enabled)
         worst = max(worst, max(abs(x - y) for x, y in zip(fitted, truth)))
     return worst
 
@@ -228,19 +224,27 @@ def part_c(episodes=40):
             for row in rows:
                 refits += est.observe(row["feedback"], row["terminal"]) is not None
         s = est.status
+        diagnostics = est.diagnostics()
+        observed = {ds for ds, _, _ in est.fit_cells()}
         out[name] = {
             "periods": est.n_periods,
             "refits": refits,
-            "choice_observations": s["n_fit_obs"],
-            "distinct_active_offsets": s["distinct_active_offsets"],
+            "fallback_rung_counts": diagnostics["fallback_rung_counts"],
+            "choice_observations": diagnostics["n_fit_obs"],
+            "distinct_active_offsets": diagnostics["distinct_active_offsets"],
             "status": s["status"],
-            "reason": s["reason"],
+            "reason": diagnostics["fit_reason"],
             "theta_used": [r6(x) for x in est.theta],
             "approx_se": [r6(x) for x in s.get("approx_se", [])] or None,
             "p_arrival_hat": r6(est.p_arrival),
             "p_buy_hat": r6(est.p_buy),
             "diagnostic_max_abs_choice_error_vs_true_law": r6(
                 max_choice_error(est.theta, t_alpha, t_beta)
+            ),
+            "diagnostic_max_abs_choice_error_observed": (
+                r6(max_choice_error(est.theta, t_alpha, t_beta, observed))
+                if observed
+                else None
             ),
         }
     return {
@@ -414,7 +418,8 @@ def main(argv=None):
     for name, m in result["C_runner_logs_fixed_opponents"]["matchups"].items():
         print(
             f"C: {name:<30} {m['status']:<9} {m['reason']:<20} theta {m['theta_used']}"
-            f" max choice error {m['diagnostic_max_abs_choice_error_vs_true_law']}"
+            f" grid max {m['diagnostic_max_abs_choice_error_vs_true_law']}"
+            f" observed max {m['diagnostic_max_abs_choice_error_observed']}"
         )
     for d in result["D_failure_cases"]:
         print(f"D: {d['case']:<58} -> {d['reason']}, rung {d['fallback_rung']}")

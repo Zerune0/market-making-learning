@@ -92,6 +92,11 @@
    "random_legal_vs_fixed_narrow": {
     "periods": 2000,
     "refits": 80,
+    "fallback_rung_counts": {
+     "0": 79,
+     "2": 0,
+     "3": 1
+    },
     "choice_observations": 1562,
     "distinct_active_offsets": [
      1,
@@ -110,11 +115,17 @@
     ],
     "p_arrival_hat": 0.801199,
     "p_buy_hat": 0.511526,
-    "diagnostic_max_abs_choice_error_vs_true_law": 0.016699
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.016699,
+    "diagnostic_max_abs_choice_error_observed": 0.010362
    },
    "random_legal_vs_fixed_wide": {
     "periods": 2000,
     "refits": 80,
+    "fallback_rung_counts": {
+     "0": 79,
+     "2": 0,
+     "3": 1
+    },
     "choice_observations": 1602,
     "distinct_active_offsets": [
      1,
@@ -133,11 +144,17 @@
     ],
     "p_arrival_hat": 0.802697,
     "p_buy_hat": 0.505597,
-    "diagnostic_max_abs_choice_error_vs_true_law": 0.023176
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.023176,
+    "diagnostic_max_abs_choice_error_observed": 0.020998
    },
    "random_legal_vs_random_legal": {
     "periods": 2000,
     "refits": 80,
+    "fallback_rung_counts": {
+     "0": 79,
+     "2": 0,
+     "3": 1
+    },
     "choice_observations": 1545,
     "distinct_active_offsets": [
      1,
@@ -156,11 +173,17 @@
     ],
     "p_arrival_hat": 0.795704,
     "p_buy_hat": 0.507528,
-    "diagnostic_max_abs_choice_error_vs_true_law": 0.009376
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.009376,
+    "diagnostic_max_abs_choice_error_observed": 0.009376
    },
    "fixed_mid_vs_fixed_narrow": {
     "periods": 2000,
     "refits": 80,
+    "fallback_rung_counts": {
+     "0": 80,
+     "2": 0,
+     "3": 0
+    },
     "choice_observations": 1566,
     "distinct_active_offsets": [
      1,
@@ -178,11 +201,17 @@
     ],
     "p_arrival_hat": 0.803696,
     "p_buy_hat": 0.506832,
-    "diagnostic_max_abs_choice_error_vs_true_law": 0.018196
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.018196,
+    "diagnostic_max_abs_choice_error_observed": 0.014483
    },
    "fixed_mid_vs_fixed_mid": {
     "periods": 2000,
     "refits": 80,
+    "fallback_rung_counts": {
+     "0": 0,
+     "2": 0,
+     "3": 80
+    },
     "choice_observations": 1537,
     "distinct_active_offsets": [
      2
@@ -196,7 +225,8 @@
     "approx_se": null,
     "p_arrival_hat": 0.784216,
     "p_buy_hat": 0.491407,
-    "diagnostic_max_abs_choice_error_vs_true_law": 0.323657
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.323657,
+    "diagnostic_max_abs_choice_error_observed": 0.286986
    }
   }
  },

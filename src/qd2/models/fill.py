@@ -68,6 +68,35 @@ def _json_floats(values):
     return [_json_float(v) for v in values]
 
 
+def _initial_status(prior):
+    return {
+        "status": "prior",
+        "reason": "no_fit_yet",
+        "fallback_rung": 3,
+        "theta_used": list(prior),
+    }
+
+
+def _screen(n_obs, offsets, n_min):
+    if n_obs < n_min:
+        return "too_few_observations"
+    if len(offsets) < 2:
+        return "one_active_offset"
+    return None
+
+
+def _fit_reason(record, beta_bounds, intercept_max):
+    if not record["fitted_theta_finite"]:
+        return "non_finite"
+    if not record["converged"]:
+        return "not_converged"
+    alpha, beta = record["fitted_theta"]
+    lo, hi = beta_bounds
+    if not (lo <= beta <= hi and abs(alpha) <= intercept_max):
+        return "out_of_bounds"
+    return "accepted"
+
+
 def grid_prior(offsets):
     """Prior from the public grid only: alpha 0, beta = log 2 / offset range."""
     lo, hi = min(offsets), max(offsets)
@@ -239,13 +268,9 @@ class FillEstimator:
         self.decisions = 0
         self.theta = np.array(self.prior, float)
         self.last_accepted = None
-        self.status = {
-            "status": "prior",
-            "reason": "no_fit_yet",
-            "fallback_rung": 3,
-            "theta_used": list(self.prior),
-        }
+        self.status = _initial_status(self.prior)
         self.history = []
+        self._rung_counts = {"0": 0, "2": 0, "3": 0}
 
     # ------------------------------------------------------------------ data in
     def observe(self, feedback, terminal=False):
@@ -291,11 +316,8 @@ class FillEstimator:
             "distinct_active_offsets": offsets,
             "solver_run": False,
         }
-        if n_obs < self.N_min:
-            reason = "too_few_observations"
-        elif len(offsets) < 2:
-            reason = "one_active_offset"
-        else:
+        reason = _screen(n_obs, offsets, self.N_min)
+        if reason is None:
             try:
                 fit = fit_mnl(cells, self.prior, self.lam_reg)
             except (ArithmeticError, ValueError) as error:  # incl. LinAlgError
@@ -314,15 +336,7 @@ class FillEstimator:
                     fitted_theta_finite=finite,
                     approx_se=_json_floats(fit["approx_se"]),
                 )
-                lo, hi = self.beta_bounds
-                if not finite:
-                    reason = "non_finite"
-                elif not fit["converged"]:
-                    reason = "not_converged"
-                elif not (lo <= th[1] <= hi and abs(th[0]) <= self.intercept_max):
-                    reason = "out_of_bounds"
-                else:
-                    reason = "accepted"
+                reason = _fit_reason(record, self.beta_bounds, self.intercept_max)
         if reason == "accepted":
             self.theta = np.array(record["fitted_theta"], float)
             self.last_accepted = self.theta.copy()
@@ -341,6 +355,7 @@ class FillEstimator:
         )
         self.status = record
         self.history.append(record)
+        self._rung_counts[str(rung)] += 1
         return record
 
     # ------------------------------------------------------------------ data out
@@ -387,12 +402,19 @@ class FillEstimator:
         return total / n if n else math.nan
 
     def diagnostics(self):
+        """Current data coverage and the result of the most recent refit."""
+        n_obs = sum(self.cells.values())
         return {
             "dealer_id": self.dealer_id,
             "periods": self.n_periods,
             "arrivals": self.n_arrivals,
             "forced_arrivals": self.n_forced,
-            "choice_observations": sum(self.cells.values()),
+            "choice_observations": n_obs,
+            "n_fit_obs": n_obs,
+            "distinct_active_offsets": sorted({d for ds, _ in self.cells for d in ds}),
+            "fit_reason": self.status["reason"],
+            "fallback_active": self.status["fallback_rung"] != 0,
+            "fallback_rung_counts": self._rung_counts.copy(),
             "p_arrival": self.p_arrival,
             "p_buy": self.p_buy,
             "fill_intercept": float(self.theta[0]),
@@ -447,70 +469,187 @@ class FillEstimator:
             setattr(self, key, value)
 
 
+def _fail(message):
+    raise ValueError(f"Incompatible fill-estimator checkpoint: {message}")
+
+
+def _number(x):
+    return type(x) in (int, float) and -math.inf < x < math.inf
+
+
+def _pair(value, *, nullable=False):
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(_number(x) or (nullable and x is None) for x in value)
+    )
+
+
+def _solver_reason(record, settings):
+    """Validate the fields specific to each solver path without rerunning a fit."""
+    reason = _screen(
+        record["n_fit_obs"], record["distinct_active_offsets"], settings["N_min"]
+    )
+    should_run = reason is None
+    if record.get("solver_run") is not should_run:
+        _fail("history solver flag disagrees with screening")
+    if reason is not None:
+        return reason
+    if "solver_error" in record:
+        if not isinstance(record["solver_error"], str) or not record["solver_error"]:
+            _fail("history solver error is invalid")
+        return "solver_error"
+
+    fitted = record.get("fitted_theta")
+    gradient = record.get("max_abs_gradient")
+    if not (
+        _pair(fitted, nullable=True)
+        and record.get("fitted_theta_finite") is (None not in fitted)
+        and type(record.get("converged")) is bool
+        and type(record.get("iterations")) is int
+        and record["iterations"] >= 0
+        and "max_abs_gradient" in record
+        and (gradient is None or (_number(gradient) and gradient >= 0))
+        and _pair(record.get("approx_se"), nullable=True)
+    ):
+        _fail("history solver diagnostics are invalid")
+    return _fit_reason(record, settings["beta_bounds"], settings["intercept_max"])
+
+
+def _validate_history(state, settings, cells):
+    """Replay fit decisions, deriving counters from the v1 history on restore."""
+    history = state.get("history")
+    if not isinstance(history, list):
+        _fail("history must be a list")
+    prior = settings["prior"]
+    expected = history[-1] if history else _initial_status(prior)
+    # Strict comparison also distinguishes booleans from numeric 0 and 1.
+    status = state.get("status")
+    if not isinstance(status, dict) or json.dumps(status, sort_keys=True) != json.dumps(
+        expected, sort_keys=True
+    ):
+        _fail("status disagrees with fit history")
+
+    counters = {"0": 0, "2": 0, "3": 0}
+    last = None
+    periods = state["counts"]["decisions"]
+    total = sum(cells.values())
+    active = {d for ds, _ in cells for d in ds}
+    prev_decision = prev_n = 0
+    seen = set()
+    for record in history:
+        if not isinstance(record, dict):
+            _fail("history record must be an object")
+        decision = record.get("decision")
+        n = record.get("n_fit_obs")
+        offsets = record.get("distinct_active_offsets")
+        if not (
+            type(decision) is int
+            and prev_decision <= decision <= periods
+            and type(n) is int
+            and prev_n <= n <= total
+            and n - prev_n <= decision - prev_decision
+            and total - n <= periods - decision
+            and isinstance(offsets, list)
+            and all(_number(d) for d in offsets)
+            and offsets == sorted(set(offsets))
+            and seen <= set(offsets) <= active
+            and bool(offsets) == bool(n)
+            and (n != total or set(offsets) == active)
+        ):
+            _fail("history observations disagree with counts or cells")
+        prev_decision, prev_n, seen = decision, n, set(offsets)
+        reason = _solver_reason(record, settings)
+        if reason == "accepted":
+            last = record["fitted_theta"]
+            rung = 0
+        else:
+            rung = 2 if last is not None else 3
+        if not (
+            record.get("reason") == reason
+            and record.get("status") == ("accepted" if rung == 0 else "fallback")
+            and type(record.get("fallback_rung")) is int
+            and record["fallback_rung"] == rung
+            and _pair(record.get("theta_used"))
+            and record["theta_used"] == (last or prior)
+            and all(
+                _number(record.get(k)) and 0 <= record[k] <= 1
+                for k in ("p_arrival", "p_buy")
+            )
+        ):
+            _fail("history fit status or fallback is inconsistent")
+        counters[str(rung)] += 1
+
+    if state["theta"] != (last or prior) or state["last_accepted"] != last:
+        _fail("theta or last_accepted disagrees with history")
+    return counters
+
+
 def _validated(state, settings):
     """Check a checkpoint completely and return the attributes to set."""
 
-    def fail(message):
-        raise ValueError(f"Incompatible fill-estimator checkpoint: {message}")
-
     if not isinstance(state, dict) or state.get("schema") != CHECKPOINT_SCHEMA:
-        fail("unknown schema")
+        _fail("unknown schema")
     try:
         json.dumps(state, allow_nan=False)
     except (TypeError, ValueError):
-        fail("not strict JSON")
+        _fail("not strict JSON")
     saved = state.get("settings", {})
+    if not isinstance(saved, dict):
+        _fail("settings must be an object")
     for key in SETTINGS:
         if saved.get(key) != settings[key]:
-            fail(f"{key} is {saved.get(key)!r}, expected {settings[key]!r}")
+            _fail(f"{key} is {saved.get(key)!r}, expected {settings[key]!r}")
 
     counts = state.get("counts", {})
     names = ("n_periods", "n_arrivals", "n_buys", "n_forced", "decisions")
-    if set(counts) != set(names) or any(
-        type(counts[k]) is not int or counts[k] < 0 for k in names
+    if (
+        not isinstance(counts, dict)
+        or set(counts) != set(names)
+        or any(type(counts[k]) is not int or counts[k] < 0 for k in names)
     ):
-        fail("counts must be five non-negative integers")
+        _fail("counts must be five non-negative integers")
     if not (
         counts["n_buys"] <= counts["n_arrivals"] <= counts["n_periods"]
         and counts["n_forced"] <= counts["n_arrivals"]
         and counts["decisions"] == counts["n_periods"]
     ):
-        fail("counts are inconsistent")
+        _fail("counts are inconsistent")
 
     cells = {}
     grid = set(settings["offsets"])
-    for item in state.get("cells", []):
+    if not isinstance(state.get("cells"), list):
+        _fail("cells must be a list")
+    for item in state["cells"]:
         if not (isinstance(item, list) and len(item) == 3):
-            fail("malformed cell")
+            _fail("malformed cell")
         ds, y, c = item
         if not (
             isinstance(ds, list)
             and 1 <= len(ds) <= 2
-            and all(d in grid for d in ds)
+            and all(_number(d) and d in grid for d in ds)
             and (y is None or (type(y) is int and 0 <= y < len(ds)))
             and type(c) is int
             and c > 0
         ):
-            fail("cell outside the offset grid or with an invalid winner/count")
+            _fail("cell outside the offset grid or with an invalid winner/count")
         key = (tuple(ds), y)
         if key in cells:
-            fail("duplicate cell")
+            _fail("duplicate cell")
         cells[key] = c
     if sum(cells.values()) != counts["n_arrivals"] - counts["n_forced"]:
-        fail("choice observations do not match the arrival counts")
+        _fail("choice observations do not match the arrival counts")
 
     def parameters(value, name, allow_none=False):
         if value is None and allow_none:
             return None
-        if not (
-            isinstance(value, list)
-            and len(value) == 2
-            and all(isinstance(x, (int, float)) and math.isfinite(x) for x in value)
-        ):
-            fail(f"{name} must be two finite numbers")
+        if not _pair(value):
+            _fail(f"{name} must be two finite numbers")
         return np.array(value, float)
 
     theta = parameters(state.get("theta"), "theta")
+    if "last_accepted" not in state:
+        _fail("missing last_accepted")
     last = parameters(state.get("last_accepted"), "last_accepted", allow_none=True)
     lo, hi = settings["beta_bounds"]
 
@@ -518,20 +657,10 @@ def _validated(state, settings):
         return lo <= th[1] <= hi and abs(th[0]) <= settings["intercept_max"]
 
     if not (in_bounds(theta) or list(theta) == list(settings["prior"])):
-        fail("theta is neither the prior nor inside the fit bounds")
+        _fail("theta is neither the prior nor inside the fit bounds")
     if last is not None and not in_bounds(last):
-        fail("last_accepted is outside the fit bounds")
-    status, history = state.get("status"), state.get("history")
-    if not isinstance(status, dict) or status.get("reason") not in (
-        *STATUS_REASONS,
-        "no_fit_yet",
-    ):
-        fail("status record is missing or has an unknown reason")
-    if not isinstance(history, list) or any(
-        not isinstance(h, dict) or h.get("reason") not in STATUS_REASONS
-        for h in history
-    ):
-        fail("history records are malformed")
+        _fail("last_accepted is outside the fit bounds")
+    counters = _validate_history(state, settings, cells)
     return {
         "cells": cells,
         "n_periods": counts["n_periods"],
@@ -541,6 +670,7 @@ def _validated(state, settings):
         "decisions": counts["decisions"],
         "theta": theta,
         "last_accepted": last,
-        "status": copy.deepcopy(status),
-        "history": copy.deepcopy(history),
+        "status": copy.deepcopy(state["status"]),
+        "history": copy.deepcopy(state["history"]),
+        "_rung_counts": counters,
     }
