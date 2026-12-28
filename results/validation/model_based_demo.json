@@ -1,0 +1,221 @@
+{
+ "task": "P3-C2",
+ "opponent": {
+  "name": "fixed_narrow",
+  "action_id": 0
+ },
+ "schedule": {
+  "start": 0.3,
+  "end": 0.05,
+  "decay": "floor(0.8 x training decisions)"
+ },
+ "part1_planning_path_vs_known_model": [
+  {
+   "config": "debug",
+   "opponent": 0,
+   "tolerance": 1e-12,
+   "passed": true
+  },
+  {
+   "config": "debug",
+   "opponent": 4,
+   "tolerance": 1e-12,
+   "passed": true
+  },
+  {
+   "config": "debug",
+   "opponent": "uniform",
+   "tolerance": 1e-12,
+   "passed": true
+  },
+  {
+   "config": "base",
+   "opponent": 0,
+   "tolerance": 1e-12,
+   "passed": true
+  },
+  {
+   "config": "base",
+   "opponent": 4,
+   "tolerance": 1e-12,
+   "passed": true
+  },
+  {
+   "config": "base",
+   "opponent": "uniform",
+   "tolerance": 1e-12,
+   "passed": true
+  }
+ ],
+ "part2_learning_runs": [
+  {
+   "training_episodes": 5,
+   "decisions": 250,
+   "replans": 11,
+   "fit_status": "accepted",
+   "fit_reason": "accepted",
+   "fitted_alpha_beta": [
+    0.022357,
+    1.185462
+   ],
+   "true_alpha_beta": [
+    0.0,
+    1.0
+   ],
+   "p_arrival_hat": 0.797619,
+   "p_buy_hat": 0.519802,
+   "opponent_prob_of_true_action_at_flat_start": 0.997587,
+   "mean_training_return": 1.359182,
+   "max_planning_loss_all_states": 0.035326,
+   "max_abs_prediction_gap_all_states": 0.627066
+  },
+  {
+   "training_episodes": 20,
+   "decisions": 1000,
+   "replans": 41,
+   "fit_status": "accepted",
+   "fit_reason": "accepted",
+   "fitted_alpha_beta": [
+    0.05635,
+    1.146153
+   ],
+   "true_alpha_beta": [
+    0.0,
+    1.0
+   ],
+   "p_arrival_hat": 0.775449,
+   "p_buy_hat": 0.497429,
+   "opponent_prob_of_true_action_at_flat_start": 0.999908,
+   "mean_training_return": 1.250107,
+   "max_planning_loss_all_states": 0.020681,
+   "max_abs_prediction_gap_all_states": 0.422786
+  },
+  {
+   "training_episodes": 80,
+   "decisions": 4000,
+   "replans": 161,
+   "fit_status": "accepted",
+   "fit_reason": "accepted",
+   "fitted_alpha_beta": [
+    -0.083864,
+    0.90707
+   ],
+   "true_alpha_beta": [
+    0.0,
+    1.0
+   ],
+   "p_arrival_hat": 0.808596,
+   "p_buy_hat": 0.497683,
+   "opponent_prob_of_true_action_at_flat_start": 0.999996,
+   "mean_training_return": 1.68994,
+   "max_planning_loss_all_states": 0.001349,
+   "max_abs_prediction_gap_all_states": 0.140048
+  }
+ ],
+ "part3_short_case_bellman": {
+  "state": {
+   "q_self": 0,
+   "q_opp": 0,
+   "time_remaining": 2
+  },
+  "fill_parameters_used": {
+   "alpha": -0.083864,
+   "beta": 0.90707,
+   "p_arrival": 0.808596,
+   "p_buy": 0.497683
+  },
+  "opponent_prediction_effective_ids": {
+   "0": 0.999978,
+   "1": 3e-06,
+   "2": 3e-06,
+   "3": 3e-06,
+   "4": 3e-06,
+   "5": 3e-06,
+   "6": 3e-06,
+   "7": 3e-06,
+   "8": 3e-06
+  },
+  "chosen_id": 4,
+  "outcome_row": [
+   {
+    "outcome": "own_sells",
+    "next_state": [
+     -1,
+     0
+    ],
+    "probability": 0.039649,
+    "reward": 1.85,
+    "V_next": -0.134338,
+    "p_times_r_plus_gamma_V": 0.068291
+   },
+   {
+    "outcome": "rival_sells",
+    "next_state": [
+     0,
+     -1
+    ],
+    "probability": 0.098212,
+    "reward": 0.0,
+    "V_next": 0.131452,
+    "p_times_r_plus_gamma_V": 0.012265
+   },
+   {
+    "outcome": "own_buys",
+    "next_state": [
+     1,
+     0
+    ],
+    "probability": 0.040019,
+    "reward": 1.85,
+    "V_next": -0.1348,
+    "p_times_r_plus_gamma_V": 0.06891
+   },
+   {
+    "outcome": "rival_buys",
+    "next_state": [
+     0,
+     1
+    ],
+    "probability": 0.099127,
+    "reward": 0.0,
+    "V_next": 0.131454,
+    "p_times_r_plus_gamma_V": 0.012379
+   },
+   {
+    "outcome": "no_fill",
+    "next_state": [
+     0,
+     0
+    ],
+    "probability": 0.722993,
+    "reward": 0.0,
+    "V_next": 0.131452,
+    "p_times_r_plus_gamma_V": 0.090287
+   }
+  ],
+  "probability_sum": 1.0,
+  "bellman_sum": 0.252132,
+  "agent_Q": 0.252132,
+  "matches": true
+ },
+ "part5_transition_normalization": {
+  "rows_checked": 11250,
+  "tolerance": 1e-12,
+  "all_row_sums_within_tolerance": true,
+  "masked_outcomes_with_positive_probability": 0
+ },
+ "part6_frozen_and_exploration": {
+  "frozen_evaluation_episodes": 20,
+  "frozen_mean_discounted_return": 1.521927,
+  "frozen_model_unchanged_after_play": true,
+  "frozen_decisions_before_and_after": [
+   4000,
+   4000
+  ],
+  "exploration_parity_with_q_learner": {
+   "decisions": 200,
+   "identical_epsilon_gate_and_random_action": 200,
+   "exploratory_decisions": 15
+  }
+ }
+}
