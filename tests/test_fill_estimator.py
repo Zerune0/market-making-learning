@@ -255,3 +255,153 @@ def test_choice_probabilities_match_hand_value():
     p = choice_probabilities((0.0, 1.0), (1, 3), (True, True))
     den = 1 + math.exp(-1) + math.exp(-3)
     assert p == pytest.approx([math.exp(-1) / den, math.exp(-3) / den, 1 / den])
+
+
+# ----------------------------------------------------------------- review fixes
+GOOD_CELLS = {((1,), 0): 14, ((1,), None): 10, ((3,), 0): 5, ((3,), None): 15}
+TWO_OFFSETS = {((1,), 0): 30, ((3,), None): 30}
+
+
+def strict(state):
+    return json.loads(json.dumps(state, allow_nan=False))
+
+
+def test_solver_exception_falls_back_to_prior_then_last_accepted(monkeypatch):
+    import numpy as np
+
+    import qd2.models.fill as fill
+
+    def broken(*args, **kwargs):
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    est = FillEstimator(PUBLIC)
+    est.cells = dict(TWO_OFFSETS)
+    monkeypatch.setattr(fill.np.linalg, "solve", broken)
+    rec = est.refit()  # no accepted fit yet: prior (rung 3)
+    assert (rec["reason"], rec["fallback_rung"]) == ("solver_error", 3)
+    assert "Singular matrix" in rec["solver_error"]
+    assert rec["theta_used"] == list(est.prior)
+    monkeypatch.undo()
+
+    est.cells = dict(GOOD_CELLS)
+    accepted = est.refit()["theta_used"]
+    monkeypatch.setattr(fill.np.linalg, "solve", broken)
+    est.cells = dict(TWO_OFFSETS)
+    rec = est.refit()  # after an accepted fit: last accepted (rung 2)
+    assert (rec["reason"], rec["fallback_rung"]) == ("solver_error", 2)
+    assert rec["theta_used"] == accepted
+    strict(est.snapshot())
+
+
+def test_non_finite_fit_leaves_strict_json_history(monkeypatch):
+    import numpy as np
+
+    import qd2.models.fill as fill
+
+    def nan_fit(*args, **kwargs):
+        return {
+            "theta": np.array([math.nan, math.inf]),
+            "converged": True,
+            "iterations": 3,
+            "max_abs_gradient": math.nan,
+            "log_likelihood": -math.inf,
+            "approx_se": [math.inf, math.nan],
+        }
+
+    est = FillEstimator(PUBLIC)
+    est.cells = dict(TWO_OFFSETS)  # 60 arrivals, all informative
+    est.n_periods = est.decisions = est.n_arrivals = 60
+    est.n_buys = 30
+    monkeypatch.setattr(fill, "fit_mnl", nan_fit)
+    rec = est.refit()
+    assert rec["reason"] == "non_finite"
+    assert rec["fitted_theta"] == [None, None]
+    assert rec["fitted_theta_finite"] is False
+    assert rec["approx_se"] == [None, None] and rec["max_abs_gradient"] is None
+    assert all(math.isfinite(x) for x in rec["theta_used"])
+    saved = strict(est.snapshot())  # would raise on NaN before the fix
+    fresh = FillEstimator(PUBLIC)
+    fresh.restore(saved)
+    assert fresh.history == est.history
+    assert fresh.diagnostics() == est.diagnostics()
+
+
+def test_checkpoint_after_failed_fits_round_trips_through_strict_json():
+    est = FillEstimator(PUBLIC, K_fit=5)
+    for p in demo.synthetic_stream(40, 11, vary=False):  # one offset: fallbacks
+        est.observe(p)
+    assert {h["reason"] for h in est.history} <= {
+        "too_few_observations",
+        "one_active_offset",
+    }
+    copy_ = FillEstimator(PUBLIC, K_fit=5)
+    copy_.restore(strict(est.snapshot()))
+    assert copy_.snapshot() == est.snapshot()
+
+
+def _tampered(field, value):
+    est = FillEstimator(PUBLIC)
+    for p in demo.synthetic_stream(60, 3):
+        est.observe(p)
+    state = strict(est.snapshot())
+    target = state
+    *path, last = field.split(".")
+    for key in path:
+        target = target[key]
+    target[last] = value
+    return state
+
+
+@pytest.mark.parametrize(
+    "state, message",
+    [
+        (FillEstimator(PUBLIC, "dealer_1").snapshot(), "dealer_id"),
+        (FillEstimator(PUBLIC, K_fit=7).snapshot(), "K_fit"),
+        (FillEstimator(PUBLIC, lam_reg=0.1).snapshot(), "lam_reg"),
+        (FillEstimator(PUBLIC, prior=(0.0, 1.0)).snapshot(), "prior"),
+        (FillEstimator({"offsets": [1, 2, 4]}).snapshot(), "offsets"),
+        (_tampered("schema", "other"), "schema"),
+        (_tampered("theta", [0.1]), "theta"),
+        (_tampered("theta", [0.0, 50.0]), "theta"),
+        (_tampered("last_accepted", [9.0, 1.0]), "last_accepted"),
+        (_tampered("counts.n_buys", 10_000), "counts"),
+        (_tampered("counts.n_periods", -1), "counts"),
+        (_tampered("counts.decisions", 3), "counts"),
+        (_tampered("cells", [[[1, 7], 0, 5]]), "cell"),
+        (_tampered("cells", [[[1, 2], 5, 5]]), "cell"),
+        (_tampered("status", {"reason": "made_up"}), "status"),
+    ],
+)
+def test_incompatible_checkpoints_are_rejected_without_changes(state, message):
+    est = FillEstimator(PUBLIC, "dealer_0")
+    for p in demo.synthetic_stream(80, 5):
+        est.observe(p)
+    before = strict(est.snapshot())
+    with pytest.raises(ValueError, match=message):
+        est.restore(state)
+    assert strict(est.snapshot()) == before  # original state preserved
+
+
+def test_non_strict_json_checkpoint_is_rejected():
+    est = FillEstimator(PUBLIC)
+    state = est.snapshot()
+    state["theta"] = [math.nan, 1.0]
+    before = est.snapshot()
+    with pytest.raises(ValueError, match="strict JSON"):
+        est.restore(state)
+    assert est.snapshot() == before
+
+
+def test_saved_robustness_evidence():
+    e = SAVED["E_robustness"]
+    assert e["solver_exception"]["reason"] == "solver_error"
+    assert e["solver_exception"]["fallback_rung"] == 2
+    assert (
+        e["solver_exception"]["theta_used"]
+        == e["solver_exception"]["previous_accepted_theta"]
+    )
+    assert e["non_finite_fit"]["reason"] == "non_finite"
+    assert e["non_finite_fit"]["recorded_fitted_theta"] == [None, None]
+    assert e["non_finite_fit"]["snapshot_strict_json_round_trip"] is True
+    for r in e["incompatible_restores"].values():
+        assert r["rejected"] and r["target_unchanged"]

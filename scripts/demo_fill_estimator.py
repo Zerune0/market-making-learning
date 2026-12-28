@@ -14,6 +14,9 @@ C. Runner logs. B's runner on A's simulator (base config), a random-legal
    **Diagnostic only:** this script reads the true law from configs/base.json to
    score predictions afterwards; the estimator never sees it.
 D. Failure cases: each documented fallback reason, with what the estimator used.
+E. Robustness (P3-C1 review): a solver exception and a non-finite fit both fall
+   back, every checkpoint is strict JSON, and incompatible checkpoints are
+   rejected while the current estimator stays unchanged.
 
     python scripts/demo_fill_estimator.py
 """
@@ -290,6 +293,87 @@ def part_d():
     ]
 
 
+# ------------------------------------------------------------------- part E
+def part_e():
+    from unittest import mock
+
+    import numpy as np
+
+    import qd2.models.fill as fill
+
+    def strict(state):
+        return json.loads(json.dumps(state, allow_nan=False))
+
+    def informative(seed=SEED + 4, n=200):
+        est = FillEstimator(PUBLIC, "dealer_0")
+        for p in synthetic_stream(n, seed):
+            est.observe(p)
+        return est
+
+    out = {}
+
+    def singular(*args, **kwargs):
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    est = informative()
+    accepted = [r6(x) for x in est.theta]
+    with mock.patch.object(fill.np.linalg, "solve", singular):
+        rec = est.refit()
+    out["solver_exception"] = {
+        "reason": rec["reason"],
+        "fallback_rung": rec["fallback_rung"],
+        "solver_error": rec["solver_error"],
+        "theta_used": [r6(x) for x in rec["theta_used"]],
+        "previous_accepted_theta": accepted,
+        "snapshot_strict_json": bool(strict(est.snapshot())),
+    }
+
+    def nan_fit(*args, **kwargs):
+        return {
+            "theta": np.array([math.nan, math.inf]),
+            "converged": True,
+            "iterations": 3,
+            "max_abs_gradient": math.nan,
+            "log_likelihood": -math.inf,
+            "approx_se": [math.inf, math.nan],
+        }
+
+    est = informative()
+    with mock.patch.object(fill, "fit_mnl", nan_fit):
+        rec = est.refit()
+    restored = FillEstimator(PUBLIC, "dealer_0")
+    restored.restore(strict(est.snapshot()))
+    out["non_finite_fit"] = {
+        "reason": rec["reason"],
+        "fallback_rung": rec["fallback_rung"],
+        "recorded_fitted_theta": rec["fitted_theta"],
+        "recorded_approx_se": rec["approx_se"],
+        "theta_used": [r6(x) for x in rec["theta_used"]],
+        "snapshot_strict_json_round_trip": restored.snapshot() == est.snapshot(),
+    }
+
+    source = informative()
+    rejected = {}
+    for label, target in (
+        ("other dealer", FillEstimator(PUBLIC, "dealer_1")),
+        ("different K_fit", FillEstimator(PUBLIC, "dealer_0", K_fit=7)),
+        ("different prior", FillEstimator(PUBLIC, "dealer_0", prior=(0.0, 1.0))),
+    ):
+        before = strict(target.snapshot())
+        try:
+            target.restore(source.snapshot())
+            message = None
+        except ValueError as error:
+            message = str(error)
+        rejected[label] = {
+            "rejected": message is not None,
+            "message": message,
+            "target_unchanged": strict(target.snapshot()) == before,
+        }
+    out["incompatible_restores"] = rejected
+    return out
+
+
 def main(argv=None):
     import argparse
 
@@ -312,6 +396,7 @@ def main(argv=None):
         "B_low_variation": part_b(),
         "C_runner_logs_fixed_opponents": part_c(),
         "D_failure_cases": part_d(),
+        "E_robustness": part_e(),
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
@@ -333,6 +418,18 @@ def main(argv=None):
         )
     for d in result["D_failure_cases"]:
         print(f"D: {d['case']:<58} -> {d['reason']}, rung {d['fallback_rung']}")
+    e = result["E_robustness"]
+    print(
+        f"E: solver exception -> {e['solver_exception']['reason']} rung "
+        f"{e['solver_exception']['fallback_rung']}; NaN fit -> "
+        f"{e['non_finite_fit']['reason']}, strict-JSON round trip "
+        f"{e['non_finite_fit']['snapshot_strict_json_round_trip']}"
+    )
+    for label, r in e["incompatible_restores"].items():
+        print(
+            f"E: restore from {label:<16} rejected={r['rejected']} "
+            f"unchanged={r['target_unchanged']}"
+        )
     print(f"wrote {output}")
 
 

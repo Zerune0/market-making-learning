@@ -355,5 +355,55 @@
    ],
    "all_probabilities_finite": true
   }
- ]
+ ],
+ "E_robustness": {
+  "solver_exception": {
+   "reason": "solver_error",
+   "fallback_rung": 2,
+   "solver_error": "LinAlgError('Singular matrix')",
+   "theta_used": [
+    -0.546651,
+    0.450076
+   ],
+   "previous_accepted_theta": [
+    -0.546651,
+    0.450076
+   ],
+   "snapshot_strict_json": true
+  },
+  "non_finite_fit": {
+   "reason": "non_finite",
+   "fallback_rung": 2,
+   "recorded_fitted_theta": [
+    null,
+    null
+   ],
+   "recorded_approx_se": [
+    null,
+    null
+   ],
+   "theta_used": [
+    -0.546651,
+    0.450076
+   ],
+   "snapshot_strict_json_round_trip": true
+  },
+  "incompatible_restores": {
+   "other dealer": {
+    "rejected": true,
+    "message": "Incompatible fill-estimator checkpoint: dealer_id is 'dealer_0', expected 'dealer_1'",
+    "target_unchanged": true
+   },
+   "different K_fit": {
+    "rejected": true,
+    "message": "Incompatible fill-estimator checkpoint: K_fit is 25, expected 7",
+    "target_unchanged": true
+   },
+   "different prior": {
+    "rejected": true,
+    "message": "Incompatible fill-estimator checkpoint: prior is [0.0, 0.34657359027997264], expected [0.0, 1.0]",
+    "target_unchanged": true
+   }
+  }
+ }
 }

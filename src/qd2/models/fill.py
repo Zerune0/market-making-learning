@@ -29,6 +29,7 @@ simulator truth.
 """
 
 import copy
+import json
 import math
 
 import numpy as np
@@ -38,10 +39,33 @@ STATUS_REASONS = (
     "accepted",
     "too_few_observations",
     "one_active_offset",
+    "solver_error",
     "not_converged",
     "non_finite",
     "out_of_bounds",
 )
+CHECKPOINT_SCHEMA = "p3-c1-fill-estimator-v1"
+SETTINGS = (
+    "dealer_id",
+    "offsets",
+    "lam_reg",
+    "N_min",
+    "beta_bounds",
+    "intercept_max",
+    "K_fit",
+    "estimate_side_share",
+    "prior",
+)
+
+
+def _json_float(x):
+    """A float for JSON, or None when it is NaN or infinite (strict JSON)."""
+    x = float(x)
+    return x if math.isfinite(x) else None
+
+
+def _json_floats(values):
+    return [_json_float(v) for v in values]
 
 
 def grid_prior(offsets):
@@ -107,6 +131,11 @@ def fit_mnl(cells, prior, lam_reg, max_iter=50):
         return ll, g, hess
 
     th = prior.copy()
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        return _newton(evaluate, th, max_iter)
+
+
+def _newton(evaluate, th, max_iter):
     ll, g, hess = evaluate(th)
     converged, iterations = False, 0
     for iterations in range(1, max_iter + 1):
@@ -132,7 +161,7 @@ def fit_mnl(cells, prior, lam_reg, max_iter=50):
     try:
         cov = np.linalg.inv(-hess)
         se = [float(math.sqrt(max(cov[0, 0], 0))), float(math.sqrt(max(cov[1, 1], 0)))]
-    except np.linalg.LinAlgError:
+    except (np.linalg.LinAlgError, ValueError):
         se = [math.inf, math.inf]
     return {
         "theta": th,
@@ -267,27 +296,35 @@ class FillEstimator:
         elif len(offsets) < 2:
             reason = "one_active_offset"
         else:
-            fit = fit_mnl(cells, self.prior, self.lam_reg)
-            th = fit["theta"]
-            record.update(
-                solver_run=True,
-                converged=fit["converged"],
-                iterations=fit["iterations"],
-                max_abs_gradient=fit["max_abs_gradient"],
-                fitted_theta=[float(x) for x in th],
-                approx_se=fit["approx_se"],
-            )
-            lo, hi = self.beta_bounds
-            if not np.all(np.isfinite(th)):
-                reason = "non_finite"
-            elif not fit["converged"]:
-                reason = "not_converged"
-            elif not (lo <= th[1] <= hi and abs(th[0]) <= self.intercept_max):
-                reason = "out_of_bounds"
-            else:
-                reason = "accepted"
+            try:
+                fit = fit_mnl(cells, self.prior, self.lam_reg)
+            except (ArithmeticError, ValueError) as error:  # incl. LinAlgError
+                fit = None
+                record.update(solver_run=True, solver_error=repr(error))
+                reason = "solver_error"
+            if fit is not None:
+                th = np.asarray(fit["theta"], float)
+                finite = bool(np.all(np.isfinite(th)))
+                record.update(
+                    solver_run=True,
+                    converged=bool(fit["converged"]),
+                    iterations=int(fit["iterations"]),
+                    max_abs_gradient=_json_float(fit["max_abs_gradient"]),
+                    fitted_theta=_json_floats(th),
+                    fitted_theta_finite=finite,
+                    approx_se=_json_floats(fit["approx_se"]),
+                )
+                lo, hi = self.beta_bounds
+                if not finite:
+                    reason = "non_finite"
+                elif not fit["converged"]:
+                    reason = "not_converged"
+                elif not (lo <= th[1] <= hi and abs(th[0]) <= self.intercept_max):
+                    reason = "out_of_bounds"
+                else:
+                    reason = "accepted"
         if reason == "accepted":
-            self.theta = np.array(record["fitted_theta"])
+            self.theta = np.array(record["fitted_theta"], float)
             self.last_accepted = self.theta.copy()
             rung, status = 0, "accepted"
         elif self.last_accepted is not None:
@@ -364,21 +401,146 @@ class FillEstimator:
         }
 
     # ------------------------------------------------------------------ resume
+    def settings(self):
+        """Settings a checkpoint must match exactly to be restored."""
+        return {
+            "dealer_id": self.dealer_id,
+            "offsets": list(self.offsets),
+            "lam_reg": self.lam_reg,
+            "N_min": self.N_min,
+            "beta_bounds": list(self.beta_bounds),
+            "intercept_max": self.intercept_max,
+            "K_fit": self.K_fit,
+            "estimate_side_share": self.estimate_side_share,
+            "prior": list(self.prior),
+        }
+
     def snapshot(self):
-        state = copy.deepcopy(self.__dict__)
-        state["cells"] = [[list(k[0]), k[1], v] for k, v in self.cells.items()]
-        state["theta"] = self.theta.tolist()
-        state["last_accepted"] = (
-            None if self.last_accepted is None else self.last_accepted.tolist()
-        )
+        """Strict-JSON checkpoint (no NaN or infinity anywhere)."""
+        state = {
+            "schema": CHECKPOINT_SCHEMA,
+            "settings": self.settings(),
+            "counts": {
+                "n_periods": self.n_periods,
+                "n_arrivals": self.n_arrivals,
+                "n_buys": self.n_buys,
+                "n_forced": self.n_forced,
+                "decisions": self.decisions,
+            },
+            "cells": [
+                [list(k[0]), k[1], v] for k, v in sorted(self.cells.items(), key=str)
+            ],
+            "theta": [float(x) for x in self.theta],
+            "last_accepted": None
+            if self.last_accepted is None
+            else [float(x) for x in self.last_accepted],
+            "status": copy.deepcopy(self.status),
+            "history": copy.deepcopy(self.history),
+        }
+        json.dumps(state, allow_nan=False)  # raises if anything is not strict JSON
         return state
 
     def restore(self, state):
-        state = copy.deepcopy(state)
-        state["cells"] = {(tuple(k), y): v for k, y, v in state["cells"]}
-        state["theta"] = np.array(state["theta"], float)
-        if state["last_accepted"] is not None:
-            state["last_accepted"] = np.array(state["last_accepted"], float)
-        state["beta_bounds"] = tuple(state["beta_bounds"])
-        state["prior"] = tuple(state["prior"])
-        self.__dict__.update(state)
+        """Restore a snapshot after validating it; on failure nothing changes."""
+        new = _validated(state, self.settings())
+        for key, value in new.items():
+            setattr(self, key, value)
+
+
+def _validated(state, settings):
+    """Check a checkpoint completely and return the attributes to set."""
+
+    def fail(message):
+        raise ValueError(f"Incompatible fill-estimator checkpoint: {message}")
+
+    if not isinstance(state, dict) or state.get("schema") != CHECKPOINT_SCHEMA:
+        fail("unknown schema")
+    try:
+        json.dumps(state, allow_nan=False)
+    except (TypeError, ValueError):
+        fail("not strict JSON")
+    saved = state.get("settings", {})
+    for key in SETTINGS:
+        if saved.get(key) != settings[key]:
+            fail(f"{key} is {saved.get(key)!r}, expected {settings[key]!r}")
+
+    counts = state.get("counts", {})
+    names = ("n_periods", "n_arrivals", "n_buys", "n_forced", "decisions")
+    if set(counts) != set(names) or any(
+        type(counts[k]) is not int or counts[k] < 0 for k in names
+    ):
+        fail("counts must be five non-negative integers")
+    if not (
+        counts["n_buys"] <= counts["n_arrivals"] <= counts["n_periods"]
+        and counts["n_forced"] <= counts["n_arrivals"]
+        and counts["decisions"] == counts["n_periods"]
+    ):
+        fail("counts are inconsistent")
+
+    cells = {}
+    grid = set(settings["offsets"])
+    for item in state.get("cells", []):
+        if not (isinstance(item, list) and len(item) == 3):
+            fail("malformed cell")
+        ds, y, c = item
+        if not (
+            isinstance(ds, list)
+            and 1 <= len(ds) <= 2
+            and all(d in grid for d in ds)
+            and (y is None or (type(y) is int and 0 <= y < len(ds)))
+            and type(c) is int
+            and c > 0
+        ):
+            fail("cell outside the offset grid or with an invalid winner/count")
+        key = (tuple(ds), y)
+        if key in cells:
+            fail("duplicate cell")
+        cells[key] = c
+    if sum(cells.values()) != counts["n_arrivals"] - counts["n_forced"]:
+        fail("choice observations do not match the arrival counts")
+
+    def parameters(value, name, allow_none=False):
+        if value is None and allow_none:
+            return None
+        if not (
+            isinstance(value, list)
+            and len(value) == 2
+            and all(isinstance(x, (int, float)) and math.isfinite(x) for x in value)
+        ):
+            fail(f"{name} must be two finite numbers")
+        return np.array(value, float)
+
+    theta = parameters(state.get("theta"), "theta")
+    last = parameters(state.get("last_accepted"), "last_accepted", allow_none=True)
+    lo, hi = settings["beta_bounds"]
+
+    def in_bounds(th):
+        return lo <= th[1] <= hi and abs(th[0]) <= settings["intercept_max"]
+
+    if not (in_bounds(theta) or list(theta) == list(settings["prior"])):
+        fail("theta is neither the prior nor inside the fit bounds")
+    if last is not None and not in_bounds(last):
+        fail("last_accepted is outside the fit bounds")
+    status, history = state.get("status"), state.get("history")
+    if not isinstance(status, dict) or status.get("reason") not in (
+        *STATUS_REASONS,
+        "no_fit_yet",
+    ):
+        fail("status record is missing or has an unknown reason")
+    if not isinstance(history, list) or any(
+        not isinstance(h, dict) or h.get("reason") not in STATUS_REASONS
+        for h in history
+    ):
+        fail("history records are malformed")
+    return {
+        "cells": cells,
+        "n_periods": counts["n_periods"],
+        "n_arrivals": counts["n_arrivals"],
+        "n_buys": counts["n_buys"],
+        "n_forced": counts["n_forced"],
+        "decisions": counts["decisions"],
+        "theta": theta,
+        "last_accepted": last,
+        "status": copy.deepcopy(status),
+        "history": copy.deepcopy(history),
+    }
