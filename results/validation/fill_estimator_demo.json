@@ -1,0 +1,439 @@
+{
+ "task": "P3-C1",
+ "estimator": "qd2.models.fill.FillEstimator",
+ "settings": {
+  "lam_reg": 0.01,
+  "N_min": 20,
+  "beta_bounds": [
+   0.05,
+   10.0
+  ],
+  "intercept_max": 5.0,
+  "K_fit": 25,
+  "prior": "alpha 0, beta = log 2 / (max offset - min offset)"
+ },
+ "A_informative_synthetic": {
+  "synthetic_law": {
+   "alpha": 0.3,
+   "beta": 0.8,
+   "p_arrival": 0.8,
+   "p_buy": 0.5
+  },
+  "training_periods": 3000,
+  "status": "accepted",
+  "reason": "accepted",
+  "choice_observations": 2295,
+  "fitted_alpha": 0.298002,
+  "fitted_beta": 0.831987,
+  "approx_se": [
+   0.106007,
+   0.056299
+  ],
+  "p_arrival_hat": 0.797135,
+  "p_buy_hat": 0.498747,
+  "max_abs_choice_error_vs_synthetic_truth": 0.015125,
+  "held_out_choice_log_loss": {
+   "fitted": 0.772288,
+   "prior": 0.808052,
+   "outcome_frequencies_ignoring_quotes": 0.827834,
+   "synthetic_truth": 0.771067
+  }
+ },
+ "B_low_variation": {
+  "all_quotes_offset_2": {
+   "choice_observations": 2319,
+   "distinct_active_offsets": [
+    2
+   ],
+   "status": "fallback",
+   "reason": "one_active_offset",
+   "fallback_rung": 3,
+   "theta_used": [
+    0.0,
+    0.346574
+   ],
+   "note": "sensitivity cannot be identified when every offset is 2; the estimator keeps the grid prior instead of inventing a slope",
+   "prior_vs_truth_at_offset_2_pair": {
+    "used": [
+     0.25,
+     0.25,
+     0.5
+    ],
+    "synthetic_truth": [
+     0.176389,
+     0.176389,
+     0.647223
+    ]
+   }
+  },
+  "four_percent_varied": {
+   "choice_observations": 476,
+   "status": "accepted",
+   "reason": "accepted",
+   "fitted_theta": [
+    -0.910089,
+    0.204277
+   ],
+   "approx_se": [
+    1.26137,
+    0.628661
+   ],
+   "note": "accepted, but the slope's standard error is several times the informative run's; report the uncertainty, do not claim exact recovery"
+  }
+ },
+ "C_runner_logs_fixed_opponents": {
+  "config": "configs/base.json",
+  "episodes_per_matchup": 40,
+  "diagnostic_true_law_for_scoring": {
+   "alpha": 0.0,
+   "beta": 1.0
+  },
+  "matchups": {
+   "random_legal_vs_fixed_narrow": {
+    "periods": 2000,
+    "refits": 80,
+    "fallback_rung_counts": {
+     "0": 79,
+     "2": 0,
+     "3": 1
+    },
+    "choice_observations": 1562,
+    "distinct_active_offsets": [
+     1,
+     2,
+     3
+    ],
+    "status": "accepted",
+    "reason": "accepted",
+    "theta_used": [
+     0.120207,
+     1.11142
+    ],
+    "approx_se": [
+     0.136179,
+     0.107029
+    ],
+    "p_arrival_hat": 0.801199,
+    "p_buy_hat": 0.511526,
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.016699,
+    "diagnostic_max_abs_choice_error_observed": 0.010362
+   },
+   "random_legal_vs_fixed_wide": {
+    "periods": 2000,
+    "refits": 80,
+    "fallback_rung_counts": {
+     "0": 79,
+     "2": 0,
+     "3": 1
+    },
+    "choice_observations": 1602,
+    "distinct_active_offsets": [
+     1,
+     2,
+     3
+    ],
+    "status": "accepted",
+    "reason": "accepted",
+    "theta_used": [
+     -0.062829,
+     1.032837
+    ],
+    "approx_se": [
+     0.170283,
+     0.079545
+    ],
+    "p_arrival_hat": 0.802697,
+    "p_buy_hat": 0.505597,
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.023176,
+    "diagnostic_max_abs_choice_error_observed": 0.020998
+   },
+   "random_legal_vs_random_legal": {
+    "periods": 2000,
+    "refits": 80,
+    "fallback_rung_counts": {
+     "0": 79,
+     "2": 0,
+     "3": 1
+    },
+    "choice_observations": 1545,
+    "distinct_active_offsets": [
+     1,
+     2,
+     3
+    ],
+    "status": "accepted",
+    "reason": "accepted",
+    "theta_used": [
+     -0.045438,
+     0.949751
+    ],
+    "approx_se": [
+     0.141748,
+     0.081575
+    ],
+    "p_arrival_hat": 0.795704,
+    "p_buy_hat": 0.507528,
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.009376,
+    "diagnostic_max_abs_choice_error_observed": 0.009376
+   },
+   "fixed_mid_vs_fixed_narrow": {
+    "periods": 2000,
+    "refits": 80,
+    "fallback_rung_counts": {
+     "0": 80,
+     "2": 0,
+     "3": 0
+    },
+    "choice_observations": 1566,
+    "distinct_active_offsets": [
+     1,
+     2
+    ],
+    "status": "accepted",
+    "reason": "accepted",
+    "theta_used": [
+     -0.18874,
+     0.886233
+    ],
+    "approx_se": [
+     0.148107,
+     0.101655
+    ],
+    "p_arrival_hat": 0.803696,
+    "p_buy_hat": 0.506832,
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.018196,
+    "diagnostic_max_abs_choice_error_observed": 0.014483
+   },
+   "fixed_mid_vs_fixed_mid": {
+    "periods": 2000,
+    "refits": 80,
+    "fallback_rung_counts": {
+     "0": 0,
+     "2": 0,
+     "3": 80
+    },
+    "choice_observations": 1537,
+    "distinct_active_offsets": [
+     2
+    ],
+    "status": "fallback",
+    "reason": "one_active_offset",
+    "theta_used": [
+     0.0,
+     0.346574
+    ],
+    "approx_se": null,
+    "p_arrival_hat": 0.784216,
+    "p_buy_hat": 0.491407,
+    "diagnostic_max_abs_choice_error_vs_true_law": 0.323657,
+    "diagnostic_max_abs_choice_error_observed": 0.286986
+   }
+  }
+ },
+ "D_failure_cases": [
+  {
+   "case": "too few observations",
+   "cells": [
+    [
+     [
+      1
+     ],
+     0,
+     4
+    ],
+    [
+     [
+      3
+     ],
+     null,
+     5
+    ]
+   ],
+   "reason": "too_few_observations",
+   "status": "fallback",
+   "fallback_rung": 3,
+   "fitted_theta": null,
+   "theta_used": [
+    0.0,
+    0.346574
+   ],
+   "all_probabilities_finite": true
+  },
+  {
+   "case": "one active offset",
+   "cells": [
+    [
+     [
+      2
+     ],
+     0,
+     12
+    ],
+    [
+     [
+      2
+     ],
+     null,
+     18
+    ],
+    [
+     [
+      2,
+      2
+     ],
+     1,
+     9
+    ]
+   ],
+   "reason": "one_active_offset",
+   "status": "fallback",
+   "fallback_rung": 3,
+   "fitted_theta": null,
+   "theta_used": [
+    0.0,
+    0.346574
+   ],
+   "all_probabilities_finite": true
+  },
+  {
+   "case": "wider quotes fill more (slope out of bounds)",
+   "cells": [
+    [
+     [
+      1
+     ],
+     0,
+     2
+    ],
+    [
+     [
+      1
+     ],
+     null,
+     28
+    ],
+    [
+     [
+      3
+     ],
+     0,
+     25
+    ],
+    [
+     [
+      3
+     ],
+     null,
+     5
+    ]
+   ],
+   "reason": "out_of_bounds",
+   "status": "fallback",
+   "fallback_rung": 3,
+   "fitted_theta": [
+    -4.693873,
+    -2.098256
+   ],
+   "theta_used": [
+    0.0,
+    0.346574
+   ],
+   "all_probabilities_finite": true
+  },
+  {
+   "case": "out of bounds after an accepted fit (keeps last accepted)",
+   "cells": [
+    [
+     [
+      1
+     ],
+     0,
+     2
+    ],
+    [
+     [
+      1
+     ],
+     null,
+     28
+    ],
+    [
+     [
+      3
+     ],
+     0,
+     25
+    ],
+    [
+     [
+      3
+     ],
+     null,
+     5
+    ]
+   ],
+   "reason": "out_of_bounds",
+   "status": "fallback",
+   "fallback_rung": 2,
+   "fitted_theta": [
+    -4.693873,
+    -2.098256
+   ],
+   "theta_used": [
+    1.048553,
+    0.715092
+   ],
+   "all_probabilities_finite": true
+  }
+ ],
+ "E_robustness": {
+  "solver_exception": {
+   "reason": "solver_error",
+   "fallback_rung": 2,
+   "solver_error": "LinAlgError('Singular matrix')",
+   "theta_used": [
+    -0.546651,
+    0.450076
+   ],
+   "previous_accepted_theta": [
+    -0.546651,
+    0.450076
+   ],
+   "snapshot_strict_json": true
+  },
+  "non_finite_fit": {
+   "reason": "non_finite",
+   "fallback_rung": 2,
+   "recorded_fitted_theta": [
+    null,
+    null
+   ],
+   "recorded_approx_se": [
+    null,
+    null
+   ],
+   "theta_used": [
+    -0.546651,
+    0.450076
+   ],
+   "snapshot_strict_json_round_trip": true
+  },
+  "incompatible_restores": {
+   "other dealer": {
+    "rejected": true,
+    "message": "Incompatible fill-estimator checkpoint: dealer_id is 'dealer_0', expected 'dealer_1'",
+    "target_unchanged": true
+   },
+   "different K_fit": {
+    "rejected": true,
+    "message": "Incompatible fill-estimator checkpoint: K_fit is 25, expected 7",
+    "target_unchanged": true
+   },
+   "different prior": {
+    "rejected": true,
+    "message": "Incompatible fill-estimator checkpoint: prior is [0.0, 0.34657359027997264], expected [0.0, 1.0]",
+    "target_unchanged": true
+   }
+  }
+ }
+}
