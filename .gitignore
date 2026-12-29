@@ -241,7 +241,8 @@ results/examples/*
 !results/validation/
 !results/validation/three_machine_scaffold.csv
 
-# Small, reproducible B3 review example only
+# Small B3 and P4-B1 review examples only
+!results/examples/p4_b1_preflight.zip
 !results/examples/b3/
 !results/examples/b3/raw.jsonl
 !results/examples/b3/summary.jsonl
@@ -284,9 +285,10 @@ results/performance/*
 !results/performance/compute_budget_v0.csv
 !results/performance/b_handoff_timing.json
 
-# P3-B2 derived pilot tables and curves. Keep step logs and policies local.
+# Pilot tables, curves and manifest. Keep bulk step logs and policies local.
 !results/pilots/
 results/pilots/*
+!results/pilots/manifest.csv
 !results/pilots/q_pilot.json
 !results/pilots/q_fixed_opponent.csv
 !results/pilots/q_coverage.csv
