@@ -1,6 +1,8 @@
-# P3-A2: Integration findings for the Q-learner and the model learner
+# P3-A2 and P3-A3: Integration findings and sign-off
 
-Issue: [P3-A2 / #32](https://github.com/Zerune0/market-making-learning/issues/32).
+Issues: [P3-A2 / #32](https://github.com/Zerune0/market-making-learning/issues/32) (audit) and
+[P3-A3 / #33](https://github.com/Zerune0/market-making-learning/issues/33) (fixes and
+[sign-off](#p3-a3-sign-off)).
 Files: [audit_integration.py](../../scripts/audit_integration.py),
 [integration_cases.json](../../fixtures/integration_cases.json),
 [integration_results.csv](../../results/validation/integration_results.csv) and
@@ -171,3 +173,91 @@ the saved table.
 - The settings are drafts (epsilon 0.30 to 0.05 over 80 decisions), chosen for a short run.
 - The tests plant faults, such as swapped rewards and a second liquidation charge, to confirm
   that the audit detects them.
+
+## P3-A3 sign-off
+
+Files: [sign_off_integration.py](../../scripts/sign_off_integration.py),
+[integration_regressions.json](../../fixtures/integration_regressions.json),
+[integration_signoff.csv](../../results/validation/integration_signoff.csv) and
+[test_integration_signoff.py](../../tests/test_integration_signoff.py).
+
+**Result: all 14 checks pass at main `cf0cd3b`.** The same script on the first audited version
+(`234cbe9`) fails six: F1–F5, plus `learned_data`, because that version has no log record.
+C still has to review this sign-off.
+
+```sh
+python scripts/sign_off_integration.py
+```
+
+It takes a few seconds, writes to `results/local/p3_a3/` and exits with 1 if a check fails.
+
+### Former findings
+
+| ID | At `234cbe9` | Now | Expected value comes from |
+| --- | --- | --- | --- |
+| F1 | Resumed run submits ID 8 at step 2 | Submits ID 5, all 50 rows match | Known-model planner given the prior: ID 5 is the only best action |
+| F2 | Four changed settings accepted | None accepted | Settings must match those used in training |
+| F3 | 0 decisions become 50 | Stays at 0 | A refused checkpoint changes nothing |
+| F4 | One period seen before the first plan | None | P1-C3 design |
+| F5 | 50 of 50 rows without a record | None | One record per training step |
+
+The saved inputs of the five cases are unchanged. P3-A3 made the F4 check stricter: it now
+records when a plan is built, not when one is requested. Both versions give the same answer as before.
+
+### Shared rules
+
+| Check | What it protects | Learners |
+| --- | --- | --- |
+| `trajectory_ledger` | Reward after the price move, penalty on post-trade inventory, one liquidation | Both |
+| `learned_values` | Own reward, gamma 0.95 and no value after the last step, for every Q entry | Q |
+| `learned_data` | Fill cells, arrival and buy rates, planned rewards and the log record | Model |
+| `first_plan_values` | Discount, horizon, masks and terminal treatment in all 11,250 action values | Model |
+| `illegal_actions` | An invalid ID from either dealer stops the step with no draw, move or update | Both |
+| `simultaneous_decisions` | The rival's current ID cannot change the learner's current ID | Both |
+
+Every check except F1–F5 and `first_plan_values` runs with the learner in each seat.
+
+### Trajectory calculated by hand
+
+Four forced steps through B's runner, starting with zero wealth. Dealer x starts with inventory
+1 and cash −100, dealer y with −1 and 100. The reference price goes 100, 101, 100, 100, 101.
+Cash and wealth are shown before the closing trade.
+
+| Step | Event | x: cash, inventory, wealth, reward | y: cash, inventory, wealth, reward |
+| ---: | --- | --- | --- |
+| 0 | x buys at 99, price +1 | −199.05, 2, 2.95, **2.55** | 100, −1, −1, **−1.10** |
+| 1 | y buys at 99, price −1 | −199.05, 2, 0.95, **−2.40** | 0.95, 0, 0.95, **1.95** |
+| 2 | x sells at 102 | −97.10, 1, 2.90, **1.85** | 0.95, 0, 0.95, **0** |
+| 3 | y sells at 101, price +1, close | −97.10, 1, 3.90, **0.70** | 101.90, −1, 0.90, **−0.35** |
+
+Final cash is 3.70 for x and 0.70 for y. This equals each dealer's rewards plus its penalties
+(2.70 + 1.00 and 0.50 + 0.20), so the 0.20 closing cost is charged once. The environment ledger,
+the logs and the learners all match. The arithmetic for each step, the Q entries and the model's
+counts are in `integration_regressions.json`.
+
+### Version for the pilots
+
+| Item | Identity |
+| --- | --- |
+| Main commit checked | `cf0cd3b` |
+| Interface (10 source files) | `920fa3bfa28b3884660f2b48f74b90899b63a6d13f30275430e886baf423fff6` |
+| Market | `configs/base.json`, contract `1.0.0-draft.1` |
+
+`interface_sha256` covers the environment, runner, logs, checkpoints, seeds and both learners.
+**If any of those files change, rerun the command and replace the table.** Two open branches change
+the runner: [PR #110](https://github.com/Zerune0/market-making-learning/pull/110) (`67894ec`) and
+B's pilot branch (`ac1e5f3`). In temporary merges with #110 alone and with both, all 14 checks and
+the full audit still passed. Rerun after they are merged, because the identity will be different.
+
+### Still open
+
+- **C's review.** A/C confirmation of information, masks, discount and terminal treatment is part
+  of the acceptance checklist.
+- **Model record names (B and C).** See F5. This does not affect trading or learning.
+- **P3-C3 is not covered.** Its inventory run and fallback evidence had not arrived.
+- **Learned rivals are not covered.** Q–Q, Model–Q and Model–Model belong to P4-A1. This sign-off
+  is not the pilot entry decision.
+- **Q-learning strength (B).** In review of
+  [PR #110](https://github.com/Zerune0/market-making-learning/pull/110), the three-step Q policy at
+  learning rate 0.1 was only slightly better than random quotes. This is a tuning question, not an
+  integration fault. Compare learning rates before freezing the main settings.

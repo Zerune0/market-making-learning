@@ -520,9 +520,11 @@ def case_first_plan(cls, arguments, base, case):
 
     class Observed(cls):
         def _plan(self):
-            if self.Q is None:
+            first = self.Q is None
+            plan = super()._plan()
+            if first and self.Q is not None:
                 seen.append(self.decisions)
-            return super()._plan()
+            return plan
 
     play(Observed, arguments, base, case["run"])
     return 1, seen[0], f"periods observed before the first plan: {seen[0]}"
