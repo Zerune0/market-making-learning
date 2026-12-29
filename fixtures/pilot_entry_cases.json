@@ -1,0 +1,56 @@
+{
+  "fixture_version": "p4-a1-pilot-entry-v1",
+  "scope": "Short correctness checks. Not pilot data and not main experiments.",
+  "base_config": "configs/base.json",
+  "pairings": [
+    {"id": "Q-Q", "seats": ["Q", "Q"]},
+    {"id": "Model-Q", "seats": ["Model", "Q"]},
+    {"id": "Q-Model", "seats": ["Q", "Model"]},
+    {"id": "Model-Model", "seats": ["Model", "Model"]}
+  ],
+  "starts": [
+    {"id": "neutral", "inventories": [0, 0], "master_seed": 2026122801},
+    {"id": "both_long", "inventories": [2, 2], "master_seed": 2026122802},
+    {"id": "both_short", "inventories": [-2, -2], "master_seed": 2026122803},
+    {"id": "opposite", "inventories": [2, -2], "master_seed": 2026122804}
+  ],
+  "stop_after_steps": [1, 13, 37],
+  "inspected": [
+    {
+      "pairing": "Q-Q", "start": "neutral", "step": 1,
+      "event": {"inventories": [0, 1], "time_remaining": 49, "actions": [7, 3], "order_side": null, "outcome": null, "price_move": 1},
+      "rewards": [0, 0.9],
+      "arithmetic": "No arrival. Dealer 1 holds 1 while the price rises by 1: 1-0.1*1=0.9."
+    },
+    {
+      "pairing": "Q-Q", "start": "neutral", "step": 2,
+      "event": {"inventories": [0, 1], "time_remaining": 48, "actions": [4, 2], "order_side": "sell", "outcome": "no_trade", "price_move": 0},
+      "rewards": [0, -0.1],
+      "arithmetic": "The customer rejects both bids. Dealer 1 still holds 1: -0.1."
+    },
+    {
+      "pairing": "Model-Q", "start": "both_long", "step": 21,
+      "event": {"inventories": [2, 2], "time_remaining": 29, "actions": [3, 5], "order_side": "buy", "outcome": "dealer_0", "price_move": 1},
+      "rewards": [1.85, 1.6],
+      "arithmetic": "Both bids are disabled at +2. Dealer 0 sells at offset 1 and keeps 1: 1-0.05+1*1-0.1=1.85. Dealer 1 holds 2: 2*1-0.1*4=1.6."
+    },
+    {
+      "pairing": "Q-Model", "start": "opposite", "step": 49,
+      "event": {"inventories": [-1, -2], "time_remaining": 1, "actions": [2, 7], "order_side": "sell", "outcome": "no_trade", "price_move": -1},
+      "rewards": [0.7, 1.2],
+      "arithmetic": "Last step. Dealer 0 is short 1 as the price falls: 1-0.1-0.2=0.7. Dealer 1 is short 2: 2-0.4-0.4=1.2. Liquidation is charged once each."
+    },
+    {
+      "pairing": "Model-Model", "start": "both_short", "step": 13,
+      "event": {"inventories": [-2, -2], "time_remaining": 37, "actions": [2, 2], "order_side": "sell", "outcome": "dealer_1", "price_move": 0},
+      "rewards": [-0.4, 0.85],
+      "arithmetic": "Both asks are disabled at -2. Dealer 1 buys at offset 1 and is left short 1: 1-0.05-0.1=0.85. Dealer 0 stays short 2: -0.4."
+    },
+    {
+      "pairing": "Model-Model", "start": "both_short", "step": 49,
+      "event": {"inventories": [-1, -1], "time_remaining": 1, "actions": [8, 8], "order_side": "buy", "outcome": "no_trade", "price_move": 0},
+      "rewards": [-0.3, -0.3],
+      "arithmetic": "Last step with no trade. Each is short 1: -0.1-0.2=-0.3."
+    }
+  ]
+}
