@@ -2,13 +2,15 @@
 
     python scripts/audit_integration.py                 # full table, local output
     python scripts/audit_integration.py --case F1       # reproduce one finding
+    python scripts/audit_integration.py --frequency F1  # how often it happens
 
 The full audit runs each learner through every P3-A1 scenario and recomputes rewards,
 flags, counts and updates from the logged market events. A completed run is not taken as
 evidence that a reward or learned value is right.
 
 With --case, exit code 1 means the finding still reproduces, 0 means it no longer does,
-and 2 means the learner is not on this branch.
+and 2 means the learner is not on this branch. --frequency repeats F1 or F4 over the seeds
+saved with the case and uses the same exit codes.
 """
 
 import argparse
@@ -16,9 +18,11 @@ import copy
 import csv
 import json
 import math
+import os
 import sys
 import tempfile
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import check_agent_integration as p3a1
@@ -435,17 +439,22 @@ def fresh(cls, arguments, public, run, **options):
     return agent
 
 
+def play_with_stop(cls, arguments, base, run, stop):
+    """Every logged row when the run stops after `stop` steps and then resumes."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "run.db"
+        with open_journal(path, source="p3-a2", stop_after=stop) as db:
+            play(cls, arguments, base, run, db)
+        with open_journal(path, source="p3-a2", resume=True) as db:
+            play(cls, arguments, base, run, db)
+            return [row for row, _ in db.history()]
+
+
 def case_resume(cls, arguments, base, case):
     """Stop after a saved step, resume from B's journal and compare every row."""
     run = case["run"]
     full, _ = play(cls, arguments, base, run)
-    with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / "run.db"
-        with open_journal(path, source=case["id"], stop_after=run["stop_after"]) as db:
-            play(cls, arguments, base, run, db)
-        with open_journal(path, source=case["id"], resume=True) as db:
-            play(cls, arguments, base, run, db)
-            resumed = [row for row, _ in db.history()]
+    resumed = play_with_stop(cls, arguments, base, run, run["stop_after"])
     differ = [i for i, (a, b) in enumerate(zip(full, resumed, strict=True)) if a != b]
     if not differ:
         return len(full), 0, "every logged row matches after resuming"
@@ -540,6 +549,40 @@ def run_finding(fixture, base, case, name):
     return CHECKS[case["check"]](cls, arguments, base, case)
 
 
+def frequency_job(job):
+    """Repeat one case for one seed. Returns {label: affected}."""
+    name, case, group, seed = job
+    fixture = json.loads(CASES.read_text(encoding="utf-8"))
+    base = load_config(ROOT / fixture["base_config"])
+    cls, arguments, _ = load_learner(fixture, name)
+    run = {**case["run"], "master_seed": seed, "episodes": group["episodes"]}
+    if case["check"] == "resume":
+        full, _ = play(cls, arguments, base, run)
+        return {
+            f"stop after step {stop}": full
+            != play_with_stop(cls, arguments, base, run, stop)
+            for stop in group["stops"]
+        }
+    _, differences, _ = CHECKS[case["check"]](
+        cls, arguments, base, {**case, "run": run}
+    )
+    return {"all seeds": differences > 0}
+
+
+def frequency(case, name, workers=None):
+    """[(seed count, label, affected runs)] over the seeds saved with the case."""
+    results = []
+    workers = workers or min(4, os.cpu_count() or 1)
+    with ProcessPoolExecutor(workers) as pool:
+        for group in case["frequency"]:
+            jobs = [(name, case, group, seed) for seed in range(group["seeds"])]
+            found = list(pool.map(frequency_job, jobs, chunksize=5))
+            results += [
+                (len(found), label, sum(f[label] for f in found)) for label in found[0]
+            ]
+    return results
+
+
 # -------------------------------------------------------------------- command
 
 
@@ -615,7 +658,13 @@ def main(argv=None):
     )
     fixture = json.loads(CASES.read_text(encoding="utf-8"))
     cases = {c["id"]: c for c in fixture["cases"]}
-    parser.add_argument("--case", choices=list(cases), help="Reproduce one finding")
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument("--case", choices=list(cases), help="Reproduce one finding")
+    only.add_argument(
+        "--frequency",
+        choices=[c for c in cases if "frequency" in cases[c]],
+        help="Repeat one finding over its saved seeds",
+    )
     parser.add_argument(
         "--output",
         type=Path,
@@ -637,6 +686,24 @@ def main(argv=None):
         found = result[case["learner"]][1] > 0
         print("REPRODUCED" if found else "NOT REPRODUCED")
         return int(found)
+
+    if args.frequency:
+        case = cases[args.frequency]
+        print(f"{case['id']}: {case['title']}")
+        try:
+            load_learner(fixture, case["learner"])
+        except Unavailable as error:
+            print(f"Cannot run: {error}")
+            return 2
+        # Only a planning learner has a first plan to check.
+        names = ("q", "model") if case["check"] == "resume" else ("model",)
+        total = {}
+        for name in names:
+            rows = frequency(case, name)
+            for seeds, label, affected in rows:
+                print(f"  {name}: {label}: {affected} of {seeds} runs affected")
+            total[name] = sum(row[2] for row in rows)
+        return int(total[case["learner"]] > 0)
 
     records = full_audit(fixture, p3a1.load_fixture(), base)
     args.output.parent.mkdir(parents=True, exist_ok=True)

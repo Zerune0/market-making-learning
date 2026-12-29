@@ -47,8 +47,6 @@ def status(rows):
 @pytest.mark.parametrize("name", ["q", "model"])
 def test_learners_agree_with_the_independent_calculations(name, scenario):
     results = status(one_case(name, learner(name), scenario))
-    # The missing model update record is finding F5, not a wrong value.
-    results.pop("update_log")
     assert set(results.values()) == {"pass"}
 
 
@@ -160,7 +158,6 @@ def test_known_planner_matches_the_environment_and_a_changed_law_does_not(monkey
 
 
 def test_q_learner_passes_every_saved_case():
-    # The model learner's results are not asserted, so a fix cannot break this test.
     for case in FIXTURE["cases"]:
         assert audit.run_finding(FIXTURE, BASE, case, "q")[1] == 0
 
@@ -176,6 +173,20 @@ def test_committed_table_covers_both_learners_and_assigns_every_failure():
         assert row["status"] in ("pass", "fail", "not_applicable")
         assert (row["status"] == "fail") == bool(row["finding"]) == bool(row["owner"])
         assert not row["finding"] or row["finding"] in cases
+
+
+def test_frequency_repeats_the_saved_case_over_seeds():
+    cases = {c["id"]: c for c in FIXTURE["cases"]}
+    resume = {
+        **cases["F1"],
+        "frequency": [{"seeds": 2, "episodes": 1, "stops": [1, 7]}],
+    }
+    assert audit.frequency(resume, "q", workers=1) == [
+        (2, "stop after step 1", 0),
+        (2, "stop after step 7", 0),
+    ]
+    first_plan = {**cases["F4"], "frequency": [{"seeds": 3, "episodes": 1}]}
+    assert audit.frequency(first_plan, "model", workers=1) == [(3, "all seeds", 0)]
 
 
 def test_command_reports_a_missing_learner(monkeypatch, capsys):
