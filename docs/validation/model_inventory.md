@@ -19,7 +19,7 @@ Evidence (all in `results/validation/`):
 | [model_inventory_summary.json](../../results/validation/model_inventory_summary.json) | Settings, checks and the means over seeds quoted below |
 | [model_component_costs.json](../../results/validation/model_component_costs.json) | Fitting, planning and lookup times for B (machine-dependent; not in the reproducibility test) |
 
-Tests: `tests/test_model_inventory.py` regenerates all fallback cases and one main run per horizon and compares them with the saved files: counts, reasons, rungs and flags must match exactly, and six-decimal numbers within 2e-6 (one unit in the last place, which can differ between operating systems). It also checks the claims below.
+Tests: `tests/test_model_inventory.py` regenerates all fallback cases and one main run per horizon and compares them with the saved files: counts, reasons, rungs and flags must match exactly, and six-decimal numbers are compared with an absolute tolerance of 2e-6 to allow for small cross-platform floating-point differences (a value that rounds the other way differs by 1e-6). It also checks the claims below.
 
 **Command for A** (unchanged from P3-C2):
 ```
@@ -134,7 +134,7 @@ Results with the fix:
 - The saved P3-C1 (`fill_estimator_demo.json`) and P3-C2 evidence regenerate unchanged.
 - A regression test (`test_newton_converges_where_the_old_gain_rule_stalled`) uses the real refit that the old rule rejected, saved as `fixtures/fill_fit_stall_case.json`. It fails on the old solver and passes on the new one.
 
-The reproduction tests compare counts, reasons and rungs exactly. Six-decimal numbers may differ by one unit in the last place, which can happen between operating systems.
+The reproduction tests compare counts, reasons and rungs exactly. Six-decimal numbers are compared with an absolute tolerance of 2e-6, to allow for small cross-platform floating-point differences.
 
 ## 4. Component costs for B
 

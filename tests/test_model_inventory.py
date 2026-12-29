@@ -48,11 +48,11 @@ def as_csv_rows(rows):
 
 
 def _close(a, b, tol=2e-6):
-    """Equal, allowing the last printed digit of a float to differ.
+    """Equal, allowing small cross-platform differences in rounded floats.
 
-    Counts, reasons, rungs and flags must match exactly; only non-integer
-    numbers (rounded to 6 decimals) may differ by one unit in the last place,
-    which can happen across operating systems.
+    Counts, reasons, rungs and flags must match exactly. Non-integer numbers
+    (rounded to 6 decimals) are compared with an absolute tolerance of 2e-6: a
+    value that rounds the other way on another machine differs by 1e-6.
     """
     if isinstance(a, str) and isinstance(b, str):
         if a == b:
@@ -214,7 +214,7 @@ def test_learner_holds_no_true_parameters():
         assert word not in text
 
 
-def test_row_comparison_allows_only_last_digit_float_differences():
+def test_row_comparison_allows_only_small_float_differences():
     row = {"fit_reason": "accepted", "fallback_rung": "0", "theta": "0.360431"}
     assert _close(row, {**row, "theta": "0.360432"})
     assert not _close(row, {**row, "theta": "0.360441"})
