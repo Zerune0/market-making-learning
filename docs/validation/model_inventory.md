@@ -19,13 +19,13 @@ Evidence (all in `results/validation/`):
 | [model_inventory_summary.json](../../results/validation/model_inventory_summary.json) | Settings, checks and the means over seeds quoted below |
 | [model_component_costs.json](../../results/validation/model_component_costs.json) | Fitting, planning and lookup times for B (machine-dependent; not in the reproducibility test) |
 
-Tests: `tests/test_model_inventory.py` regenerates all fallback cases and one main run per horizon, compares them byte-for-byte with the saved files, and checks the claims below.
+Tests: `tests/test_model_inventory.py` regenerates all fallback cases and one main run per horizon and compares them with the saved files: counts, reasons, rungs and flags must match exactly, and six-decimal numbers within 2e-6 (one unit in the last place, which can differ between operating systems). It also checks the claims below.
 
 **Command for A** (unchanged from P3-C2):
 ```
 python scripts/check_agent_integration.py --agent qd2.agents.model_based:ModelBasedAgent --agent-kwargs '{"start": 0.1, "end": 0.01, "decay_decisions": 1000}'
 ```
-Result: 42 passed, 0 failed. A's five P3-A2 findings are fixed in `1fa9705`, and with both PRs merged `--case F1`…`F5` no longer reproduce (P3-C2 doc §8).
+Result: 42 passed, 0 failed. A's five P3-A2 findings are fixed in `1fa9705` (merged with #108). A's audit PR #109 is still open. On a local branch that combines it with that fix, `--case F1`…`F5` no longer reproduce (P3-C2 doc §8).
 
 ## 1. Setup
 
