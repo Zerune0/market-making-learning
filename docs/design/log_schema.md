@@ -42,6 +42,21 @@ Use `(run_id, mode, episode)` to join raw and summary data within one attempt. A
 
 For integrated runs also store the executed Git revision, dependency versions, pilot/main designation, pairing, seat map, master seed, resolved episode counts and budgets, checkpoint paths, attempt ID, machine ID, full elapsed time, output location, failure cause and audit status. These are required before analysis. Fixture metadata alone is ineligible.
 
+## Model training records for P3-A2 F5
+
+The runner copies each learner’s optional `last_update` immediately after
+`update`. The existing `dealers[d].q_update` key is the wire format used by
+the A2 audit. Q training retains its six numeric fields. The proposed model
+record has `kind="model"`, `decision`, `refit`, `fit_reason`, `fallback_rung`,
+`theta_used` (intercept and sensitivity) and `replans`. Count a rung only
+when `refit` is true. Record the current fit even between refits. Keep
+`last_update` null for frozen evaluation and baselines. Consumers must
+check the kind before reading TD fields. Never include simulator truth,
+oracle values or RNG state in the update record.
+
+B tests the runner with a mutable stand-in. C owns production of the
+model record. Verify it against A’s F5 replay before closing the finding.
+
 ## Seeds, identifiers and configuration identity
 
 - The draft CSV uses `p1-b3-v1-{pairing}-{exploration}-{replicate:02d}` in declared order. Each master seed is the first configured seed plus the zero-based CSV data-row number. Freeze actual seed assignments with the manifest. A retry reuses that assignment.
