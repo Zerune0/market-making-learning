@@ -1,5 +1,24 @@
 {
  "task": "P3-C2",
+ "planner_config": {
+  "file": "configs/model_planner_draft.json",
+  "approved_for_integration": false,
+  "applied_settings": {
+   "kappa": 0.5,
+   "zeta": 0.99,
+   "K_fit": 25,
+   "estimator": {
+    "lam_reg": 0.01,
+    "N_min": 20,
+    "beta_bounds": [
+     0.05,
+     10.0
+    ],
+    "intercept_max": 5.0,
+    "estimate_side_share": true
+   }
+  }
+ },
  "opponent": {
   "name": "fixed_narrow",
   "action_id": 0

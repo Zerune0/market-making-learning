@@ -106,12 +106,47 @@ A fill earns spread 2 − fee 0.05 − penalty 0.1·1² = 1.85. There's no liqui
 
 ## 7. Caching, checkpoints and frozen evaluation
 
-- **Cache key:** the exact (α, β, p, ρ) used plus a SHA-256 digest of the whole opponent tensor. The plan is rebuilt only when that key changes, and replans happen only after a refit or an episode end (P1-C2). A test changes the opponent model at a state unrelated to the agent's own inventory and confirms the cache is rebuilt, which is the issue's common mistake. One replan (opponent tensor plus 50-step recursion) takes about 2.2 ms here.
-- **Checkpoints:** `snapshot()`/`restore()` hold the agent RNG streams, the P3-C1 estimator checkpoint (validated) and the opponent counts, all strict JSON. A checkpoint from another dealer or with different settings is rejected and the agent is unchanged.
-- **Frozen evaluation:** 20 episodes from a saved model leave the model byte-for-byte unchanged. There's no exploration and no updates.
+- **First plan:** built in `reset` from the prior alone (no data, uniform opponent), so it never depends on whether the first action explores.
+- **Cache key:** the exact (α, β, p, ρ) used plus a SHA-256 digest of the whole opponent tensor. The plan is rebuilt only when that key changes, and replans happen only after a refit or an episode end (P1-C2). Between those points the live estimates keep moving (p̂ and ρ̂ count every period, and opponent counts every step) while the active plan stays fixed. A test changes the opponent model at a state unrelated to the agent's own inventory and confirms the cache is rebuilt, which is the issue's common mistake. One replan (opponent tensor plus 50-step recursion) takes about 2.3 ms here.
+- **Checkpoints** (`snapshot()`/`restore()`, schema `p3-c2-model-based-v2`, strict JSON, about 120 KB at H = 50) hold:
+  - the phase, the three random streams, the public configuration and the settings;
+  - the P3-C1 estimator checkpoint and the live opponent counts;
+  - the **active plan's exact inputs** (fill parameters and the opponent counts at the time of the last plan), from which `restore` rebuilds the same plan rather than one from the newer live counts.
+- **Restore validates everything before changing anything.** It checks the phase, dealer, settings, public configuration, opponent counts, plan inputs, decision and plan counts, the estimator checkpoint and every random stream on a copy, and only then swaps them in. A frozen agent accepts only its own policy. Tests check 16 kinds of broken checkpoint and confirm that each leaves the agent's full state unchanged, including its random streams and plan.
+- **Settings** are stored as JSON reads them back, so a tuple such as `beta_bounds` survives a save and load. Unknown estimator settings are refused.
+- **Frozen evaluation:** 20 episodes from a saved model leave the model byte-for-byte unchanged. There's no exploration and no updates, and the runner logs no update record.
 
-## 8. Limits
+## 8. Review fixes (A's P3-A2 findings, B's review)
+
+| Finding | Fix | Check |
+| --- | --- | --- |
+| F1: resuming mid-episode changes later actions | Checkpoint saves the active plan's inputs; `restore` rebuilds that plan | `--case F1` no longer reproduces. A's sweep (80 seeds × 2 episodes × stops 1, 2, 3, 5): 128 of 320 resumes differed before, 0 of 320 now; 0 of 800 with stops 10, 40, 49, 50, 60 and 99 added. Six resume tests compare every logged row |
+| F2: a model loads under other public settings | `public_config` is saved and must match exactly | `--case F2`: no change accepted; a test per field (γ, fee, penalty, liquidation cost, offsets) |
+| F3: a rejected checkpoint changes the agent | Validate-then-swap (above) | `--case F3`: 0 decisions before and after; 16 broken checkpoints, no change |
+| F4: the first plan can use later data | First plan in `reset` | `--case F4`: 0 periods; 0 of 200 seeds (73 of 200 before); a test with ε = 1 |
+| F5: no update record in the runner log | `last_update` set every training step | `--case F5`: 0 of 50 rows empty; a test checks every row |
+| B: frozen policy could be replaced by a training snapshot | Phase must match; a frozen agent accepts only its own policy | Test |
+| B: settings fail after a JSON round trip | Settings normalized at construction | Test with tuple `beta_bounds` and `prior` |
+| B: config loader (P1-C3 §12 item 7) | `load_planner_config()` / `ModelBasedAgent.from_config()` | Tests below |
+
+**Config loader.** `load_planner_config(path=None, *, allow_draft=False)` reads `configs/model_planner_draft.json` and returns the agent settings (κ, ζ, K_fit and the estimator settings). It refuses any unknown or missing key at every level. Each key falls into one of three groups:
+- **applied:** λ_reg, N_min, β bounds, |α| max, K_fit, side share, prior override, κ, ζ;
+- **fixed:** values this code uses, such as the solver limits, the minimum of 2 offsets, the fallback ladder and the back-off order. These must match exactly, and a test checks them against `qd2.models.fill`;
+- **descriptive text:** type-checked only.
+
+A config with `approved_for_integration: false` is refused unless `allow_draft=True`, because no draft authorizes a main run. Every name in `diagnostics_logged` must appear in the update record. The demo now builds its agents through this loader, and no evidence number changed.
+
+**Update record (F5).** Each training step's `last_update` uses the P1-C3 `diagnostics_logged` names:
+- **fit:** `fit_status`, `fit_reason`, `fallback_active`, `fallback_rung`, `n_fit_obs`, `distinct_active_offsets`;
+- **estimates:** `fill_intercept_hat`, `fill_sensitivity_hat`, `p_arr_hat`, `rho_hat`;
+- **plan:** `refit`, `replanned`, `plan_version` (number of plans built so far), `plan_fill` (the parameters of the active plan, which lag the live estimates between refits) and `min_opp_mass` (the smallest raw opponent count over all (h, q_self, q_opp) cells).
+
+B's runner already logs `last_update` under `q_update`, so no runner change was needed. The field name and contents are open for B and C to agree on.
+
+## 9. Limits
 
 - The learning evidence uses one fixed opponent (id 0). Against a learning rival the opponent model is a stationary approximation by design (P1-C3 §8.1). Its decay ζ is the only adaptation.
 - Rung 3 keeps the full prior (see P3-C1 §5). This matters only when every observed quote uses a single offset.
-- Settings (κ, ζ, K_fit, ε schedule) are the draft values from `configs/model_planner_draft.json` and the protocol. They are not tuned.
+- Settings (κ, ζ, K_fit) come from `configs/model_planner_draft.json` through the loader, and the ε schedule from the protocol. They are not tuned.
+- The draft's `acting.exploration` text says exploration is a runner wrapper. Following B's Q-learner (P3-B1), exploration is inside the agent so both learners use identical draws (§4). The loader does not interpret that text, and the draft should be updated to match.
+- The import guard in `tests/test_planning.py` now checks imports of `qd2.planning` and `qd2.oracle` (static, relative and `importlib`) instead of the bare words, so the loader can name the config key `oracle_only_diagnostics`. A test confirms the guard still catches each import form.

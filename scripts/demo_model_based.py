@@ -47,6 +47,7 @@ from qd2.agents.model_based import (  # noqa: E402
     QS,
     ModelBasedAgent,
     backward,
+    load_planner_config,
     marginal,
     outcome_tensor,
     reward_table,
@@ -136,7 +137,9 @@ def part1():
 # ----------------------------------------------------------------- part 2
 def train(episodes, schedule=SCHEDULE):
     total = episodes * BASE["public_config"]["horizon"]
-    agent = ModelBasedAgent(**schedule, decay_decisions=max(1, math.floor(0.8 * total)))
+    agent = ModelBasedAgent.from_config(
+        allow_draft=True, **schedule, decay_decisions=max(1, math.floor(0.8 * total))
+    )
     summaries = [
         s
         for _, s in run_episodes(
@@ -314,7 +317,9 @@ def part5(agent):
 # ----------------------------------------------------------------- part 6
 def part6(agent):
     pub = BASE["public_config"]
-    frozen = ModelBasedAgent(**SCHEDULE, decay_decisions=agent.decay)
+    frozen = ModelBasedAgent.from_config(
+        allow_draft=True, **SCHEDULE, decay_decisions=agent.decay
+    )
     saved = agent.model_state()
     returns = [
         s["dealers"]["dealer_0"]["discounted_return"]
@@ -331,7 +336,7 @@ def part6(agent):
     after = frozen.model_state()
     unchanged = json.dumps(after, sort_keys=True) == json.dumps(saved, sort_keys=True)
     seeds = {"exploration_gate": 11, "exploratory_action": 22, "greedy_tie_break": 33}
-    m = ModelBasedAgent(**SCHEDULE, decay_decisions=40)
+    m = ModelBasedAgent.from_config(allow_draft=True, **SCHEDULE, decay_decisions=40)
     q = QLearningAgent(alpha=0.1, **SCHEDULE, decay_decisions=40)
     for a in (m, q):
         a.reset(
@@ -383,6 +388,11 @@ def main(argv=None):
     p3, p5, p6 = part3(longest), part5(longest), part6(longest)
     result = {
         "task": "P3-C2",
+        "planner_config": {
+            "file": "configs/model_planner_draft.json",
+            "approved_for_integration": False,
+            "applied_settings": load_planner_config(allow_draft=True),
+        },
         "opponent": {"name": "fixed_narrow", "action_id": OPPONENT_ID},
         "schedule": {**SCHEDULE, "decay": "floor(0.8 x training decisions)"},
         "part1_planning_path_vs_known_model": p1,

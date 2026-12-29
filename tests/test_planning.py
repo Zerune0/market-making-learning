@@ -1,5 +1,6 @@
 """P2-C1 checks for the known-model finite-horizon planner (src/qd2/planning.py)."""
 
+import ast
 import importlib.util
 import json
 import math
@@ -179,14 +180,51 @@ def test_opponent_validation():
         marginal_transitions(KnownModel(load_config(DEBUG)), 0, 0, 1, 0, bad)
 
 
+BENCHMARK_MODULES = {"planning", "oracle"}
+
+
+def _imported_modules(tree):
+    """Every module name an AST imports, including ``from . import x`` names."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            yield node.module or ""
+            yield from ((node.module or "") + "." + a.name for a in node.names)
+        elif (
+            isinstance(node, ast.Call)
+            and getattr(node.func, "attr", getattr(node.func, "id", None))
+            in ("import_module", "__import__")
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+        ):
+            yield str(node.args[0].value)
+
+
 def test_learning_agents_do_not_import_the_oracle():
     # Only the benchmark modules may read the true law (planning.py, oracle.py).
+    # Checks imports (static, relative, importlib), not words, so a config key
+    # such as "oracle_only_diagnostics" may be named.
     for path in (ROOT / "src/qd2").rglob("*.py"):
         if path.name in ("planning.py", "oracle.py"):
             continue
-        text = path.read_text(encoding="utf-8")
-        assert "planning" not in text, f"{path} imports the benchmark oracle"
-        assert "oracle" not in text, f"{path} imports the benchmark oracle"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for name in _imported_modules(tree):
+            parts = set(name.replace("..", ".").split("."))
+            assert not parts & BENCHMARK_MODULES, f"{path} imports {name}"
+
+
+def test_import_guard_detects_benchmark_imports():
+    # The guard must catch each way of importing the benchmark modules.
+    for source in (
+        "from ..planning import solve",
+        "from .. import oracle",
+        "import qd2.oracle",
+        "from qd2.planning import KnownModel",
+        "importlib.import_module('qd2.oracle')",
+    ):
+        names = set(_imported_modules(ast.parse(source)))
+        assert any(set(n.split(".")) & BENCHMARK_MODULES for n in names), source
 
 
 def test_saved_oracle_values_reproduce(tmp_path):

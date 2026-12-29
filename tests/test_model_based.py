@@ -1,6 +1,7 @@
 """P3-C2 checks for the estimated-transition model-based learner."""
 
 import importlib.util
+import inspect
 import json
 import math
 import random
@@ -16,19 +17,24 @@ sys.path.insert(0, str(ROOT / "src"))
 from qd2.agents.baselines import FixedAgent  # noqa: E402
 from qd2.agents.model_based import (  # noqa: E402
     CANON,
+    DRAFT_CONFIG,
     IS_CANON,
     NID,
     OUTCOMES,
+    UPDATE_RECORD_KEYS,
     ModelBasedAgent,
     OpponentModel,
     backward,
+    load_planner_config,
     marginal,
     outcome_tensor,
     reward_table,
     transition_rows,
 )
 from qd2.agents.q_learning import QLearningAgent  # noqa: E402
+from qd2.checkpoint import open_journal  # noqa: E402
 from qd2.env import MarketEnvironment  # noqa: E402
+from qd2.models.fill import STATUS_REASONS, FillEstimator  # noqa: E402
 from qd2.planning import solve  # noqa: E402
 from qd2.runner import run_episodes  # noqa: E402
 from qd2.seeds import seed_bundle  # noqa: E402
@@ -293,6 +299,380 @@ def test_snapshot_round_trip_and_rejection_without_change():
     with pytest.raises(ValueError):
         changed.restore(state)
     assert json.dumps(changed.model_state(), sort_keys=True) == before
+
+
+# ----------------------------------------------------------------- review fixes
+# A's P3-A2 findings F1-F5 (PR #109) and B's P3-C2 review, one test each or more.
+def play(agent, *, master_seed=37, episodes=1, journal=None, run_id="resume"):
+    rows = []
+    for episode, _ in run_episodes(
+        MarketEnvironment(),
+        {"dealer_0": agent, "dealer_1": FixedAgent(0)},
+        BASE,
+        run_id=run_id,
+        master_seed=master_seed,
+        episodes=episodes,
+        journal=journal,
+    ):
+        rows += episode
+    return json.loads(json.dumps(rows, allow_nan=False))
+
+
+def schedule_agent(**kw):
+    return ModelBasedAgent(start=0.3, end=0.05, decay_decisions=80, **kw)
+
+
+def everything(agent):
+    """All live state a failed restore must leave alone."""
+    return json.dumps(
+        {
+            "snapshot": agent.snapshot(),
+            "last_update": agent.last_update,
+            "Q": agent.Q.tolist(),
+            "key": list(agent._key),
+        },
+        sort_keys=True,
+    )
+
+
+@pytest.mark.parametrize(
+    ("seed", "stop", "episodes"),
+    [(37, 1, 1), (37, 2, 2), (8, 5, 2), (3, 49, 2), (3, 50, 2), (11, 61, 2)],
+)
+def test_resume_mid_episode_matches_an_uninterrupted_run(
+    tmp_path, seed, stop, episodes
+):
+    # F1: seed 37 stopped after step 1 used to submit 8 instead of 5 at (-1,0,48).
+    full = play(schedule_agent(), master_seed=seed, episodes=episodes)
+    path = tmp_path / "run.db"
+    with open_journal(path, source="p3c2", stop_after=stop) as db:
+        play(schedule_agent(), master_seed=seed, episodes=episodes, journal=db)
+    with open_journal(path, source="p3c2", resume=True) as db:
+        play(schedule_agent(), master_seed=seed, episodes=episodes, journal=db)
+        resumed = [row for row, _ in db.history()]
+    assert resumed == full  # actions and update records, every row
+
+
+def test_checkpoint_rebuilds_the_active_plan_not_a_fresh_one():
+    agent = new_agent(K_fit=1000)  # no refit inside the episode
+    rows = play(agent, master_seed=37)
+    assert rows  # inputs drift after the last plan only between refits:
+    agent.opponent.observe(0, 0, 10, 4)
+    agent.fills.n_periods += 3
+    agent.fills.decisions += 3
+    agent.decisions += 3
+    state = json.loads(json.dumps(agent.snapshot(), allow_nan=False))
+    copy_ = new_agent(K_fit=1000)
+    copy_.restore(state)
+    assert np.array_equal(copy_.Q, agent.Q) and copy_._key == agent._key
+    assert copy_.replans == agent.replans
+    copy_._plan()  # the live (newer) inputs give a different plan
+    assert copy_._key != agent._key
+
+
+def test_first_plan_uses_the_prior_even_when_the_first_action_explores():
+    # F4: with epsilon 1 every action explores; the plan must still come from
+    # the prior at reset and change only at a refit or the episode end.
+    agent = ModelBasedAgent(start=1.0, end=1.0, decay_decisions=1, K_fit=1000)
+    agent.reset(
+        dealer_id="dealer_0", public_config=PUB, seed_bundle=SEEDS, mode="training"
+    )
+    prior = agent.fills.prior
+    assert agent.replans == 1 and agent.Q is not None
+    assert agent._plan_inputs["fill"]["alpha"] == prior[0]
+    assert agent._plan_inputs["fill"]["beta"] == prior[1]
+    assert agent._plan_inputs["fill"]["p_arrival"] == 0.5
+    assert not agent._plan_inputs["opponent_counts"].any()
+    rows = play(agent, master_seed=8)
+    versions = [r["dealers"]["dealer_0"]["q_update"]["plan_version"] for r in rows]
+    assert versions[:-1] == [1] * (len(rows) - 1) and versions[-1] == 2
+
+
+PUBLIC_CHANGES = {
+    "gamma": 0.5,
+    "fee": 0.5,
+    "inventory_penalty": 0.5,
+    "liquidation_cost": 1.0,
+    "offsets": [1, 2, 4],
+}
+
+
+@pytest.mark.parametrize("field", sorted(PUBLIC_CHANGES))
+def test_saved_model_refuses_other_public_settings(field):
+    # F2: the Q-learner already refuses these; so must the model learner.
+    agent = schedule_agent()
+    play(agent)
+    saved = json.loads(json.dumps(agent.model_state()))
+    frozen = schedule_agent()
+    with pytest.raises(ValueError, match="public configuration"):
+        frozen.reset(
+            dealer_id="dealer_0",
+            public_config={**PUB, field: PUBLIC_CHANGES[field]},
+            seed_bundle=SEEDS,
+            mode="frozen_evaluation",
+            checkpoint=saved,
+        )
+    # Unchanged settings still load.
+    frozen.reset(
+        dealer_id="dealer_0",
+        public_config=PUB,
+        seed_bundle=SEEDS,
+        mode="frozen_evaluation",
+        checkpoint=saved,
+    )
+    assert np.array_equal(frozen.Q, agent.Q)
+
+
+def _broken_snapshots(state):
+    """(name, checkpoint) pairs that must each be refused without any change."""
+
+    def edit(fn):
+        s = json.loads(json.dumps(state))
+        fn(s)
+        return s
+
+    yield "missing rng stream", edit(lambda s: s["rng"].pop("exploration_gate"))
+    yield (
+        "malformed rng state",
+        edit(lambda s: s["rng"].__setitem__("greedy_tie_break", [3, [1, 2], None])),
+    )
+    yield "rng not a list", edit(lambda s: s["rng"].__setitem__("greedy_tie_break", 5))
+    yield "wrong phase", edit(lambda s: s.__setitem__("mode", "frozen_evaluation"))
+    yield "unknown snapshot key", edit(lambda s: s.__setitem__("extra", 1))
+    yield "unknown model key", edit(lambda s: s["model"].__setitem__("extra", 1))
+    yield (
+        "other public config",
+        edit(lambda s: s["model"]["public_config"].__setitem__("fee", 0.5)),
+    )
+    yield (
+        "negative opponent count",
+        edit(lambda s: s["model"]["opponent_counts"][3][2][2].__setitem__(0, -1.0)),
+    )
+    yield (
+        "opponent counts wrong shape",
+        edit(lambda s: s["model"].__setitem__("opponent_counts", [[0.0]])),
+    )
+    yield (
+        "plan counts wrong shape",
+        edit(lambda s: s["model"]["plan_inputs"].__setitem__("opponent_counts", [0.0])),
+    )
+    yield (
+        "plan fill out of range",
+        edit(lambda s: s["model"]["plan_inputs"]["fill"].__setitem__("p_arrival", 1.5)),
+    )
+    yield (
+        "plan fill missing",
+        edit(lambda s: s["model"]["plan_inputs"]["fill"].pop("p_buy")),
+    )
+    yield (
+        "decisions disagree",
+        edit(
+            lambda s: s["model"].__setitem__("decisions", s["model"]["decisions"] + 1)
+        ),
+    )
+    yield "bad plan count", edit(lambda s: s["model"].__setitem__("replans", 0))
+    yield (
+        "fill checkpoint corrupt",
+        edit(lambda s: s["model"]["fills"].__setitem__("schema", "x")),
+    )
+    yield "not a dict", [1, 2]
+
+
+def test_rejected_checkpoints_change_nothing():
+    # F3 and B's item 2: validate everything before replacing any live state.
+    trained_ = schedule_agent()
+    play(trained_)
+    state = json.loads(json.dumps(trained_.snapshot(), allow_nan=False))
+    target = schedule_agent()
+    target.reset(
+        dealer_id="dealer_0", public_config=PUB, seed_bundle=SEEDS, mode="training"
+    )
+    before = everything(target)
+    refused = 0
+    for name, broken in _broken_snapshots(state):
+        with pytest.raises(ValueError):
+            target.restore(broken)
+        assert everything(target) == before, name
+        refused += 1
+    assert refused == 16 and target.decisions == 0
+    target.restore(state)  # the intact checkpoint still loads
+    assert target.decisions == trained_.decisions
+
+
+def test_frozen_agent_refuses_a_different_policy_but_accepts_its_own():
+    # B: a training snapshot could replace a frozen policy.
+    first, second = schedule_agent(), schedule_agent()
+    play(first, master_seed=37)
+    play(second, master_seed=38)
+    frozen = schedule_agent()
+    frozen.reset(
+        dealer_id="dealer_0",
+        public_config=PUB,
+        seed_bundle=SEEDS,
+        mode="frozen_evaluation",
+        checkpoint=json.loads(json.dumps(first.model_state())),
+    )
+    other = {**second.snapshot(), "mode": "frozen_evaluation"}
+    before = everything(frozen)
+    with pytest.raises(ValueError, match="frozen policy"):
+        frozen.restore(json.loads(json.dumps(other)))
+    assert everything(frozen) == before
+    with pytest.raises(ValueError, match="phase"):
+        frozen.restore(json.loads(json.dumps(second.snapshot())))  # training phase
+    assert everything(frozen) == before
+    own = json.loads(json.dumps(frozen.snapshot()))
+    frozen.restore(own)
+    assert everything(frozen) == before
+
+
+def test_settings_survive_a_json_round_trip():
+    # B's item 3: a tuple such as beta_bounds must not break a saved model.
+    settings = {"beta_bounds": (0.05, 10.0), "prior": (0.0, 0.3)}
+    agent = schedule_agent(estimator=settings)
+    play(agent)
+    saved = json.loads(json.dumps(agent.snapshot(), allow_nan=False))
+    again = schedule_agent(estimator=settings)
+    again.reset(
+        dealer_id="dealer_0", public_config=PUB, seed_bundle=SEEDS, mode="training"
+    )
+    again.restore(saved)
+    frozen = schedule_agent(estimator=settings)
+    frozen.reset(
+        dealer_id="dealer_0",
+        public_config=PUB,
+        seed_bundle=SEEDS,
+        mode="frozen_evaluation",
+        checkpoint=saved["model"],
+    )
+    assert np.array_equal(frozen.Q, agent.Q) and np.array_equal(again.Q, agent.Q)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"estimator": {"K_fit": 10}},  # K_fit belongs to the agent
+        {"estimator": {"lam_reg": 0.01, "typo": 1}},
+        {"kappa": 0.0},
+        {"zeta": 1.5},
+        {"kappa": float("nan")},
+    ],
+)
+def test_constructor_refuses_unknown_or_invalid_settings(kwargs):
+    with pytest.raises(ValueError):
+        schedule_agent(**kwargs)
+
+
+def test_draft_config_loads_and_matches_the_defaults():
+    with pytest.raises(ValueError, match="draft"):
+        load_planner_config()
+    cfg = load_planner_config(allow_draft=True)
+    assert cfg == {
+        "kappa": 0.5,
+        "zeta": 0.99,
+        "K_fit": 25,
+        "estimator": {
+            "lam_reg": 0.01,
+            "N_min": 20,
+            "beta_bounds": [0.05, 10.0],
+            "intercept_max": 5.0,
+            "estimate_side_share": True,
+        },
+    }
+    # Each applied value equals the FillEstimator / agent default.
+    defaults = inspect.signature(FillEstimator).parameters
+    for k, v in cfg["estimator"].items():
+        assert (
+            list(v) == list(defaults[k].default)
+            if k == "beta_bounds"
+            else (v == defaults[k].default)
+        ), k
+    agent = ModelBasedAgent.from_config(
+        allow_draft=True, start=0.3, end=0.05, decay_decisions=80
+    )
+    assert agent.kappa == 0.5 and agent.zeta == 0.99 and agent.K_fit == 25
+
+
+def test_config_constants_are_the_ones_the_estimator_uses():
+    # Fixed values the loader requires must match qd2.models.fill.
+    import qd2.models.fill as fill_module
+
+    solver = json.loads(DRAFT_CONFIG.read_text())["estimator"]["solver"]
+    assert (
+        inspect.signature(fill_module.fit_mnl).parameters["max_iter"].default
+        == solver["max_iterations"]
+    )
+    source = inspect.getsource(fill_module._newton)
+    assert f"< {solver['gradient_tolerance']:.0e}".replace("e-0", "e-") in source
+    assert f"< {solver['accept_gradient_tolerance']:.0e}".replace("e-0", "e-") in source
+    assert f"t > {solver['min_step']:.0e}".replace("e-0", "e-") in source
+
+
+def _config_edit(tmp_path, fn):
+    data = json.loads(DRAFT_CONFIG.read_text())
+    fn(data)
+    path = tmp_path / "cfg.json"
+    path.write_text(json.dumps(data))
+    return path
+
+
+@pytest.mark.parametrize(
+    ("name", "edit"),
+    [
+        ("unknown top key", lambda d: d.__setitem__("kapa", 0.5)),
+        ("unknown estimator key", lambda d: d["estimator"].__setitem__("lamreg", 1)),
+        ("unknown solver key", lambda d: d["estimator"]["solver"].__setitem__("x", 1)),
+        ("missing key", lambda d: d["opponent_model"].pop("zeta")),
+        (
+            "fixed value changed",
+            lambda d: d["estimator"]["solver"].__setitem__("max_iterations", 60),
+        ),
+        (
+            "ladder changed",
+            lambda d: d["estimator"].__setitem__(
+                "fallback_ladder", ["accepted_fit", "prior"]
+            ),
+        ),
+        ("type changed", lambda d: d.__setitem__("approved_for_integration", "no")),
+        ("diagnostic not logged", lambda d: d["diagnostics_logged"].append("x_hat")),
+    ],
+)
+def test_config_loader_refuses_unknown_missing_or_changed_keys(tmp_path, name, edit):
+    with pytest.raises(ValueError):
+        load_planner_config(_config_edit(tmp_path, edit), allow_draft=True)
+
+
+def test_every_training_row_logs_a_model_update_record():
+    # F5 and B's item 4: per-step record in B's runner log.
+    agent = schedule_agent()
+    rows = play(agent, master_seed=37, episodes=2)
+    records = [r["dealers"]["dealer_0"]["q_update"] for r in rows]
+    assert all(set(rec) == set(UPDATE_RECORD_KEYS) for rec in records)
+    draft = json.loads(DRAFT_CONFIG.read_text())["diagnostics_logged"]
+    assert set(draft) <= set(UPDATE_RECORD_KEYS)
+    versions = [rec["plan_version"] for rec in records]
+    assert versions == sorted(versions) and versions[0] >= 1
+    previous = 1
+    for rec, row in zip(records, rows):
+        assert rec["replanned"] == (rec["plan_version"] != previous)
+        assert rec["replanned"] == (rec["refit"] or row["terminal"])
+        assert rec["fallback_active"] == (rec["fallback_rung"] != 0)
+        assert rec["fit_reason"] in STATUS_REASONS + ("no_fit_yet",)
+        previous = rec["plan_version"]
+    assert any(rec["refit"] for rec in records)
+    assert records[-1]["plan_fill"] == agent._plan_inputs["fill"]
+    # Frozen evaluation logs no update.
+    frozen = schedule_agent()
+    played = []
+    for episode, _ in run_episodes(
+        MarketEnvironment(),
+        {"dealer_0": frozen, "dealer_1": FixedAgent(0)},
+        BASE,
+        run_id="frozen",
+        master_seed=5,
+        frozen={"dealer_0": agent.model_state(), "dealer_1": None},
+    ):
+        played += episode
+    assert all(r["dealers"]["dealer_0"]["q_update"] is None for r in played)
 
 
 # ----------------------------------------------------------------- evidence
