@@ -6,6 +6,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +16,7 @@ from qd2.models.fill import (  # noqa: E402
     FillEstimator,
     choice_probabilities,
     extract,
+    fit_mnl,
     grid_prior,
 )
 
@@ -505,3 +507,17 @@ def test_runner_evidence_separates_grid_and_observed_errors():
     assert mid["diagnostic_max_abs_choice_error_observed"] == round(observed, 6)
     assert mid["diagnostic_max_abs_choice_error_vs_true_law"] == round(grid, 6)
     assert mid["fallback_rung_counts"] == {"0": 0, "2": 0, "3": 80}
+
+
+def test_newton_converges_where_the_old_gain_rule_stalled():
+    # P3-C3 found fits rejected as not_converged at the optimum: the old rule
+    # stopped once a step gained < 1e-13 in a log-likelihood near -1,000, below
+    # its rounding error, so acceptance depended on the machine.
+    case = json.loads((ROOT / "fixtures/fill_fit_stall_case.json").read_text())
+    cells = [(ds, y, c) for ds, y, c in case["cells"]]
+    fit = fit_mnl(cells, case["prior"], case["lam_reg"])
+    assert fit["converged"] and fit["max_abs_gradient"] < 1e-8
+    assert fit["iterations"] <= 10
+    # The pre-fix stopping point was already within 1e-6 of the optimum.
+    old = np.array(case["pre_fix_result_linux"]["theta"])
+    assert np.abs(np.asarray(fit["theta"]) - old).max() < 1e-6
