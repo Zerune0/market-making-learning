@@ -5,7 +5,6 @@ import sqlite3
 import sys
 from contextlib import closing
 from copy import deepcopy
-from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -103,11 +102,14 @@ def read_lines(path):
 
 
 def test_preflight_and_persisted_state(tmp_path):
-    with_model = find_spec("qd2.agents.model_based") is not None
+    with_model = True
     assert cli.execute(BASE, tmp_path, "a", with_model=with_model) == 0
     folder = tmp_path / "a"
     manifest = cli.read_csv(folder / "manifest.csv")
-    assert len(manifest) == (8 if with_model else 2)
+    assert len(manifest) == 8
+    report = cli.read_csv(folder / "diagnostics.csv")
+    indexed = {(r["run_id"], r["phase"], r["seat"]): r for r in report}
+    assert len(report) == len(indexed) == 32
     for record in manifest:
         assert record["status"] == "complete"
         directory = folder / record["output"]
@@ -140,6 +142,35 @@ def test_preflight_and_persisted_state(tmp_path):
                     assert restart["identity"]["settings"][
                         "frozen_hash"
                     ] == fingerprint(policies)
+            for d in DEALERS:
+                diag = indexed[record["run_id"], phase, d]
+                assert diag["learner"] == record[d]
+                for side in ("bid", "ask"):
+                    quotes = [r["feedback"]["realized_quotes"][d] for r in steps]
+                    for k in (1, 2, 3):
+                        assert int(diag[f"{side}_offset_{k}"]) == sum(
+                            q[f"{side}_price"] is not None and q[f"{side}_offset"] == k
+                            for q in quotes
+                        )
+                if phase == "training" and record[d] == "Model":
+                    history = policies[d]["fills"]["history"]
+                    assert int(diag["refits"]) == len(history)
+                    for k, label in [(0, "accepted"), (2, "reused"), (3, "prior")]:
+                        assert int(diag[label]) == sum(
+                            f["fallback_rung"] == k for f in history
+                        )
+                    assert (diag["no_accepted_fit"] == "True") == (
+                        int(diag["accepted"]) == 0
+                    )
+                else:
+                    assert not diag["refits"]
+                if record["swap_of"]:
+                    assert (
+                        float(diag["swap_delta_fill"])
+                        == metadata["swap_minus_original_per_period"][phase][record[d]][
+                            "fill"
+                        ]
+                    )
             for r in steps:
                 for d in DEALERS:
                     item = r["dealers"][d]
@@ -215,6 +246,7 @@ def test_failure_and_retry_ledger_without_starting_pilots(tmp_path, monkeypatch)
             raise RuntimeError("planted failure")
         return {}
 
+    monkeypatch.setattr(cli, "checked_smoke_table", lambda *args: "fixture")
     monkeypatch.setattr(cli, "agents_for", lambda row: {})
     monkeypatch.setattr(cli, "run_pair", simulated_run)
     monkeypatch.setattr(cli, "paired_deltas", lambda *args: {})
@@ -234,3 +266,27 @@ def test_failure_and_retry_ledger_without_starting_pilots(tmp_path, monkeypatch)
     assert "planted failure" in failed["error"] and failed["status"] == "failed"
     assert retry["master_seed"] == failed["master_seed"]
     assert retry["output"] != failed["output"]
+
+
+def test_smoke_evidence_must_match_the_code_and_run_set(tmp_path):
+    from sign_off_integration import interface_version
+
+    rows = cli.read_csv(ROOT / "results/validation/pilot_entry_smoke.csv")
+    path = tmp_path / "smoke.csv"
+    # Test the validator on a copy. Neither the report nor A's table is edited.
+    version = interface_version()
+    for row in rows:
+        row["interface_sha256"] = version
+    cli.save_csv(path, rows)
+    assert cli.checked_smoke_table(BASE, path) == fingerprint(rows)
+    for key, value in [
+        ("status", "fail"),
+        ("config_sha256", "stale"),
+        ("interface_sha256", "stale"),
+    ]:
+        cli.save_csv(path, [{**rows[0], key: value}, *rows[1:]])
+        with pytest.raises(ValueError, match="stale"):
+            cli.checked_smoke_table(BASE, path)
+    cli.save_csv(path, [r for r in rows if r["check"] != "pilot_logs"])
+    with pytest.raises(ValueError, match="Incomplete"):
+        cli.checked_smoke_table(BASE, path)

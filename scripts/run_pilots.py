@@ -84,6 +84,81 @@ def entry_record(quote, audit):
     return dict(decision=quote, report_sha256=fingerprint(report), report=report)
 
 
+def checked_smoke_table(base, path):
+    """Bind the release to A's saved checks on this interface and market."""
+    from sign_off_integration import interface_version
+
+    checks = read_csv(path)
+    interface, market = interface_version(), fingerprint(base)
+    if not checks or any(
+        r["kind"] != "smoke_test"
+        or r["status"] != "pass"
+        or r["interface_sha256"] != interface
+        or r["config_sha256"] != market
+        for r in checks
+    ):
+        raise ValueError("Failed or stale P4-A1 smoke table")
+    expected = {r["run_id"] for r in plan(base, preflight=True)}
+    logs = [r["pairing"] for r in checks if r["check"] == "pilot_logs"]
+    if (
+        len(logs) != len(expected)
+        or set(logs) != expected
+        or not any(r["check"] == "pilot_plan" for r in checks)
+        or {r["pairing"] for r in checks if r["check"] == "transition_types"}
+        != {"Q-Q", "Model-Q", "Q-Model", "Model-Model"}
+    ):
+        raise ValueError("Incomplete P4-A1 smoke table")
+    return fingerprint(checks)
+
+
+def diagnostics(record, details):
+    """One row per phase and seat for review without parsing individual steps."""
+    for phase, seats in details.get("coverage", {}).items():
+        for seat, counts in seats.items():
+            fits = counts["model_fits"] or {}
+            offsets = counts["active_offsets"]
+            delta = (
+                details.get("swap_minus_original_per_period", {})
+                .get(phase, {})
+                .get(record[seat], {})
+            )
+            yield dict(
+                run_id=record["run_id"],
+                kind=details["kind"],
+                scenario=record["scenario"],
+                pairing=record["pairing"],
+                swap_of=record["swap_of"],
+                phase=phase,
+                seat=seat,
+                learner=record[seat],
+                **{
+                    k: v
+                    for k, v in counts.items()
+                    if k not in ("model_fits", "active_offsets")
+                },
+                **{
+                    f"{side}_offset_{offset}": n
+                    for side, values in offsets.items()
+                    for offset, n in values.items()
+                },
+                **{
+                    k: fits.get(k, "")
+                    for k in (
+                        "refits",
+                        "accepted",
+                        "reused",
+                        "prior",
+                        "no_accepted_fit",
+                    )
+                },
+                fit_reasons=json.dumps(fits["reasons"], sort_keys=True) if fits else "",
+                **{
+                    f"swap_delta_{k}": delta.get(k, "")
+                    for k in ("profit", "reward", "fill")
+                },
+            )
+
+
 def provenance():
     files = [
         *ROOT.glob("src/qd2/**/*.py"),
@@ -120,6 +195,9 @@ def execute(
         rows = list(plan(base, preflight=True, q_only=not with_model))
     else:
         entry = entry_record(quote, audit)
+        entry["smoke_table_sha256"] = checked_smoke_table(
+            base, ROOT / "results/validation/pilot_entry_smoke.csv"
+        )
         rows = list(plan(base))
         validate_plan(rows)
         try:
@@ -145,6 +223,7 @@ def execute(
         with (folder / "entry.json").open("x", encoding="utf-8") as file:
             write_json(file, entry)
     failures = 0
+    review_rows = []
     for row in rows:
         run_id = row["run_id"]
         previous = by_id[run_id]
@@ -184,6 +263,7 @@ def execute(
                 details["swap_minus_original_per_period"] = paired_deltas(
                     prior, dest, row
                 )
+            review_rows.extend(list(diagnostics(record, details)))
             record["status"] = "complete"
         except (Exception, KeyboardInterrupt) as exc:
             record.update(status="failed", error=f"{type(exc).__name__}: {exc}")
@@ -196,6 +276,8 @@ def execute(
                 write_json(file, dict(details, **record))
             save_csv(index, ledger)
             print(run_id, record["status"], record["error"], flush=True)
+    if review_rows:
+        save_csv(folder / "diagnostics.csv", review_rows)
     print(index)
     return int(bool(failures))
 
@@ -213,7 +295,6 @@ def main():
     parser.add_argument(
         "--entry-pass", help="Exact overall PASS line from A's entry audit"
     )
-    parser.add_argument("--audit", type=Path, default=AUDIT)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     base = load_config(ROOT / "configs/base.json")
@@ -236,7 +317,6 @@ def main():
         args.attempt,
         batch=args.batch,
         quote=args.entry_pass,
-        audit=args.audit,
     )
 
 

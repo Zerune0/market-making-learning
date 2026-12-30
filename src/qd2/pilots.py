@@ -1,6 +1,7 @@
 """P4-B1 short competitive checks on the common training and evaluation runner."""
 
 import json
+from collections import Counter
 from statistics import fmean
 
 from .agents.base import DEALERS
@@ -92,12 +93,43 @@ def policies(agents):
     }
 
 
-def coverage(rows, d):
+def fit_diagnostics(records):
+    """Count refit events once, never the repeated status between refits."""
+    updates = [step["q_update"] for step in records]
+    if any(not u or "refit" not in u for u in updates):
+        raise ValueError("Missing model update in training")
+    fits = [u for u in updates if u["refit"]]
+    rungs = Counter(u["fallback_rung"] for u in fits)
+    if set(rungs) - {0, 2, 3} or any(
+        (u["fit_status"] == "accepted") != (u["fallback_rung"] == 0) for u in fits
+    ):
+        raise ValueError("Inconsistent model refit status")
+    return dict(
+        refits=len(fits),
+        accepted=rungs[0],
+        reused=rungs[2],
+        prior=rungs[3],
+        no_accepted_fit=rungs[0] == 0,
+        reasons=dict(Counter(u["fit_reason"] for u in fits)),
+    )
+
+
+def coverage(rows, d, offsets, model_training):
     records = [r["dealers"][d] for r in rows]
     states = {tuple(r["state"]) for r in records}
     actions = {(tuple(r["state"]), r["action_id"]) for r in records}
     groups = {(tuple(r["state"]), r["effective_id"]) for r in records}
+    # A disabled side still has a nominal ID but offers no executable quote.
+    quotes = [r["feedback"]["realized_quotes"][d] for r in rows]
+    active = {}
+    for side in ("bid", "ask"):
+        counts = Counter(
+            q[f"{side}_offset"] for q in quotes if q[f"{side}_price"] is not None
+        )
+        active[side] = {str(k): counts[k] for k in offsets}
     return dict(
+        active_offsets=active,
+        model_fits=fit_diagnostics(records) if model_training else None,
         periods=len(records),
         states=len(states),
         state_actions=len(actions),
@@ -159,13 +191,23 @@ def run_pair(base, row, directory, source):
                     periods.extend(rows)
             if len(periods) != row[phase] * row["horizon"]:
                 raise ValueError("Incomplete phase")
-            stats[phase] = {d: coverage(periods, d) for d in DEALERS}
+            stats[phase] = {
+                d: coverage(
+                    periods,
+                    d,
+                    config["public_config"]["offsets"],
+                    phase == "training" and row[d] == "Model",
+                )
+                for d in DEALERS
+            }
             if frozen is None:
                 frozen = policies(agents)
                 with (directory / "policies.json").open("x", encoding="utf-8") as file:
                     write_json(file, frozen)
             elif fingerprint(frozen) != fingerprint(policies(agents)) or any(
-                r["dealers"][d]["exploration_flag"] or r["dealers"][d]["epsilon"] != 0
+                r["dealers"][d]["exploration_flag"]
+                or r["dealers"][d]["epsilon"] != 0
+                or r["dealers"][d]["q_update"] is not None
                 for r in periods
                 for d in DEALERS
             ):
