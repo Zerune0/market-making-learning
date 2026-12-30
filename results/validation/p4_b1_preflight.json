@@ -1,0 +1,1089 @@
+{
+  "scope": "P4-B1 development preflight only. A has not released competitive pilots.",
+  "command": "python scripts/run_pilots.py --preflight --with-model --attempt review2",
+  "source_revisions": {
+    "p4_b1": "4cdd1293acccf8ad0c7d328db3a2aa2db35eb1e2",
+    "main": "13ab400143065167019b02d2f99475064b403ddf"
+  },
+  "source_sha256": "4d991b739e51364dc522d7c72971dfe2048bbee1a68a31914340abc95a54f256",
+  "dependencies": {
+    "ipykernel": "7.4.0",
+    "jupyterlab": "4.6.6",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.4",
+    "pandas": "3.1.1",
+    "pytest": "9.2.0",
+    "ruff": "0.17.4",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "seaborn": "0.13.2"
+  },
+  "machine_id": "4da1f2aa3f03",
+  "python": "3.13.18",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "deterministic_swap_verified": true,
+  "runs": [
+    {
+      "run_id": "p4b1-preflight-0-no_inventory_diagnostic-Q-Q",
+      "kind": "preflight",
+      "scenario": "no_inventory_diagnostic",
+      "pairing": "Q-Q",
+      "dealer_0": "Q",
+      "dealer_1": "Q",
+      "master_seed": 2026122900,
+      "swap_of": "",
+      "horizon": 1,
+      "training": 4,
+      "frozen_evaluation": 2,
+      "frozen_verified": true,
+      "settings_sha256": "85e4e3ca666ae4eca6757b03b90be393d9e828a52a0296fea205ba2a719f9900",
+      "seconds": 0.010256,
+      "status": "complete",
+      "coverage": {
+        "frozen_evaluation": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 1,
+                "3": 1
+              },
+              "bid": {
+                "1": 2,
+                "2": 0,
+                "3": 0
+              }
+            },
+            "boundaries": 0,
+            "fills": 2,
+            "model_fits": null,
+            "periods": 2,
+            "state_actions": 2,
+            "state_groups": 2,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 7
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              },
+              "bid": {
+                "1": 2,
+                "2": 0,
+                "3": 0
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 2,
+            "state_actions": 1,
+            "state_groups": 1,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 8
+          }
+        },
+        "training": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 1,
+                "3": 3
+              },
+              "bid": {
+                "1": 0,
+                "2": 1,
+                "3": 3
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 4,
+            "state_actions": 3,
+            "state_groups": 3,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 6
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 0,
+                "3": 4
+              },
+              "bid": {
+                "1": 4,
+                "2": 0,
+                "3": 0
+              }
+            },
+            "boundaries": 0,
+            "fills": 1,
+            "model_fits": null,
+            "periods": 4,
+            "state_actions": 1,
+            "state_groups": 1,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 8
+          }
+        }
+      },
+      "file_sha256": {
+        "raw.jsonl": "a18f0dbf1496de56e4421c92d9a13b0692fd9f9c290b512ac348485ec474ed98",
+        "summary.jsonl": "c5bae210358a03d02ada2d1c2259dffdbccdba10f4badc20903a8b544a66406d",
+        "policies.json": "7db0eda14f4dbcde7954c68dc2bf86c722fa77061ae0f73388e754daecd7fb95",
+        "settings.json": "516fc5a25854d870caed7b1d3d21b25509379074140d793d2e9db5d6eb5d94da"
+      }
+    },
+    {
+      "run_id": "p4b1-preflight-0-no_inventory_diagnostic-Model-Q",
+      "kind": "preflight",
+      "scenario": "no_inventory_diagnostic",
+      "pairing": "Model-Q",
+      "dealer_0": "Model",
+      "dealer_1": "Q",
+      "master_seed": 2026122901,
+      "swap_of": "",
+      "horizon": 1,
+      "training": 4,
+      "frozen_evaluation": 2,
+      "frozen_verified": true,
+      "settings_sha256": "cdeb564e571095a06af5d674f6e14e3500f9b4f669325f9eea3d3657dd023711",
+      "seconds": 0.0427,
+      "status": "complete",
+      "coverage": {
+        "frozen_evaluation": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              },
+              "bid": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 2,
+            "state_actions": 1,
+            "state_groups": 1,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 8
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 1,
+                "3": 1
+              },
+              "bid": {
+                "1": 0,
+                "2": 2,
+                "3": 0
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 2,
+            "state_actions": 2,
+            "state_groups": 2,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 7
+          }
+        },
+        "training": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 0,
+                "3": 4
+              },
+              "bid": {
+                "1": 0,
+                "2": 0,
+                "3": 4
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": {
+              "accepted": 0,
+              "no_accepted_fit": true,
+              "prior": 4,
+              "reasons": {
+                "too_few_observations": 4
+              },
+              "refits": 4,
+              "reused": 0
+            },
+            "periods": 4,
+            "state_actions": 1,
+            "state_groups": 1,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 8
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 2,
+                "2": 2,
+                "3": 0
+              },
+              "bid": {
+                "1": 1,
+                "2": 2,
+                "3": 1
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 4,
+            "state_actions": 3,
+            "state_groups": 3,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 6
+          }
+        }
+      },
+      "file_sha256": {
+        "raw.jsonl": "40b7b3ceb76a76a76c9dc25573fae634217858b3e0a2fedf14b3deef5bdb0497",
+        "summary.jsonl": "abaf091552e0dc851aaf27fad0b0e28e9e7e41d54d954a08beb026e3be9c6649",
+        "policies.json": "23c5f07e2248043b2783718112f93ab73645f4426b7d6db05780b7f196782abb",
+        "settings.json": "336e4745849703aa03445a4f6847a4e753b0ebe9d018c3742664141e39e1213b"
+      }
+    },
+    {
+      "run_id": "p4b1-preflight-0-no_inventory_diagnostic-Model-Q-swap",
+      "kind": "preflight",
+      "scenario": "no_inventory_diagnostic",
+      "pairing": "Model-Q",
+      "dealer_0": "Q",
+      "dealer_1": "Model",
+      "master_seed": 2026122901,
+      "swap_of": "p4b1-preflight-0-no_inventory_diagnostic-Model-Q",
+      "horizon": 1,
+      "training": 4,
+      "frozen_evaluation": 2,
+      "frozen_verified": true,
+      "settings_sha256": "5724c0ab95e24b64da1c88385923efed07c5e8fc1c557db581fde96569a3c771",
+      "seconds": 0.013398,
+      "status": "complete",
+      "coverage": {
+        "frozen_evaluation": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 1,
+                "3": 1
+              },
+              "bid": {
+                "1": 0,
+                "2": 2,
+                "3": 0
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 2,
+            "state_actions": 2,
+            "state_groups": 2,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 7
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              },
+              "bid": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 2,
+            "state_actions": 1,
+            "state_groups": 1,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 8
+          }
+        },
+        "training": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 2,
+                "2": 2,
+                "3": 0
+              },
+              "bid": {
+                "1": 1,
+                "2": 2,
+                "3": 1
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 4,
+            "state_actions": 3,
+            "state_groups": 3,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 6
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 0,
+                "3": 4
+              },
+              "bid": {
+                "1": 0,
+                "2": 0,
+                "3": 4
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": {
+              "accepted": 0,
+              "no_accepted_fit": true,
+              "prior": 4,
+              "reasons": {
+                "too_few_observations": 4
+              },
+              "refits": 4,
+              "reused": 0
+            },
+            "periods": 4,
+            "state_actions": 1,
+            "state_groups": 1,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 8
+          }
+        }
+      },
+      "file_sha256": {
+        "raw.jsonl": "b737211b384e9682665b69f02a9bbab99b03898831037c8384dc20b92488c7df",
+        "summary.jsonl": "7f25e32fbbc3afad912d844eeee0cba5f1d95838245a68c6329eea26b910fce3",
+        "policies.json": "8a4c821a294f488de423cc2b9082ba25862dc074f21fba7913e21b6a081c4b7c",
+        "settings.json": "31a32c0d95d4ae5f14c79612f29b39294e6ce1a41cea5f825c6ca9ef0bbd256c"
+      },
+      "swap_minus_original_per_period": {
+        "frozen_evaluation": {
+          "Model": {
+            "fill": 0.0,
+            "profit": 0.0,
+            "reward": 0.0
+          },
+          "Q": {
+            "fill": 0.0,
+            "profit": 0.0,
+            "reward": 0.0
+          }
+        },
+        "training": {
+          "Model": {
+            "fill": 0.0,
+            "profit": 0.0,
+            "reward": 0.0
+          },
+          "Q": {
+            "fill": 0.0,
+            "profit": 0.0,
+            "reward": 0.0
+          }
+        }
+      }
+    },
+    {
+      "run_id": "p4b1-preflight-0-no_inventory_diagnostic-Model-Model",
+      "kind": "preflight",
+      "scenario": "no_inventory_diagnostic",
+      "pairing": "Model-Model",
+      "dealer_0": "Model",
+      "dealer_1": "Model",
+      "master_seed": 2026122902,
+      "swap_of": "",
+      "horizon": 1,
+      "training": 4,
+      "frozen_evaluation": 2,
+      "frozen_verified": true,
+      "settings_sha256": "137390c6d763f7dca826e0a583505c5825fc8bca43ea3c9a7f2609ae5409431b",
+      "seconds": 0.016211,
+      "status": "complete",
+      "coverage": {
+        "frozen_evaluation": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              },
+              "bid": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 2,
+            "state_actions": 1,
+            "state_groups": 1,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 8
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              },
+              "bid": {
+                "1": 0,
+                "2": 0,
+                "3": 2
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": null,
+            "periods": 2,
+            "state_actions": 1,
+            "state_groups": 1,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 8
+          }
+        },
+        "training": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 1,
+                "3": 3
+              },
+              "bid": {
+                "1": 0,
+                "2": 1,
+                "3": 3
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": {
+              "accepted": 0,
+              "no_accepted_fit": true,
+              "prior": 4,
+              "reasons": {
+                "too_few_observations": 4
+              },
+              "refits": 4,
+              "reused": 0
+            },
+            "periods": 4,
+            "state_actions": 2,
+            "state_groups": 2,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 7
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 1,
+                "3": 3
+              },
+              "bid": {
+                "1": 0,
+                "2": 1,
+                "3": 3
+              }
+            },
+            "boundaries": 0,
+            "fills": 0,
+            "model_fits": {
+              "accepted": 0,
+              "no_accepted_fit": true,
+              "prior": 4,
+              "reasons": {
+                "too_few_observations": 4
+              },
+              "refits": 4,
+              "reused": 0
+            },
+            "periods": 4,
+            "state_actions": 2,
+            "state_groups": 2,
+            "states": 1,
+            "unvisited_ids_at_observed_states": 7
+          }
+        }
+      },
+      "file_sha256": {
+        "raw.jsonl": "19766a11e39abf9845776f8dd938f068e085678bcdff2bc92fe11bf2f5c01820",
+        "summary.jsonl": "d3937853b698a296eabcfe2f6ae8c3aa79c69cd37d51c6e6fc64b8bb1596799d",
+        "policies.json": "8b2626597a6ff062d53d17a900e5ebfa3c80fab7fc3b8f195e1b9d7ce18201ac",
+        "settings.json": "8eed94db177f32f694d3ae1cbb6f61370e497125792eb4da9d6775d78d3c4faf"
+      }
+    },
+    {
+      "run_id": "p4b1-preflight-0-inventory_smoke-Q-Q",
+      "kind": "preflight",
+      "scenario": "inventory_smoke",
+      "pairing": "Q-Q",
+      "dealer_0": "Q",
+      "dealer_1": "Q",
+      "master_seed": 2026122903,
+      "swap_of": "",
+      "horizon": 50,
+      "training": 1,
+      "frozen_evaluation": 1,
+      "frozen_verified": true,
+      "settings_sha256": "51dd6c89bc5afa46a3cbb8aa5cd06a658b2acc6a4815ac3d34c258595dd354d7",
+      "seconds": 0.029153,
+      "status": "complete",
+      "coverage": {
+        "frozen_evaluation": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 19,
+                "2": 11,
+                "3": 15
+              },
+              "bid": {
+                "1": 15,
+                "2": 22,
+                "3": 13
+              }
+            },
+            "boundaries": 5,
+            "fills": 6,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 15,
+                "2": 15,
+                "3": 20
+              },
+              "bid": {
+                "1": 12,
+                "2": 11,
+                "3": 9
+              }
+            },
+            "boundaries": 18,
+            "fills": 3,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          }
+        },
+        "training": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 10,
+                "2": 7,
+                "3": 6
+              },
+              "bid": {
+                "1": 20,
+                "2": 12,
+                "3": 18
+              }
+            },
+            "boundaries": 27,
+            "fills": 4,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 8,
+                "2": 6,
+                "3": 12
+              },
+              "bid": {
+                "1": 12,
+                "2": 24,
+                "3": 14
+              }
+            },
+            "boundaries": 24,
+            "fills": 2,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          }
+        }
+      },
+      "file_sha256": {
+        "raw.jsonl": "0486ea0a3d2e5ba6029901e3085cd7ae240b2a2f1bef95973cf50ff60af065ae",
+        "summary.jsonl": "651299ac3828b6b6dd6c4d4bcb6ac24330c3f0f197190b78cc395360a1e2e8d4",
+        "policies.json": "b98aa833be8bf7cc80d1c3d914795d0c48079c1a32c94501abbc7d8a7f50a0e9",
+        "settings.json": "f7519471ec5d962bfa50aa32f66c6cbec7ea85083e62b6f37c7b30a6ed6630ea"
+      }
+    },
+    {
+      "run_id": "p4b1-preflight-0-inventory_smoke-Model-Q",
+      "kind": "preflight",
+      "scenario": "inventory_smoke",
+      "pairing": "Model-Q",
+      "dealer_0": "Model",
+      "dealer_1": "Q",
+      "master_seed": 2026122904,
+      "swap_of": "",
+      "horizon": 50,
+      "training": 1,
+      "frozen_evaluation": 1,
+      "frozen_verified": true,
+      "settings_sha256": "2c7282d4ae683abc93df895cd904946042b3a47c518106cd61027245960f0ef8",
+      "seconds": 0.059143,
+      "status": "complete",
+      "coverage": {
+        "frozen_evaluation": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 2,
+                "2": 2,
+                "3": 46
+              },
+              "bid": {
+                "1": 0,
+                "2": 2,
+                "3": 48
+              }
+            },
+            "boundaries": 0,
+            "fills": 3,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 17,
+                "2": 18,
+                "3": 7
+              },
+              "bid": {
+                "1": 10,
+                "2": 21,
+                "3": 19
+              }
+            },
+            "boundaries": 8,
+            "fills": 4,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          }
+        },
+        "training": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 2,
+                "2": 3,
+                "3": 45
+              },
+              "bid": {
+                "1": 1,
+                "2": 8,
+                "3": 41
+              }
+            },
+            "boundaries": 0,
+            "fills": 2,
+            "model_fits": {
+              "accepted": 1,
+              "no_accepted_fit": false,
+              "prior": 1,
+              "reasons": {
+                "accepted": 1,
+                "too_few_observations": 1
+              },
+              "refits": 2,
+              "reused": 0
+            },
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 20,
+                "2": 15,
+                "3": 15
+              },
+              "bid": {
+                "1": 11,
+                "2": 19,
+                "3": 20
+              }
+            },
+            "boundaries": 0,
+            "fills": 4,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          }
+        }
+      },
+      "file_sha256": {
+        "raw.jsonl": "50b6661fc5edd0f46b2cd58016a8dbd530ad14f780cf33f82c5eb40972bf2131",
+        "summary.jsonl": "9897c204e4fcc021ec026dcb58e63c0404cafffeb27c06337701bf6aa7d6a0a9",
+        "policies.json": "29fb442f736ea1f55d7df62c7f044f4475d9fae70ffb043ca82e43a4dd10c530",
+        "settings.json": "8d315a6e26b2fd684e6a186c0e25be90d443dd35de173e2935983d3a14910129"
+      }
+    },
+    {
+      "run_id": "p4b1-preflight-0-inventory_smoke-Model-Q-swap",
+      "kind": "preflight",
+      "scenario": "inventory_smoke",
+      "pairing": "Model-Q",
+      "dealer_0": "Q",
+      "dealer_1": "Model",
+      "master_seed": 2026122904,
+      "swap_of": "p4b1-preflight-0-inventory_smoke-Model-Q",
+      "horizon": 50,
+      "training": 1,
+      "frozen_evaluation": 1,
+      "frozen_verified": true,
+      "settings_sha256": "a7259c05f2d205553998d419f304bc113d6f3f49cb4dc0b47893aacdfa12b244",
+      "seconds": 0.061421,
+      "status": "complete",
+      "coverage": {
+        "frozen_evaluation": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 19,
+                "2": 17,
+                "3": 8
+              },
+              "bid": {
+                "1": 9,
+                "2": 22,
+                "3": 19
+              }
+            },
+            "boundaries": 6,
+            "fills": 7,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 0,
+                "2": 5,
+                "3": 45
+              },
+              "bid": {
+                "1": 1,
+                "2": 5,
+                "3": 44
+              }
+            },
+            "boundaries": 0,
+            "fills": 2,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          }
+        },
+        "training": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 20,
+                "2": 15,
+                "3": 15
+              },
+              "bid": {
+                "1": 11,
+                "2": 19,
+                "3": 20
+              }
+            },
+            "boundaries": 0,
+            "fills": 5,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 2,
+                "2": 3,
+                "3": 45
+              },
+              "bid": {
+                "1": 1,
+                "2": 1,
+                "3": 48
+              }
+            },
+            "boundaries": 0,
+            "fills": 1,
+            "model_fits": {
+              "accepted": 1,
+              "no_accepted_fit": false,
+              "prior": 1,
+              "reasons": {
+                "accepted": 1,
+                "too_few_observations": 1
+              },
+              "refits": 2,
+              "reused": 0
+            },
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          }
+        }
+      },
+      "file_sha256": {
+        "raw.jsonl": "a6160497ae97fa1ec4126dcb5f15f0c9887281ffa72748df2b8ca52339672e52",
+        "summary.jsonl": "493c498da875a048f0dbc6d55913823d5955d66fd962bd12e47a0a30cc9b388d",
+        "policies.json": "f389725af304404c5ebaaea4fd13642e099ed5204ffb63efed9874e28a0226c1",
+        "settings.json": "16bd6b85c3c00005691c5fabfc719344a9950a4b9fe1e31fb727d44cfe0ef784"
+      },
+      "swap_minus_original_per_period": {
+        "frozen_evaluation": {
+          "Model": {
+            "fill": -0.02,
+            "profit": -0.015,
+            "reward": -0.011000000000000057
+          },
+          "Q": {
+            "fill": 0.06,
+            "profit": 0.10100000000000002,
+            "reward": 0.13300000000000017
+          }
+        },
+        "training": {
+          "Model": {
+            "fill": -0.02,
+            "profit": -0.063,
+            "reward": -0.015000000000000046
+          },
+          "Q": {
+            "fill": 0.02,
+            "profit": 0.055,
+            "reward": 0.0030000000000000447
+          }
+        }
+      }
+    },
+    {
+      "run_id": "p4b1-preflight-0-inventory_smoke-Model-Model",
+      "kind": "preflight",
+      "scenario": "inventory_smoke",
+      "pairing": "Model-Model",
+      "dealer_0": "Model",
+      "dealer_1": "Model",
+      "master_seed": 2026122905,
+      "swap_of": "",
+      "horizon": 50,
+      "training": 1,
+      "frozen_evaluation": 1,
+      "frozen_verified": true,
+      "settings_sha256": "c0412a56e1eaac9756a1204dea1012dbeeb149f51f5ee31ccd2c53635bd2a7e7",
+      "seconds": 0.088363,
+      "status": "complete",
+      "coverage": {
+        "frozen_evaluation": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 48,
+                "2": 2,
+                "3": 0
+              },
+              "bid": {
+                "1": 23,
+                "2": 10,
+                "3": 17
+              }
+            },
+            "boundaries": 0,
+            "fills": 8,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 39,
+                "2": 11,
+                "3": 0
+              },
+              "bid": {
+                "1": 18,
+                "2": 9,
+                "3": 23
+              }
+            },
+            "boundaries": 0,
+            "fills": 5,
+            "model_fits": null,
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          }
+        },
+        "training": {
+          "dealer_0": {
+            "active_offsets": {
+              "ask": {
+                "1": 26,
+                "2": 13,
+                "3": 11
+              },
+              "bid": {
+                "1": 21,
+                "2": 9,
+                "3": 20
+              }
+            },
+            "boundaries": 0,
+            "fills": 5,
+            "model_fits": {
+              "accepted": 2,
+              "no_accepted_fit": false,
+              "prior": 0,
+              "reasons": {
+                "accepted": 2
+              },
+              "refits": 2,
+              "reused": 0
+            },
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          },
+          "dealer_1": {
+            "active_offsets": {
+              "ask": {
+                "1": 8,
+                "2": 24,
+                "3": 18
+              },
+              "bid": {
+                "1": 25,
+                "2": 3,
+                "3": 22
+              }
+            },
+            "boundaries": 0,
+            "fills": 8,
+            "model_fits": {
+              "accepted": 2,
+              "no_accepted_fit": false,
+              "prior": 0,
+              "reasons": {
+                "accepted": 2
+              },
+              "refits": 2,
+              "reused": 0
+            },
+            "periods": 50,
+            "state_actions": 50,
+            "state_groups": 50,
+            "states": 50,
+            "unvisited_ids_at_observed_states": 400
+          }
+        }
+      },
+      "file_sha256": {
+        "raw.jsonl": "c839273c356c2cdc3e6ad252bde108dc113e304e31bf30c670f3dfdaa78379ba",
+        "summary.jsonl": "3e89459186f235420768c8719cc99db2bfca3f1409e4493c30e7b6ed3d0ee433",
+        "policies.json": "682b7d706c97281d8507a21ad967b9f55dee8d05f4519ef06184a35268a13d56",
+        "settings.json": "6c93ef475e00966cf806640f29180a4afed8ae97de4f6376f787244feea45616"
+      }
+    }
+  ]
+}

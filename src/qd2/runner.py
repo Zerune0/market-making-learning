@@ -1,10 +1,11 @@
-"""Two-dealer A2 rollout. Only the explicit fixture path admits draft settings."""
+"""Two-dealer A2 rollout with separate replay and static diagnostic opt-ins."""
 
 from collections import Counter
 from copy import deepcopy
 from math import isfinite
 
 from .agents.base import DEALERS, state_key
+from .benchmarks import simulator_projection
 from .experiment_log import summarize, transition
 from .seeds import fingerprint, seed_bundle
 
@@ -104,8 +105,10 @@ def run_episodes(
     fixture=False,
     journal=None,
     frozen=None,
+    static_source=None,
+    swap_of=None,
 ):
-    """Yield each completed episode once. A frozen policy map starts fresh eval streams."""
+    """Keep run IDs distinct even when a seat swap shares a market draw tape."""
     public = config["public_config"]
     if type(episodes) is not int or episodes <= 0 or set(agents) != set(DEALERS):
         raise ValueError("Expected positive episode count and two agents")
@@ -113,7 +116,17 @@ def run_episodes(
         raise ValueError("Use distinct agent instances")
     if type(fixture) is not bool:
         raise ValueError("Expected explicit boolean fixture option")
-    if fixture:
+    if static_source is not None:
+        if (
+            fixture
+            or static_source["execution_mode"] != "stochastic_candidate"
+            or static_source["approved_for_integration"] is not True
+            or fingerprint(config) != fingerprint(simulator_projection(static_source))
+        ):
+            raise ValueError(
+                "Expected the exact static projection of an approved market"
+            )
+    elif fixture:
         if config["execution_mode"] != "deterministic_fixture_replay":
             raise ValueError("Fixture opt-in permits only deterministic replay")
     elif (
@@ -126,11 +139,17 @@ def run_episodes(
     phase = "fixture" if fixture and frozen is None else mode
     if frozen is not None and set(frozen) != set(DEALERS):
         raise ValueError("Both frozen policies must be specified")
-    for d in DEALERS:
+    if swap_of is not None and (
+        not isinstance(swap_of, str) or not swap_of or swap_of == run_id or fixture
+    ):
+        raise ValueError("A matched seat swap needs a distinct stochastic source ID")
+    stream_id = swap_of or run_id
+    owners = DEALERS if swap_of is None else DEALERS[::-1]
+    for d, owner in zip(DEALERS, owners, strict=True):
         agents[d].reset(
             dealer_id=d,
             public_config=deepcopy(public),
-            seed_bundle=seed_bundle(master_seed, run_id, phase, d),
+            seed_bundle=seed_bundle(master_seed, stream_id, phase, owner),
             mode=mode,
             checkpoint=None if frozen is None else deepcopy(frozen[d]),
         )
@@ -148,6 +167,7 @@ def run_episodes(
             frozen_hash=fingerprint(frozen),
             environment=type(env).__name__,
             agents={d: agents[d].policy_settings() for d in DEALERS},
+            **({"swap_of": swap_of} if swap_of is not None else {}),
         )
         if state is not None:
             start_episode, offset = divmod(journal.count, horizon)
@@ -163,7 +183,9 @@ def run_episodes(
         )
 
     for episode in range(start_episode, episodes):
-        seeds = seed_bundle(master_seed, run_id, phase, "environment", episode=episode)
+        seeds = seed_bundle(
+            master_seed, stream_id, phase, "environment", episode=episode
+        )
         before = deepcopy(env.reset(seed=seeds, config=deepcopy(config)))
         header = dict(run_id=run_id, mode=phase, episode=episode, is_fixture=fixture)
         rows = []
