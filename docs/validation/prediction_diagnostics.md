@@ -9,7 +9,7 @@ python analysis/prediction_diagnostics.py --pilot results/pilots/<attempt> --lab
 ```
 
 Outputs in `results/pilots/`:
-- [prediction_metrics.csv](../../results/pilots/prediction_metrics.csv): one metric per row, with `source`, `cohort`, `record_set`, `group`, `group_value`, `metric`, `estimate`, `n`, a 95% Wilson interval where it applies, and a `sparse` flag (fewer than 20 records);
+- [prediction_metrics.csv](../../results/pilots/prediction_metrics.csv): one metric per row, with `source`, `cohort`, `record_set`, `group`, `group_value`, `metric`, `estimate`, `n`, a clustered 95% interval with its `clusters`, `cluster_unit` and `design_effect` (§2.1), and a `sparse` flag (fewer than 20 records or fewer than 2 clusters);
 - four labelled plots: [calibration](../../results/pilots/prediction_calibration.svg), [error by quote](../../results/pilots/prediction_error_by_quote.svg), [error by inventory](../../results/pilots/prediction_error_by_inventory.svg) and [fit fallbacks](../../results/pilots/fit_fallbacks.svg).
 
 Tests: `tests/test_prediction_diagnostics.py`.
@@ -35,29 +35,49 @@ The issue reports values on B's first pilot batch. That batch has not run, becau
 
 - **Predictions** come from the learner's frozen checkpoint, restored exactly as frozen evaluation restores it. Its fill estimator gives the outcome distribution for the realized quotes and masks.
 - **True probabilities** come from the simulator's own event law (`qd2.env._events`) with the run's private settings. They are computed only inside the evaluator. A test changes those private settings and confirms that the predictions do not change while the truth does, and the learner's checkpoint contains no simulator setting.
-- **Is the truth right?** In every large set, the observed own-fill rate agrees with the mean true probability within sampling error (|z| ≤ 1.8).
+- **Is the truth right?** In every large set, the observed own-fill rate agrees with the mean true probability within sampling error (|z| ≤ 1.8). Given the realized quotes, each period's arrival, side and fill are fresh draws, so this check uses the binomial variance.
 
 **The common mistake.** About 90% of held-out periods have no own fill, so "always predict no fill" scores 89–91% accuracy. The learner's model never gives a period more than a 29% chance of an own fill (recall 0 at a 0.5 threshold), so accuracy says nothing here. The CSV reports it only next to log loss, Brier score and calibration. Fill errors are also measured **conditional on an arrival on a side the dealer quoted**, so no-arrival periods cannot dilute them.
 
-### Results (`fixed_opponent`, 15,000 held-out periods per row)
+### 2.1 Uncertainty: clustered by training run
 
-| Opponent | Held-out set | Excess log loss per period (95% CI) | P(own fill \| arrival): observed / predicted / true | Mean \|predicted − true\| |
-| --- | --- | --- | --- | --- |
-| fixed narrow | frozen evaluation | 0.0011 (0.0005, 0.0017) | 0.116 / 0.111 / 0.113 | 0.0061 |
-| fixed narrow | probe | 0.0012 (0.0005, 0.0018) | 0.124 / 0.116 / 0.118 | 0.0063 |
-| fixed wide | frozen evaluation | 0.0001 (−0.0004, 0.0007) | 0.138 / 0.139 / 0.135 | 0.0046 |
-| fixed wide | probe | 0.0006 (0.0001, 0.0012) | 0.136 / 0.146 / 0.142 | 0.0042 |
-| random legal | frozen evaluation | 0.0004 (−0.0001, 0.0009) | 0.119 / 0.124 / 0.124 | 0.0056 |
-| random legal | probe | 0.0007 (0.0002, 0.0012) | 0.130 / 0.130 / 0.130 | 0.0052 |
+Held-out periods are not independent, for two reasons:
+- periods in one episode share an inventory path, which shapes the quotes;
+- every held-out record of a run is scored against the **same fitted model**, so a run's prediction error for a given quote is the same in all of its episodes.
 
-Excess log loss is the learner's log loss minus that of the true probabilities on the same periods. The true law's own log loss is 1.44–1.66 per period, so the learner adds at most about 0.07% to it.
+The effective sample size is therefore the number of training runs, not the number of periods. For example, the mean total variation between predicted and true outcome probabilities has a design effect of about 6,000–7,100 relative to treating periods as independent: it is a property of each fitted model and barely varies within a run.
 
-**By quote, side and inventory** (plots and CSV):
-- The errors are small but consistent in direction for each opponent. Against the narrow rival the model under-predicts own fills by 0.07–0.39 percentage points at every offset; against the wide rival it over-predicts by 0.34–0.52 points.
-- This is the opponent-dependent estimation bias found in P3-C3. It reaches the probe set unchanged, so the fitted law, not the quote mix, carries it.
-- No non-sparse cell in this source has an error above 0.62 points, and no quote-pair cell here is sparse.
+| Rows | Clustered by | Interval |
+| --- | --- | --- |
+| Pooled over a cohort's 3 runs | Training run | Cluster-robust standard error, t-critical value with G − 1 = 2 degrees of freedom (4.30) |
+| `per_run` (one fitted model) | Episode (100 per run) | The same, with 99 degrees of freedom |
+| Observed rates | As above | Wilson interval on the effective sample size n / design effect, with the same critical value |
 
-**Preflight bundle.** After a single training episode the learner over-predicts fills by 3.4 points on average: P(own fill | arrival) is predicted 0.142 against a true 0.108, with excess log loss 0.037 (95% CI 0.0003–0.074). 18 of its 20 quote-pair cells are sparse and are drawn pale. The static runs hold only 8 held-out periods, too few for any conclusion. These values only show that the pipeline runs on B's format.
+No interval is narrower than the one that treats periods as independent. A cell with a single cluster gets no interval and is flagged `sparse`. Tests check the estimator on known cases (perfectly correlated clusters give a design effect equal to the cluster size; independent data give about 1), and each of these rules is mutation-tested.
+
+### 2.2 Results (`fixed_opponent`, 15,000 held-out periods and 3 training runs per row)
+
+| Opponent | Held-out set | Excess log loss per period (95% CI) | Mean predicted − true P(own fill \| arrival) (95% CI) | Same, per run (%) | P(own fill \| arrival): observed / predicted / true |
+| --- | --- | --- | --- | --- | --- |
+| fixed narrow | frozen evaluation | 0.0011 (0.0003, 0.0020) | −0.0028 (−0.0130, 0.0074) | −0.73, −0.18, +0.06 | 0.116 / 0.111 / 0.113 |
+| fixed narrow | probe | 0.0012 (−0.0000, 0.0024) | −0.0025 (−0.0089, 0.0038) | −0.55, −0.11, −0.10 | 0.124 / 0.116 / 0.118 |
+| fixed wide | frozen evaluation | 0.0001 (−0.0007, 0.0010) | +0.0046 (0.0006, 0.0086) | +0.55, +0.55, +0.27 | 0.138 / 0.139 / 0.135 |
+| fixed wide | probe | 0.0006 (−0.0020, 0.0033) | +0.0042 (0.0003, 0.0082) | +0.48, +0.54, +0.24 | 0.136 / 0.146 / 0.142 |
+| random legal | frozen evaluation | 0.0004 (−0.0008, 0.0016) | −0.0005 (−0.0158, 0.0148) | +0.66, −0.41, −0.40 | 0.119 / 0.124 / 0.124 |
+| random legal | probe | 0.0007 (−0.0008, 0.0022) | −0.0002 (−0.0137, 0.0133) | +0.60, −0.28, −0.39 | 0.130 / 0.130 / 0.130 |
+
+Excess log loss is the learner's log loss minus that of the true probabilities on the same periods. The true law's own log loss is 1.44–1.66 per period, so the learner adds at most about 0.07%. The mean absolute error of P(own fill | arrival) is 0.42–0.63 percentage points.
+
+**What the clustered intervals support:**
+- **Every fitted model is close to the truth, and each has its own small bias.** Within a run the bias is estimated precisely (per-run intervals at most 0.08 points wide), but its size, and sometimes its sign, differs between seeds.
+- **Against the wide rival the bias has one sign:** every run's mean error is positive at every quote offset, in both held-out sets. Over all quotes the pooled interval excludes zero (0.06 to 0.86 points on the learner's own quotes). Per offset it excludes zero for offsets 2 and bid 3, but with only 3 runs not for offset 1.
+- **Against the narrow and random rivals it does not.** Seeds disagree in sign, and the pooled intervals include zero. An earlier draft of this report, which treated periods as independent, called the narrow-rival under-prediction consistent; that claim did not survive clustering by run.
+- **The learner's log loss is measurably worse than the truth's** only against the narrow rival on its own quotes (0.0003 to 0.0020 per period). Elsewhere the difference is within seed-to-seed noise.
+- **The probe set gives the same picture as the learner's own quotes,** so the bias is carried by the fitted law, not by which quotes the learner chooses.
+
+The error plots show the pooled value as bars and each run as a dot, so a pooled bar cannot hide seeds that disagree.
+
+**Preflight bundle.** After one training episode the learner over-predicts fills: P(own fill | arrival) is predicted 0.142 against a true 0.108. Its 3 runs per market give run-clustered intervals that all include zero (excess log loss −0.053 to 0.128). Its matched seat-swap runs share their market draws, so they are not independent, and even these intervals are optimistic. 18 of its 20 quote-pair cells are sparse and drawn pale. These values only show that the pipeline runs on B's format.
 
 ## 3. Fit fallback frequency
 

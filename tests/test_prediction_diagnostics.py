@@ -205,3 +205,63 @@ def test_fallback_frequencies_are_recorded():
     for cohort in diag.OPPONENTS:
         shares = [float(m["estimate"]) for m in fits if m["cohort"] == cohort]
         assert math.isclose(sum(shares), 1.0, abs_tol=1e-5)
+
+
+# ------------------------------------------------------------ uncertainty
+def test_clustered_intervals_reflect_dependence():
+    rng = np.random.default_rng(0)
+    clusters = list(np.repeat(np.arange(200), 50))
+    same = list(np.repeat(rng.normal(size=200), 50))  # identical within cluster
+    assert 45 < diag.mean_ci(same, clusters)[4] < 55  # design effect ~ size
+    independent = list(rng.normal(size=10_000))
+    assert 0.8 < diag.mean_ci(independent, clusters)[4] < 1.25
+    # Never narrower than the independent interval, and t-based for few clusters.
+    m, lo, hi, G, _ = diag.mean_ci(independent[:300], [i % 3 for i in range(300)])
+    iid_half = 1.96 * np.std(independent[:300], ddof=1) / math.sqrt(300)
+    assert G == 3 and hi - m >= iid_half - 1e-12
+    assert math.isclose(diag.critical(3), 4.302652729911275)
+    assert diag.mean_ci([1.0, 2.0], ["a", "a"])[1] is None  # one cluster: no CI
+
+
+def test_pooled_rows_cluster_by_run_and_per_run_rows_by_episode():
+    pooled = [
+        m
+        for m in rows(source="fixed_opponent")
+        if m["ci_low"] and m["group"] not in ("per_run",)
+    ]
+    assert pooled and all(m["cluster_unit"] == "run" for m in pooled)
+    # Three runs per cohort; a few narrow calibration bins hold only two.
+    assert {m["clusters"] for m in pooled} <= {"2", "3"}
+    headline = rows(source="fixed_opponent", group="all", metric="log_loss_pred")
+    assert {m["clusters"] for m in headline} == {"3"}
+    runs = rows(source="fixed_opponent", group="per_run")
+    assert runs and all(m["cluster_unit"] == "episode" for m in runs)
+    assert {m["clusters"] for m in runs} == {"100"}
+
+
+def test_seed_spread_is_reported_not_pooled_away():
+    # The wide-rival bias has one sign in every run; the narrow-rival one does not.
+    def signs(cohort):
+        return {
+            float(m["estimate"]) > 0
+            for m in rows(
+                cohort=cohort, group="per_run", metric="mean_error_pred_minus_true"
+            )
+        }
+
+    assert signs("fixed_wide") == {True}
+    assert signs("fixed_narrow") == {True, False}
+    wide = rows(
+        cohort="fixed_wide",
+        record_set="frozen_evaluation",
+        group="all_choices",
+        metric="mean_error_pred_minus_true",
+    )[0]
+    narrow = rows(
+        cohort="fixed_narrow",
+        record_set="frozen_evaluation",
+        group="all_choices",
+        metric="mean_error_pred_minus_true",
+    )[0]
+    assert float(wide["ci_low"]) > 0
+    assert float(narrow["ci_low"]) < 0 < float(narrow["ci_high"])

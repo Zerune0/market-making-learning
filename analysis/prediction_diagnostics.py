@@ -84,6 +84,9 @@ FIELDS = (
     "n",
     "ci_low",
     "ci_high",
+    "clusters",
+    "cluster_unit",
+    "design_effect",
     "sparse",
 )
 
@@ -99,6 +102,67 @@ def wilson(k, n, z=1.96):
     centre = (p + z * z / (2 * n)) / (1 + z * z / n)
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
     return centre - half, centre + half
+
+
+def cluster_variance(values, clusters):
+    """Cluster-robust (sandwich) variance of a mean, and the number of clusters.
+
+    Uses the G / (G - 1) small-sample factor; None with fewer than two
+    clusters. Pooled rows cluster by training run: every held-out record of a
+    run is scored against the same fitted model, and periods in one episode
+    also share an inventory path, so neither periods nor episodes of one run
+    are independent. Per-run rows (one model) cluster by episode.
+    """
+    x = np.asarray(values, float)
+    groups = defaultdict(float)
+    mean = x.mean()
+    for v, c in zip(x, clusters):
+        groups[c] += v - mean
+    G, n = len(groups), len(x)
+    if G < 2:
+        return None, G
+    return G / (G - 1) * sum(r * r for r in groups.values()) / (n * n), G
+
+
+def critical(G):
+    """Two-sided 95% critical value for a clustered mean with G clusters."""
+    from scipy.stats import t
+
+    return float(t.ppf(0.975, G - 1)) if G < 30 else 1.96
+
+
+def mean_ci(values, clusters):
+    """Mean with an episode-clustered 95% interval (never narrower than i.i.d.)."""
+    mean = float(np.mean(values))
+    var, G = cluster_variance(values, clusters)
+    if var is None:
+        return mean, None, None, G, None
+    n = len(values)
+    iid = np.var(values, ddof=1) / n if n > 1 else 0.0
+    deff = var / iid if iid > 0 else None
+    # Never narrower than the independent interval (a measured design effect
+    # below 1 is sampling noise here, not evidence of negative correlation).
+    half = max(critical(G) * math.sqrt(var), 1.96 * math.sqrt(iid))
+    return mean, mean - half, mean + half, G, deff
+
+
+def proportion_ci(successes, clusters):
+    """Observed rate with a Wilson interval on the episode-effective sample size.
+
+    The design effect (clustered variance / binomial variance) shrinks n, and
+    never below 1 so the interval is never narrower than plain Wilson.
+    """
+    y = np.asarray(successes, float)
+    n = len(y)
+    p = y.mean()
+    var, G = cluster_variance(y, clusters)
+    if var is None:
+        return p, None, None, G, None
+    binom = p * (1 - p) / n
+    deff = max(1.0, var / binom) if binom > 0 else 1.0
+    n_eff = n / deff
+    lo, hi = wilson(p * n_eff, n_eff, z=max(1.96, critical(G)))
+    return p, lo, hi, G, deff
 
 
 def other(d):
@@ -345,7 +409,10 @@ def evaluate_records(run, dealer, agent, record_set):
         true = true_outcomes(run["config"], fb, dealer)
         observed = outcome_key(fb, dealer)
         q_self, q_opp, h = row["dealers"][dealer]["state"]
+        episode = (run["run_id"], record_set, row["episode"])
         rec = {
+            "run": run["run_id"],
+            "episode": episode,
             "q_self": q_self,
             "h": h,
             "observed": observed,
@@ -372,6 +439,8 @@ def evaluate_records(run, dealer, agent, record_set):
                 else "off"
             )
             rec["choice"] = {
+                "run": run["run_id"],
+                "episode": episode,
                 "side": s,
                 "own_offset": fb["realized_quotes"][dealer][s + "_offset"],
                 "rival_offset": rival_offset,
@@ -383,10 +452,12 @@ def evaluate_records(run, dealer, agent, record_set):
     return out
 
 
-def summary_rows(records, base):
+def summary_rows(records, base, unit="run"):
+    """Metrics for one record set; intervals cluster by ``unit`` (run or episode)."""
     rows = []
 
-    def add(group, value, metric, estimate, n, lo=None, hi=None):
+    def add(group, value, metric, estimate, n, ci=None):
+        lo, hi, clusters, deff = ci if ci is not None else (None, None, None, None)
         rows.append(
             {
                 **base,
@@ -397,61 +468,57 @@ def summary_rows(records, base):
                 "n": n,
                 "ci_low": r6(lo),
                 "ci_high": r6(hi),
-                "sparse": n < SPARSE_N,
+                "clusters": clusters,
+                "cluster_unit": unit if clusters is not None else None,
+                "design_effect": r6(deff),
+                "sparse": n < SPARSE_N or (clusters is not None and clusters < 2),
             }
         )
+
+    def mean_row(group, value, metric, items, f):
+        m, lo, hi, G, deff = mean_ci([f(x) for x in items], [x[unit] for x in items])
+        add(group, value, metric, m, len(items), (lo, hi, G, deff))
+
+    def rate_row(group, value, metric, items, f):
+        p, lo, hi, G, deff = proportion_ci(
+            [bool(f(x)) for x in items], [x[unit] for x in items]
+        )
+        add(group, value, metric, p, len(items), (lo, hi, G, deff))
 
     n = len(records)
     if n == 0:
         return rows
-    diff = np.array([r["ll_pred"] - r["ll_true"] for r in records])
     fills = sum(r["own_fill"] for r in records)
-    add("all", "", "records", n, n)
+    add("all", "", "records", n, n, (None, None, len({r[unit] for r in records}), None))
     add("all", "", "arrivals", sum(r["observed"] != "no_arrival" for r in records), n)
     add("all", "", "own_fills", fills, n)
-    add(
-        "all",
-        "",
-        "mean_total_variation_pred_vs_true",
-        np.mean([r["tv"] for r in records]),
-        n,
-    )
-    add("all", "", "log_loss_pred", np.mean([r["ll_pred"] for r in records]), n)
-    add("all", "", "log_loss_true", np.mean([r["ll_true"] for r in records]), n)
-    se = diff.std(ddof=1) / math.sqrt(n) if n > 1 else 0.0
-    add(
+    mean_row("all", "", "mean_total_variation_pred_vs_true", records, lambda r: r["tv"])
+    mean_row("all", "", "log_loss_pred", records, lambda r: r["ll_pred"])
+    mean_row("all", "", "log_loss_true", records, lambda r: r["ll_true"])
+    mean_row(
         "all",
         "",
         "excess_log_loss_pred_minus_true",
-        diff.mean(),
-        n,
-        diff.mean() - 1.96 * se,
-        diff.mean() + 1.96 * se,
+        records,
+        lambda r: r["ll_pred"] - r["ll_true"],
     )
-    add(
+    mean_row(
         "all",
         "",
         "brier_own_fill_pred",
-        np.mean([(r["p_own_pred"] - r["own_fill"]) ** 2 for r in records]),
-        n,
+        records,
+        lambda r: (r["p_own_pred"] - r["own_fill"]) ** 2,
     )
-    add(
+    mean_row(
         "all",
         "",
         "brier_own_fill_true",
-        np.mean([(r["p_own_true"] - r["own_fill"]) ** 2 for r in records]),
-        n,
+        records,
+        lambda r: (r["p_own_true"] - r["own_fill"]) ** 2,
     )
-    lo, hi = wilson(fills, n)
-    add("all", "", "observed_own_fill_rate", fills / n, n, lo, hi)
-    add(
-        "all",
-        "",
-        "mean_predicted_own_fill",
-        np.mean([r["p_own_pred"] for r in records]),
-        n,
-    )
-    add("all", "", "mean_true_own_fill", np.mean([r["p_own_true"] for r in records]), n)
+    rate_row("all", "", "observed_own_fill_rate", records, lambda r: r["own_fill"])
+    mean_row("all", "", "mean_predicted_own_fill", records, lambda r: r["p_own_pred"])
+    mean_row("all", "", "mean_true_own_fill", records, lambda r: r["p_own_true"])
     # The common mistake: "always no fill" is highly accurate and useless.
     add("all", "", "accuracy_always_predict_no_own_fill", 1 - fills / n, n)
     add(
@@ -466,117 +533,147 @@ def summary_rows(records, base):
 
     choices = [r["choice"] for r in records if r["choice"] is not None]
 
-    def choice_group(group, key):
+    def choice_rows(group, value, cs, full=True):
+        rate_row(
+            group, value, "observed_own_fill_given_arrival", cs, lambda c: c["won"]
+        )
+        if full:
+            mean_row(
+                group,
+                value,
+                "mean_predicted_own_fill_given_arrival",
+                cs,
+                lambda c: c["pred"],
+            )
+        mean_row(
+            group, value, "mean_true_own_fill_given_arrival", cs, lambda c: c["true"]
+        )
+        mean_row(
+            group,
+            value,
+            "mean_error_pred_minus_true",
+            cs,
+            lambda c: c["pred"] - c["true"],
+        )
+        if full:
+            mean_row(
+                group,
+                value,
+                "mean_abs_error_pred_minus_true",
+                cs,
+                lambda c: abs(c["pred"] - c["true"]),
+            )
+
+    def by(group, key, full=True):
         cells = defaultdict(list)
         for c in choices:
             cells[key(c)].append(c)
         for value in sorted(cells, key=str):
-            cs = cells[value]
-            k = sum(c["won"] for c in cs)
-            lo, hi = wilson(k, len(cs))
-            err = np.array([c["pred"] - c["true"] for c in cs])
-            add(
-                group,
-                value,
-                "observed_own_fill_given_arrival",
-                k / len(cs),
-                len(cs),
-                lo,
-                hi,
-            )
-            add(
-                group,
-                value,
-                "mean_predicted_own_fill_given_arrival",
-                np.mean([c["pred"] for c in cs]),
-                len(cs),
-            )
-            add(
-                group,
-                value,
-                "mean_true_own_fill_given_arrival",
-                np.mean([c["true"] for c in cs]),
-                len(cs),
-            )
-            add(group, value, "mean_error_pred_minus_true", err.mean(), len(cs))
-            add(
-                group,
-                value,
-                "mean_abs_error_pred_minus_true",
-                np.abs(err).mean(),
-                len(cs),
-            )
+            choice_rows(group, value, cells[value], full)
 
-    choice_group("all_choices", lambda c: "")
-    choice_group("side", lambda c: c["side"])
-    choice_group("own_offset", lambda c: f"{c['side']} {c['own_offset']}")
-    choice_group(
+    by("all_choices", lambda c: "")
+    by("side", lambda c: c["side"])
+    by("own_offset", lambda c: f"{c['side']} {c['own_offset']}")
+    by(
         "quote_pair",
         lambda c: f"{c['side']} own {c['own_offset']} rival {c['rival_offset']}",
     )
-    cells = defaultdict(list)
+    inventory = defaultdict(list)
     for r in records:
         if r["choice"] is not None:
-            cells[r["q_self"]].append(r["choice"])
-    for q in sorted(cells):
-        cs = cells[q]
-        k = sum(c["won"] for c in cs)
-        lo, hi = wilson(k, len(cs))
-        err = np.array([c["pred"] - c["true"] for c in cs])
-        add(
-            "own_inventory",
-            q,
-            "observed_own_fill_given_arrival",
-            k / len(cs),
-            len(cs),
-            lo,
-            hi,
-        )
-        add(
-            "own_inventory",
-            q,
-            "mean_true_own_fill_given_arrival",
-            np.mean([c["true"] for c in cs]),
-            len(cs),
-        )
-        add("own_inventory", q, "mean_error_pred_minus_true", err.mean(), len(cs))
-    # Calibration on the conditional own-fill probability.
+            inventory[r["q_self"]].append(r["choice"])
+    for q in sorted(inventory):
+        choice_rows("own_inventory", q, inventory[q], full=False)
+    # Calibration of the conditional own-fill probability.
     for i in range(len(BINS) - 1):
         lo_edge, hi_edge = BINS[i], BINS[i + 1]
+        last = i == len(BINS) - 2
         cs = [
             c
             for c in choices
-            if lo_edge <= c["pred"] < hi_edge or (i == len(BINS) - 2 and c["pred"] == 1)
+            if lo_edge <= c["pred"] < hi_edge or (last and c["pred"] == 1)
         ]
         if not cs:
             continue
-        k = sum(c["won"] for c in cs)
-        lo, hi = wilson(k, len(cs))
         value = f"{lo_edge:.2f}-{hi_edge:.2f}"
-        add(
+        rate_row(
             "calibration_bin",
             value,
             "observed_own_fill_given_arrival",
-            k / len(cs),
-            len(cs),
-            lo,
-            hi,
+            cs,
+            lambda c: c["won"],
         )
-        add(
+        mean_row(
             "calibration_bin",
             value,
             "mean_predicted_own_fill_given_arrival",
-            np.mean([c["pred"] for c in cs]),
-            len(cs),
+            cs,
+            lambda c: c["pred"],
         )
-        add(
+        mean_row(
             "calibration_bin",
             value,
             "mean_true_own_fill_given_arrival",
-            np.mean([c["true"] for c in cs]),
-            len(cs),
+            cs,
+            lambda c: c["true"],
         )
     return rows
+
+
+def per_run_rows(records, base):
+    """Headline metrics for each training run (one fitted model), by episode.
+
+    Pooled rows average over runs; these show the spread between seeds.
+    """
+    out = []
+    for run in sorted({r["run"] for r in records}):
+        mine = [r for r in records if r["run"] == run]
+        choices = [r["choice"] for r in mine if r["choice"] is not None]
+        for metric, items, f, kind in (
+            (
+                "excess_log_loss_pred_minus_true",
+                mine,
+                lambda r: r["ll_pred"] - r["ll_true"],
+                "mean",
+            ),
+            (
+                "mean_error_pred_minus_true",
+                choices,
+                lambda c: c["pred"] - c["true"],
+                "mean",
+            ),
+            (
+                "mean_abs_error_pred_minus_true",
+                choices,
+                lambda c: abs(c["pred"] - c["true"]),
+                "mean",
+            ),
+            ("observed_own_fill_given_arrival", choices, lambda c: c["won"], "rate"),
+            ("mean_true_own_fill_given_arrival", choices, lambda c: c["true"], "mean"),
+        ):
+            if not items:
+                continue
+            fn = mean_ci if kind == "mean" else proportion_ci
+            est, lo, hi, G, deff = fn(
+                [f(x) for x in items], [x["episode"] for x in items]
+            )
+            out.append(
+                {
+                    **base,
+                    "group": "per_run",
+                    "group_value": run,
+                    "metric": metric,
+                    "estimate": r6(est),
+                    "n": len(items),
+                    "ci_low": r6(lo),
+                    "ci_high": r6(hi),
+                    "clusters": G,
+                    "cluster_unit": "episode",
+                    "design_effect": r6(deff),
+                    "sparse": len(items) < SPARSE_N or G < 2,
+                }
+            )
+    return out
 
 
 # ------------------------------------------------------------- fit fallbacks
@@ -703,9 +800,9 @@ def analyze(runs):
                     }
                 )
     for (source, cohort, name), recs in sorted(records_by.items()):
-        metrics += summary_rows(
-            recs, {"source": source, "cohort": cohort, "record_set": name}
-        )
+        base = {"source": source, "cohort": cohort, "record_set": name}
+        metrics += summary_rows(recs, base)
+        metrics += per_run_rows(recs, base)
     for (source, cohort), reasons in sorted(checks["fallbacks"].items()):
         total = sum(reasons.values())
         for reason in sorted(reasons):
@@ -721,6 +818,9 @@ def analyze(runs):
                     "n": total,
                     "ci_low": None,
                     "ci_high": None,
+                    "clusters": None,
+                    "cluster_unit": None,
+                    "design_effect": None,
                     "sparse": total < SPARSE_N,
                 }
             )
@@ -743,6 +843,9 @@ def analyze(runs):
                     "n": c["heldout_records"],
                     "ci_low": None,
                     "ci_high": None,
+                    "clusters": None,
+                    "cluster_unit": None,
+                    "design_effect": None,
                     "sparse": False,
                 }
             )
@@ -768,6 +871,9 @@ def analyze(runs):
                         "n": 1,
                         "ci_low": None,
                         "ci_high": None,
+                        "clusters": None,
+                        "cluster_unit": None,
+                        "design_effect": None,
                         "sparse": False,
                     }
                 )
@@ -813,7 +919,9 @@ def plot_all(metrics, records_by, checks, out):
             ax.errorbar(
                 x,
                 obs["estimate"],
-                yerr=[
+                yerr=None
+                if obs["ci_low"] is None
+                else [
                     [obs["estimate"] - obs["ci_low"]],
                     [obs["ci_high"] - obs["estimate"]],
                 ],
@@ -839,7 +947,9 @@ def plot_all(metrics, records_by, checks, out):
         ax.set_title(f"{source}\n{cohort}, {name}", fontsize=8)
         ax.set_xlabel("predicted P(own fill | arrival, quoted side)", fontsize=7)
     for row_axes in axes:
-        row_axes[0].set_ylabel("observed (o, 95% Wilson CI)\nand true (x)", fontsize=8)
+        row_axes[0].set_ylabel(
+            "observed (o, 95% CI clustered by run)\nand true (x)", fontsize=8
+        )
     fig.suptitle(
         "Held-out calibration of the learner's fill model (grey: fewer than 20 records)",
         fontsize=9,
@@ -863,6 +973,7 @@ def plot_all(metrics, records_by, checks, out):
         series = sorted({(r["cohort"], r["record_set"]) for r in rows})
         width = 0.8 / max(1, len(series))
         labelled = set()
+        labelled_dots = False
         for i, (cohort, name) in enumerate(series):
             for j, label in enumerate(labels):
                 hit = [
@@ -885,12 +996,27 @@ def plot_all(metrics, records_by, checks, out):
                         else None,
                     )
                     labelled.add((cohort, name))
+                    # One dot per training run: pooled bars can hide seeds
+                    # that disagree in sign.
+                    seeds = defaultdict(list)
+                    for rec in records_by.get((source, cohort, name), []):
+                        c = rec["choice"]
+                        if c is not None and f"{c['side']} {c['own_offset']}" == label:
+                            seeds[rec["run"]].append(c["pred"] - c["true"])
+                    ax.plot(
+                        [j + i * width] * len(seeds),
+                        [float(np.mean(v)) for v in seeds.values()],
+                        "k.",
+                        ms=3,
+                        label="single run" if not labelled_dots else None,
+                    )
+                    labelled_dots = True
         ax.axhline(0, color="k", lw=0.6)
         ax.set_xticks([j + 0.4 - width / 2 for j in range(len(labels))])
         ax.set_xticklabels(labels, fontsize=7)
         ax.set_ylabel("predicted - true\nP(own fill | arrival)", fontsize=8)
         ax.set_title(
-            f"{source}: error by own quoted offset and side (pale: < 20 records)",
+            f"{source}: error by own quoted offset and side (bars: pooled; dots: single runs; pale: < 20 records)",
             fontsize=9,
         )
         ax.legend(fontsize=6, loc="upper left", bbox_to_anchor=(1.01, 1))
