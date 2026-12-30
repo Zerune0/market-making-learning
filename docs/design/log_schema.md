@@ -46,16 +46,28 @@ For integrated runs also store the executed Git revision, dependency versions, p
 
 The runner copies each learner’s optional `last_update` immediately after
 `update`. The existing `dealers[d].q_update` key is the wire format used by
-the A2 audit. Q training retains its six numeric fields. The proposed model
-record has `kind="model"`, `decision`, `refit`, `fit_reason`, `fallback_rung`,
-`theta_used` (intercept and sensitivity) and `replans`. Count a rung only
-when `refit` is true. Record the current fit even between refits. Keep
-`last_update` null for frozen evaluation and baselines. Consumers must
-check the kind before reading TD fields. Never include simulator truth,
-oracle values or RNG state in the update record.
+the A2 audit. Use the seat map in the run plan to interpret each dealer's
+record. Baselines and frozen evaluation have a null record. Q training
+retains its six numeric fields.
 
-B tests the runner with a mutable stand-in. C owns production of the
-model record. Verify it against A’s F5 replay before closing the finding.
+For model training, use C's `UPDATE_RECORD_KEYS` in
+[model_based.py](../../src/qd2/agents/model_based.py). The same fields
+feed [C's refit log](../../scripts/run_model_inventory.py).
+
+- Count a fit only on `refit=true`. Track `fit_status`, `fit_reason`,
+  `fallback_active` and `fallback_rung` on these rows. The current fit
+  repeats between refits. Count accepted fits at rung 0, reuse at rung 2
+  and prior fallback at rung 3.
+- `fill_intercept_hat`, `fill_sensitivity_hat`, `p_arr_hat` and `rho_hat`
+  are live estimates. `n_fit_obs` and `distinct_active_offsets` describe
+  the observations available to the fit.
+- `plan_fill` holds the active plan's inputs, which can lag the live estimates.
+  Use `replanned`, `plan_version` and `min_opp_mass` to track refreshes
+  and sparse opponent cells. Derive the one-based decision number from
+  `episode * horizon + step + 1`.
+
+No simulator truth, oracle values or random streams belong in the update.
+The runner tests exercise the real producer and a mutable stand-in.
 
 ## Seeds, identifiers and configuration identity
 

@@ -271,13 +271,16 @@ def summarize(config, name, seed, run, checkpoint, pairs):
     if stats["steps"] != saved["decisions"]:
         raise ValueError("Incomplete training visits")
     value = policy_value(saved, table, layers, start)
+    # An empty zero-initialized Q table ties all nine submitted IDs at
+    # every state. Evaluate this policy exactly, without another sampled arm.
+    untrained = policy_value({**saved, "rows": []}, table, layers, start)
     best = oracle.value(*start)
     start_row = next(v for s, v, _ in saved["rows"] if tuple(s) == start)
     greedy = [a for a, v in enumerate(start_row) if v == max(start_row)]
     qstar = oracle.q_values(*start)
     # Replace only the first action, with optimal continuation in either case.
     first = best - fmean(qstar[a] for a in greedy)
-    if best - value < -1e-12 or first > best - value + 1e-12:
+    if best - max(value, untrained) < -1e-12 or first > best - value + 1e-12:
         raise ValueError("Optimality or gap decomposition error")
     q, o = zip(*pairs, strict=True)
     paired = [y - x for x, y in pairs]
@@ -300,6 +303,9 @@ def summarize(config, name, seed, run, checkpoint, pairs):
         q_exact=value,
         oracle_exact=best,
         exact_gap=best - value,
+        untrained_exact=untrained,
+        untrained_gap=best - untrained,
+        training_gain=value - untrained,
         first_action_gap=first,
         later_gap=best - value - first,
         greedy_ids="|".join(map(str, greedy)),

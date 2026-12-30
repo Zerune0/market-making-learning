@@ -1,0 +1,11 @@
+{
+  "scope": "P3-B3 fixed-opponent sensitivity only",
+  "criterion": "Report mean exact discounted best-response gap at the final budget, equally weighted by opponent and seed. No selection or changes to pilot settings.",
+  "horizon": 50,
+  "episodes": 80,
+  "seeds": [2026123051, 2026123052, 2026123053],
+  "opponents": ["fixed_narrow", "fixed_wide"],
+  "q_alpha": [0.10, 0.05, 0.02],
+  "model_kappa": [0.50, 0.25, 1.00],
+  "exploration": "P3-B2 high"
+}

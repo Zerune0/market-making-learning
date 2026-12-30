@@ -37,6 +37,29 @@ exact gap by decision time. Columns are rounded independently.
 | (2, 2) | narrow | -1.2410 | -1.1258 | 0.1152 | 0.1261 | 0.0421 | 0.0610 | 0.0651 |
 | (2, 2) | wide | -1.2289 | -1.0344 | 0.1945 | 0.1668 | 0.0242 | 0.0526 | 0.1142 |
 
+### How much did training improve on uniform quotes?
+
+With an empty Q table every submitted ID ties at every state. The frozen
+untrained learner chooses uniformly among the nine IDs, including the
+three copies of each effective quote at an inventory bound. We computed
+its expected value under the same starting inventories, horizon, reward
+and fixed rival, then checked it separately by propagating state probabilities
+forward. This adds no simulated episodes.
+
+| Fixed rival | Trained gap | Untrained gap | Gain from training | Positive gain |
+| --- | ---: | ---: | ---: | ---: |
+| Narrow | 0.10275 | 0.12272 | 0.01997 | 18/28 |
+| Wide | 0.12027 | 0.14518 | 0.02491 | 20/28 |
+| Both | 0.11151 | 0.13395 | 0.02244 | 38/56 |
+
+The CSV gives the expected uniform return in `untrained_exact`.
+`untrained_gap` subtracts it from the optimal return and `training_gain`
+subtracts it from the trained return. The 14 baseline values repeat across
+seeds within a cell. They add no independent observations. Training closed
+16.8% of the mean untrained gap, but 18 runs lost ground. Gains ranged
+from −0.1563 to +0.1487. All previously reported columns, checkpoints and
+paired returns are unchanged.
+
 ### What explains the gap?
 
 - **Later decisions matter.** In 20 of 56 runs the first greedy choice was
@@ -117,20 +140,52 @@ for the actual simulator envelope. Keep that envelope out of learner
 inputs. The agent snapshot is taken at an episode boundary and does not
 replace a full runner journal.
 
-The integration replay combined [A's audit at a2b8ebe](https://github.com/Zerune0/market-making-learning/pull/109)
-with [C's agent at 234cbe9](https://github.com/Zerune0/market-making-learning/pull/108)
-in a separate checkout. All 42 Q cases passed for packets, rewards, Q
-updates, logging and freezing. Q resumed with every row unchanged, rejected
-all four altered public settings and retained its state on a failed restore.
-The first-plan test applies only to C. All 50 Q training rows in F5
-contained an update.
+The new replay against [main at 13ab400](https://github.com/Zerune0/market-making-learning/commit/13ab400143065167019b02d2f99475064b403ddf)
+with B's runner change passed all 14 sign-off checks. A's integration
+audit had zero failures across 516 rows. F1 through F5 no longer reproduce.
+The [log schema](../design/log_schema.md#model-training-records-for-p3-a2-f5)
+uses the names emitted by C in #108 and read by #112. The runner copies
+each update, including nested fields. A regression test checks the model
+producer and both refits on a 50-step episode.
 
-The B runner now copies an agent's update payload at each step. The
-[proposed model payload](../design/log_schema.md#model-training-records-for-p3-a2-f5)
-passed F5 with a temporary adapter. The unmodified model still failed
-F1–F5, including 50 missing update records in F5. C must supply the payload
-and resolve the planning and restore findings before the joint pilot check.
-The Q-only results here do not certify the model learner.
+## 50-step fixed-opponent sensitivity
+
+[Design](../../configs/inventory_sensitivity.json) ·
+[All 36 comparisons](../../results/validation/q_inventory_sensitivity.csv) ·
+[Evaluator](../../analysis/q_inventory_sensitivity.py)
+
+The aim was to check whether lowering Q's step size consistently helped
+at the inventory horizon. To give both learners the same budget, we varied
+one setting for each. Q uses three learning rates. Model uses three
+opponent smoothing strengths. Both face the same fixed narrow and wide
+rivals from zero inventories, with three seeds, 80 episodes per run and
+4,000 decisions per candidate and seed against each rival. Each learner
+gets 72,000 training decisions. The high exploration schedule, horizon
+and base market stay fixed.
+
+Each `stream_id` pairs six candidates with the same market and private
+stream seeds. Use `comparison_id` as the unique key. The final greedy
+policies are evaluated exactly from (0, 0, 50), averaging exact ties.
+The criterion is mean discounted best-response gap, weighted equally
+across the six rival and seed blocks. The true law is used only to score
+the policies after training. The baseline is uniform over submitted IDs.
+
+| Learner | Setting | Narrow gap | Wide gap | Mean gap | Mean gain over uniform |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Q | α = 0.10 | 1.32543 | 1.40462 | 1.36502 | +0.00576 |
+| Q | α = 0.05 | 1.31979 | 1.46057 | 1.39018 | −0.01939 |
+| Q | α = 0.02 | 1.31087 | 1.41726 | 1.36406 | +0.00672 |
+| Model | κ = 0.50 | 0.00000513 | 0.00000109 | 0.00000311 | +1.37078 |
+| Model | κ = 0.25 | 0.00000834 | 0.00000109 | 0.00000472 | +1.37078 |
+| Model | κ = 1.00 | 0.00000513 | 0.00000109 | 0.00000311 | +1.37078 |
+
+**Keep the pilot defaults.** Lowering α from 0.10 to 0.02 improved four
+of six paired cases. The mean reduction was only 0.00096, with individual
+changes from −0.09477 to +0.07272. The narrow and wide averages moved
+in opposite directions. The model has a correctly specified fill family
+and faces a stationary rival here. Its tiny gaps cannot establish how
+well it learns against an adapting rival. These sensitivity runs do not
+select a main setting or contribute to the P4 competitive pilot count.
 
 ## Reproduce
 
@@ -139,11 +194,13 @@ fresh directory for each run.
 
 ```sh
 python analysis/q_inventory.py --workers 4 --output results/local/p3_b3
+python analysis/q_inventory_sensitivity.py --workers 4 --output results/local/p3_b3_h50
 python -m pytest -q tests/test_q_inventory.py
 ```
 
-The three files named `q_inventory*` go under the requested directory.
-Its `logs/` subdirectory holds per-step training and frozen-Q records.
+The first command writes three files under `results/local/p3_b3`. The second
+writes the H=50 table and design in a separate directory.
+The first command’s `logs/` subdirectory holds per-step training and frozen-Q records.
 Two runs on Python 3.13.18 produced identical CSVs, checkpoint archives
 and all 56 decompressed log streams. A repeat with the same seeds checks
 reproducibility and contributes no new observations.
