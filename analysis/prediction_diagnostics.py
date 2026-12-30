@@ -1,0 +1,1045 @@
+"""P4-C1: held-out execution-prediction diagnostics and direct Bellman checks.
+
+    python analysis/prediction_diagnostics.py                     # default sources
+    python analysis/prediction_diagnostics.py --pilot results/pilots/b0a1 --label pilot_batch_0
+
+Sources
+-------
+- ``fixed_opponent``: generated here. The model learner trains for 80 episodes
+  (H = 50, base config) against each of A's P3-A1 fixed opponents with three
+  seeds, through B's runner. Two held-out record sets follow, each with fresh
+  run IDs and therefore fresh random streams:
+    * ``frozen_evaluation``: 100 episodes of the frozen learner (its own quotes);
+    * ``probe``: 100 episodes with the learner's seat played by a uniformly
+      random legal quoter against the same opponent, so that quotes, sides and
+      inventories the learner rarely chooses are also evaluated.
+- Any of B's P4-B1 attempt folders or zip bundles (``--pilot``). Training rows
+  are the fit data; ``frozen_evaluation`` rows are the held-out set. By default
+  B's committed eight-run preflight bundle is included, labelled
+  ``p4b1_preflight``. It is a pipeline check, not the pilot batch.
+
+Separation
+----------
+Predictions use only the learner's frozen checkpoint (its fill estimator and
+opponent model), restored as the agent itself would be. The simulator's true
+probabilities come from the simulator's own event law (``qd2.env._events``)
+and are computed only here, after the fact. For every model seat the
+estimator's saved counts are rebuilt from that run's training rows alone and
+must match exactly; adding the held-out rows must break the match.
+
+Outputs (``results/pilots`` or ``--output-dir``)
+------------------------------------------------
+- ``prediction_metrics.csv``: long format, one metric per row (see ``FIELDS``).
+- ``prediction_calibration.svg``, ``prediction_error_by_quote.svg``,
+  ``prediction_error_by_inventory.svg``, ``fit_fallbacks.svg``.
+"""
+
+import argparse
+import copy
+import csv
+import json
+import math
+import sys
+import zipfile
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from qd2.agents.baselines import FixedAgent, RandomLegalAgent  # noqa: E402
+from qd2.agents.model_based import CHECKPOINT_SCHEMA, ModelBasedAgent  # noqa: E402
+from qd2.env import MarketEnvironment, _events, _quotes  # noqa: E402
+from qd2.models.fill import extract  # noqa: E402
+from qd2.oracle import Oracle  # noqa: E402
+from qd2.runner import run_episodes  # noqa: E402
+from qd2.seeds import seed_bundle  # noqa: E402
+
+OUT = ROOT / "results/pilots"
+PREFLIGHT = ROOT / "results/examples/p4_b1_preflight.zip"
+BASE = json.loads((ROOT / "configs/base.json").read_text(encoding="utf-8"))
+FIXTURE = json.loads((ROOT / "fixtures/fixed_opponents.json").read_text("utf-8"))
+SEEDS = (2026123001, 2026123002, 2026123003)
+OPPONENTS = ("fixed_narrow", "fixed_wide", "random_legal")
+TRAIN_EPISODES, FROZEN_EPISODES, PROBE_EPISODES = 80, 100, 100
+SCHEDULE = {"start": 0.3, "end": 0.05}
+SPARSE_N = 20  # cells with fewer records are flagged as sparse
+BINS = np.linspace(0, 1, 51)  # calibration bins of width 0.02
+BELLMAN_STATES = 6  # states checked per model seat
+DEALERS = ("dealer_0", "dealer_1")
+OUTCOME_KEYS = ("no_arrival",) + tuple(
+    (side, who) for side in ("buy", "sell") for who in ("own", "rival", "no_trade")
+)
+QUOTE_SIDE = {"buy": "ask", "sell": "bid"}  # a buying customer lifts the ask
+FIELDS = (
+    "source",
+    "cohort",
+    "record_set",
+    "group",
+    "group_value",
+    "metric",
+    "estimate",
+    "n",
+    "ci_low",
+    "ci_high",
+    "sparse",
+)
+
+
+def r6(x):
+    return None if x is None else round(float(x), 6)
+
+
+def wilson(k, n, z=1.96):
+    if n == 0:
+        return None, None
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return centre - half, centre + half
+
+
+def other(d):
+    return DEALERS[1 - DEALERS.index(d)]
+
+
+# --------------------------------------------------------------- run sources
+def opponent_agent(name):
+    spec = FIXTURE["opponents"][name]
+    cls = FixedAgent if spec["policy"] == "FixedAgent" else RandomLegalAgent
+    return cls(**spec["arguments"])
+
+
+def _play(agents, config, run_id, seed, episodes, frozen=None):
+    rows = []
+    for episode, _ in run_episodes(
+        MarketEnvironment(),
+        agents,
+        config,
+        run_id=run_id,
+        master_seed=seed,
+        episodes=episodes,
+        frozen=frozen,
+    ):
+        rows += episode
+    return json.loads(json.dumps(rows))
+
+
+def generate_fixed_opponent_runs():
+    """Train against each fixed opponent, then build two held-out record sets."""
+    from qd2.agents.model_based import load_planner_config
+
+    runs = []
+    settings = load_planner_config(allow_draft=True)
+    decay = math.floor(0.8 * TRAIN_EPISODES * BASE["public_config"]["horizon"])
+    for opp in OPPONENTS:
+        for seed in SEEDS:
+            learner = ModelBasedAgent(**settings, **SCHEDULE, decay_decisions=decay)
+            training = _play(
+                {"dealer_0": learner, "dealer_1": opponent_agent(opp)},
+                BASE,
+                f"p4c1-train-{opp}",
+                seed,
+                TRAIN_EPISODES,
+            )
+            model = learner.model_state()
+            frozen = _play(
+                {
+                    "dealer_0": ModelBasedAgent(
+                        **settings, **SCHEDULE, decay_decisions=decay
+                    ),
+                    "dealer_1": opponent_agent(opp),
+                },
+                BASE,
+                f"p4c1-heldout-{opp}",
+                seed,
+                FROZEN_EPISODES,
+                frozen={"dealer_0": model, "dealer_1": None},
+            )
+            probe = _play(
+                {"dealer_0": RandomLegalAgent(), "dealer_1": opponent_agent(opp)},
+                BASE,
+                f"p4c1-probe-{opp}",
+                seed,
+                PROBE_EPISODES,
+            )
+            runs.append(
+                {
+                    "source": "fixed_opponent",
+                    "cohort": opp,
+                    "run_id": f"p4c1-{opp}-{seed}",
+                    "config": BASE,
+                    "oracle_opponent": FIXTURE["opponents"][opp]["oracle_opponent"],
+                    "models": {"dealer_0": model},
+                    "sets": {
+                        "training": training,
+                        "frozen_evaluation": frozen,
+                        "probe": probe,
+                    },
+                }
+            )
+    return runs
+
+
+def _read_runs(files, source):
+    """Runs from a mapping of relative path -> bytes, in B's P4-B1 layout."""
+    folders = sorted({p.rsplit("/", 1)[0] for p in files if p.endswith("/raw.jsonl")})
+    runs = []
+    for folder in folders:
+        rows = [json.loads(line) for line in files[f"{folder}/raw.jsonl"].splitlines()]
+        settings = json.loads(files[f"{folder}/settings.json"])
+        policies = json.loads(files[f"{folder}/policies.json"])
+        models = {
+            d: p
+            for d, p in policies.items()
+            if isinstance(p, dict) and p.get("schema") == CHECKPOINT_SCHEMA
+        }
+        config = settings["environment"]
+        horizon = config["public_config"]["horizon"]
+        runs.append(
+            {
+                "source": source,
+                "cohort": ("no_inventory" if horizon == 1 else "inventory"),
+                "run_id": folder.rsplit("/", 1)[-1],
+                "config": config,
+                "oracle_opponent": None,  # rivals learn: no fixed best response
+                "models": models,
+                "sets": {
+                    "training": [r for r in rows if r["mode"] == "training"],
+                    "frozen_evaluation": [
+                        r for r in rows if r["mode"] == "frozen_evaluation"
+                    ],
+                },
+            }
+        )
+    return runs
+
+
+def load_pilot(path, source):
+    """B's attempt folder (``results/pilots/<attempt>``) or a zip of one."""
+    path = Path(path)
+    if path.suffix == ".zip":
+        with zipfile.ZipFile(path) as z:
+            files = {
+                n: z.read(n).decode("utf-8")
+                for n in z.namelist()
+                if n.endswith((".jsonl", ".json"))
+            }
+    else:
+        files = {
+            str(p.relative_to(path)).replace("\\", "/"): p.read_text("utf-8")
+            for p in path.rglob("*")
+            if p.suffix in (".jsonl", ".json") and p.is_file()
+        }
+    files = {("./" + k if "/" not in k else k): v for k, v in files.items()}
+    return _read_runs(files, source)
+
+
+# ----------------------------------------------------------------- the model
+def frozen_learner(model_state):
+    """The learner exactly as frozen evaluation restores it (no truth inside)."""
+    s = model_state["settings"]
+    public = model_state["public_config"]
+    agent = ModelBasedAgent(
+        start=s["start"],
+        end=s["end"],
+        decay_decisions=s["decay_decisions"],
+        kappa=s["kappa"],
+        zeta=s["zeta"],
+        K_fit=s["K_fit"],
+        estimator=s["estimator"],
+        allow_unapproved_fixture=public["approved_for_integration"] is not True,
+    )
+    dealer = model_state["dealer_id"]
+    agent.reset(
+        dealer_id=dealer,
+        public_config=public,
+        seed_bundle=seed_bundle(0, "p4c1-diagnostic", "frozen_evaluation", dealer),
+        mode="frozen_evaluation",
+        checkpoint=copy.deepcopy(model_state),
+    )
+    return agent
+
+
+def predicted_outcomes(agent, feedback):
+    """Learner's own one-period outcome distribution for the realized quotes."""
+    d, r = agent.dealer_id, other(agent.dealer_id)
+    q, m = feedback["realized_quotes"], feedback["action_masks"]
+    return agent.fills.predict_period(q[d], q[r], m[d], m[r])
+
+
+def true_outcomes(config, feedback, dealer):
+    """Evaluator only: the simulator's own event law for the realized quotes."""
+    quotes = {}
+    for d in DEALERS:
+        rq, mask = feedback["realized_quotes"][d], feedback["action_masks"][d]
+        quotes[d] = {
+            "bid_offset": rq["bid_offset"],
+            "ask_offset": rq["ask_offset"],
+            "bid_price": rq["bid_price"] if mask["bid"] else None,
+            "ask_price": rq["ask_price"] if mask["ask"] else None,
+        }
+    out = dict.fromkeys(OUTCOME_KEYS, 0.0)
+    for p, event in _events(config, quotes):
+        out[outcome_key(event, dealer)] += p
+    return out
+
+
+def outcome_key(event, dealer):
+    if not event["opportunity_occurred"]:
+        return "no_arrival"
+    who = event["outcome"]
+    who = "own" if who == dealer else "no_trade" if who == "no_trade" else "rival"
+    return (event["order_side"], who)
+
+
+# ---------------------------------------------------------------- leak check
+def counts_from_rows(rows, dealer):
+    """The estimator's counts rebuilt from a set of A2 feedback packets."""
+    counts = Counter()
+    cells = Counter()
+    for row in rows:
+        view = extract(row["feedback"], dealer)
+        counts["n_periods"] += 1
+        counts["decisions"] += 1
+        if view["arrived"]:
+            counts["n_arrivals"] += 1
+            counts["n_buys"] += view["side"] == "buy"
+            if view["choice"] is None:
+                counts["n_forced"] += 1
+            else:
+                cells[(view["choice"][0], view["choice"][1])] += 1
+    keys = ("n_periods", "n_arrivals", "n_buys", "n_forced", "decisions")
+    return {k: counts[k] for k in keys}, sorted(
+        ([list(k[0]), k[1], v] for k, v in cells.items()), key=str
+    )
+
+
+def leak_check(run, dealer):
+    saved = run["models"][dealer]["fills"]
+    saved_counts, saved_cells = saved["counts"], saved["cells"]
+    training = counts_from_rows(run["sets"]["training"], dealer)
+    heldout = [r for name, s in run["sets"].items() if name != "training" for r in s]
+    with_heldout = counts_from_rows(run["sets"]["training"] + heldout, dealer)
+    train_ids = {
+        (r["run_id"], r["mode"], r["episode"]) for r in run["sets"]["training"]
+    }
+    held_ids = {(r["run_id"], r["mode"], r["episode"]) for r in heldout}
+    return {
+        "fit_counts_equal_training_only": training == (saved_counts, saved_cells),
+        "fit_counts_equal_with_heldout": with_heldout == (saved_counts, saved_cells),
+        "shared_episode_ids": len(train_ids & held_ids),
+        "training_records": len(run["sets"]["training"]),
+        "heldout_records": len(heldout),
+    }
+
+
+# ---------------------------------------------------------- record evaluation
+def evaluate_records(run, dealer, agent, record_set):
+    out = []
+    for row in run["sets"][record_set]:
+        fb = row["feedback"]
+        pred = predicted_outcomes(agent, fb)
+        true = true_outcomes(run["config"], fb, dealer)
+        observed = outcome_key(fb, dealer)
+        q_self, q_opp, h = row["dealers"][dealer]["state"]
+        rec = {
+            "q_self": q_self,
+            "h": h,
+            "observed": observed,
+            "pred": pred,
+            "true": true,
+            "tv": 0.5 * sum(abs(pred[k] - true[k]) for k in OUTCOME_KEYS),
+            "ll_pred": -math.log(max(pred[observed], 1e-15)),
+            "ll_true": -math.log(max(true[observed], 1e-15)),
+            "p_own_pred": pred[("buy", "own")] + pred[("sell", "own")],
+            "p_own_true": true[("buy", "own")] + true[("sell", "own")],
+            "own_fill": observed in (("buy", "own"), ("sell", "own")),
+            "choice": None,
+        }
+        side = fb["order_side"]
+        if fb["opportunity_occurred"] and fb["action_masks"][dealer][QUOTE_SIDE[side]]:
+            # Conditional on an arrival on a side where the dealer quoted.
+            s = QUOTE_SIDE[side]
+            rival = other(dealer)
+            given_pred = sum(pred[(side, w)] for w in ("own", "rival", "no_trade"))
+            given_true = sum(true[(side, w)] for w in ("own", "rival", "no_trade"))
+            rival_offset = (
+                fb["realized_quotes"][rival][s + "_offset"]
+                if fb["action_masks"][rival][s]
+                else "off"
+            )
+            rec["choice"] = {
+                "side": s,
+                "own_offset": fb["realized_quotes"][dealer][s + "_offset"],
+                "rival_offset": rival_offset,
+                "pred": pred[(side, "own")] / given_pred,
+                "true": true[(side, "own")] / given_true,
+                "won": observed == (side, "own"),
+            }
+        out.append(rec)
+    return out
+
+
+def summary_rows(records, base):
+    rows = []
+
+    def add(group, value, metric, estimate, n, lo=None, hi=None):
+        rows.append(
+            {
+                **base,
+                "group": group,
+                "group_value": value,
+                "metric": metric,
+                "estimate": r6(estimate),
+                "n": n,
+                "ci_low": r6(lo),
+                "ci_high": r6(hi),
+                "sparse": n < SPARSE_N,
+            }
+        )
+
+    n = len(records)
+    if n == 0:
+        return rows
+    diff = np.array([r["ll_pred"] - r["ll_true"] for r in records])
+    fills = sum(r["own_fill"] for r in records)
+    add("all", "", "records", n, n)
+    add("all", "", "arrivals", sum(r["observed"] != "no_arrival" for r in records), n)
+    add("all", "", "own_fills", fills, n)
+    add(
+        "all",
+        "",
+        "mean_total_variation_pred_vs_true",
+        np.mean([r["tv"] for r in records]),
+        n,
+    )
+    add("all", "", "log_loss_pred", np.mean([r["ll_pred"] for r in records]), n)
+    add("all", "", "log_loss_true", np.mean([r["ll_true"] for r in records]), n)
+    se = diff.std(ddof=1) / math.sqrt(n) if n > 1 else 0.0
+    add(
+        "all",
+        "",
+        "excess_log_loss_pred_minus_true",
+        diff.mean(),
+        n,
+        diff.mean() - 1.96 * se,
+        diff.mean() + 1.96 * se,
+    )
+    add(
+        "all",
+        "",
+        "brier_own_fill_pred",
+        np.mean([(r["p_own_pred"] - r["own_fill"]) ** 2 for r in records]),
+        n,
+    )
+    add(
+        "all",
+        "",
+        "brier_own_fill_true",
+        np.mean([(r["p_own_true"] - r["own_fill"]) ** 2 for r in records]),
+        n,
+    )
+    lo, hi = wilson(fills, n)
+    add("all", "", "observed_own_fill_rate", fills / n, n, lo, hi)
+    add(
+        "all",
+        "",
+        "mean_predicted_own_fill",
+        np.mean([r["p_own_pred"] for r in records]),
+        n,
+    )
+    add("all", "", "mean_true_own_fill", np.mean([r["p_own_true"] for r in records]), n)
+    # The common mistake: "always no fill" is highly accurate and useless.
+    add("all", "", "accuracy_always_predict_no_own_fill", 1 - fills / n, n)
+    add(
+        "all",
+        "",
+        "own_fill_recall_at_0.5",
+        (sum(r["own_fill"] and r["p_own_pred"] >= 0.5 for r in records) / fills)
+        if fills
+        else None,
+        fills,
+    )
+
+    choices = [r["choice"] for r in records if r["choice"] is not None]
+
+    def choice_group(group, key):
+        cells = defaultdict(list)
+        for c in choices:
+            cells[key(c)].append(c)
+        for value in sorted(cells, key=str):
+            cs = cells[value]
+            k = sum(c["won"] for c in cs)
+            lo, hi = wilson(k, len(cs))
+            err = np.array([c["pred"] - c["true"] for c in cs])
+            add(
+                group,
+                value,
+                "observed_own_fill_given_arrival",
+                k / len(cs),
+                len(cs),
+                lo,
+                hi,
+            )
+            add(
+                group,
+                value,
+                "mean_predicted_own_fill_given_arrival",
+                np.mean([c["pred"] for c in cs]),
+                len(cs),
+            )
+            add(
+                group,
+                value,
+                "mean_true_own_fill_given_arrival",
+                np.mean([c["true"] for c in cs]),
+                len(cs),
+            )
+            add(group, value, "mean_error_pred_minus_true", err.mean(), len(cs))
+            add(
+                group,
+                value,
+                "mean_abs_error_pred_minus_true",
+                np.abs(err).mean(),
+                len(cs),
+            )
+
+    choice_group("all_choices", lambda c: "")
+    choice_group("side", lambda c: c["side"])
+    choice_group("own_offset", lambda c: f"{c['side']} {c['own_offset']}")
+    choice_group(
+        "quote_pair",
+        lambda c: f"{c['side']} own {c['own_offset']} rival {c['rival_offset']}",
+    )
+    cells = defaultdict(list)
+    for r in records:
+        if r["choice"] is not None:
+            cells[r["q_self"]].append(r["choice"])
+    for q in sorted(cells):
+        cs = cells[q]
+        k = sum(c["won"] for c in cs)
+        lo, hi = wilson(k, len(cs))
+        err = np.array([c["pred"] - c["true"] for c in cs])
+        add(
+            "own_inventory",
+            q,
+            "observed_own_fill_given_arrival",
+            k / len(cs),
+            len(cs),
+            lo,
+            hi,
+        )
+        add(
+            "own_inventory",
+            q,
+            "mean_true_own_fill_given_arrival",
+            np.mean([c["true"] for c in cs]),
+            len(cs),
+        )
+        add("own_inventory", q, "mean_error_pred_minus_true", err.mean(), len(cs))
+    # Calibration on the conditional own-fill probability.
+    for i in range(len(BINS) - 1):
+        lo_edge, hi_edge = BINS[i], BINS[i + 1]
+        cs = [
+            c
+            for c in choices
+            if lo_edge <= c["pred"] < hi_edge or (i == len(BINS) - 2 and c["pred"] == 1)
+        ]
+        if not cs:
+            continue
+        k = sum(c["won"] for c in cs)
+        lo, hi = wilson(k, len(cs))
+        value = f"{lo_edge:.2f}-{hi_edge:.2f}"
+        add(
+            "calibration_bin",
+            value,
+            "observed_own_fill_given_arrival",
+            k / len(cs),
+            len(cs),
+            lo,
+            hi,
+        )
+        add(
+            "calibration_bin",
+            value,
+            "mean_predicted_own_fill_given_arrival",
+            np.mean([c["pred"] for c in cs]),
+            len(cs),
+        )
+        add(
+            "calibration_bin",
+            value,
+            "mean_true_own_fill_given_arrival",
+            np.mean([c["true"] for c in cs]),
+            len(cs),
+        )
+    return rows
+
+
+# ------------------------------------------------------------- fit fallbacks
+def fallback_counts(run, dealer):
+    reasons, rungs = Counter(), Counter()
+    for row in run["sets"]["training"]:
+        rec = row["dealers"][dealer]["q_update"]
+        if rec and rec.get("refit"):
+            reasons[rec["fit_reason"]] += 1
+            rungs[rec["fallback_rung"]] += 1
+    return reasons, rungs
+
+
+# ------------------------------------------------------------ Bellman checks
+def direct_q(agent, config, q1, q2, h):
+    """One Bellman step from the simulator's own quote and event code.
+
+    Uses the learner's estimated fill law and predicted rival distribution
+    (its plan inputs) and its own V at h-1, but none of its transition or
+    reward code. Price moves are left out because the planner, like the
+    contract (P1-C3 §8.1), uses E[ΔS] = 0.
+    """
+    pub = config["public_config"]
+    d, r = agent.dealer_id, other(agent.dealer_id)
+    fill = agent._plan_inputs["fill"]
+    belief = copy.deepcopy(config)
+    belief["simulator_private"].update(
+        fill_intercept=fill["alpha"],
+        fill_sensitivity=fill["beta"],
+        arrival_probability=fill["p_arrival"],
+        customer_buy_probability=fill["p_buy"],
+    )
+    rival = agent.opponent.tensor(agent._plan_inputs["opponent_counts"])[
+        h, q1 + 2, q2 + 2
+    ]
+    state = {"inventories": {d: q1, r: q2}, "time_remaining": h, "reference_price": 100}
+    lam, fee, liq, gamma = (
+        pub["inventory_penalty"],
+        pub["fee"],
+        pub["liquidation_cost"],
+        pub["gamma"],
+    )
+    out = np.zeros(9)
+    for a1 in range(9):
+        for a2 in range(9):
+            if rival[a2] == 0:
+                continue
+            quotes = _quotes(belief, state, {d: a1, r: a2})
+            for p, event in _events(belief, quotes):
+                n1, n2, cash = q1, q2, 0.0
+                if event["opportunity_occurred"] and event["outcome"] != "no_trade":
+                    side = QUOTE_SIDE[event["order_side"]]
+                    step = -1 if side == "ask" else 1  # selling to a buyer lowers q
+                    if event["outcome"] == d:
+                        n1 += step
+                        cash = quotes[d][side + "_offset"] - fee
+                    else:
+                        n2 += step
+                reward = cash - lam * n1 * n1 - (liq * abs(n1) if h == 1 else 0.0)
+                future = agent.V[h - 1, n1 + 2, n2 + 2] if h > 1 else 0.0
+                out[a1] += rival[a2] * p * (reward + gamma * future)
+    return out
+
+
+def bellman_checks(run, dealer, agent):
+    """A few held-out states: recursion check and, for fixed rivals, oracle loss."""
+    seen = {}
+    for row in run["sets"]["frozen_evaluation"]:
+        info = row["dealers"][dealer]
+        key = tuple(info["state"])
+        seen.setdefault(key, info["action_id"])
+    states = sorted(seen, key=lambda s: (-abs(s[0]), s[2], s))
+    pick = list(dict.fromkeys(states[:2] + states[:: max(1, len(states) // 4)]))
+    pick = sorted(pick[:BELLMAN_STATES])
+    oracle = (
+        Oracle(run["config"], run["oracle_opponent"])
+        if run["oracle_opponent"] is not None
+        else None
+    )
+    out = []
+    for q1, q2, h in pick:
+        q_agent = agent.Q[h, q1 + 2, q2 + 2]
+        q_direct = direct_q(agent, run["config"], q1, q2, h)
+        action = seen[(q1, q2, h)]
+        greedy = [a for a in range(9) if q_direct[a] >= q_direct.max() - 1e-12]
+        row = {
+            "state": f"{q1},{q2},{h}",
+            "action": action,
+            "max_abs_q_agent_minus_direct": float(np.abs(q_agent - q_direct).max()),
+            "action_greedy_under_direct": action in greedy,
+        }
+        if oracle is not None:
+            q_star = np.array(oracle.q_values(q1, q2, h))
+            row["oracle_loss_of_action"] = float(q_star.max() - q_star[action])
+            row["value_error_of_action"] = float(q_agent[action] - q_star[action])
+        out.append(row)
+    return out
+
+
+# ------------------------------------------------------------------ analysis
+def analyze(runs):
+    metrics, records_by = [], defaultdict(list)
+    checks = {"leak": [], "bellman": [], "fallbacks": defaultdict(Counter)}
+    for run in runs:
+        for dealer, model in run["models"].items():
+            agent = frozen_learner(model)
+            leak = leak_check(run, dealer)
+            checks["leak"].append({"run_id": run["run_id"], "dealer": dealer, **leak})
+            reasons, _ = fallback_counts(run, dealer)
+            checks["fallbacks"][(run["source"], run["cohort"])].update(reasons)
+            for name in run["sets"]:
+                if name == "training":
+                    continue
+                key = (run["source"], run["cohort"], name)
+                records_by[key] += evaluate_records(run, dealer, agent, name)
+            for b in bellman_checks(run, dealer, agent):
+                checks["bellman"].append(
+                    {
+                        "source": run["source"],
+                        "cohort": run["cohort"],
+                        "run_id": run["run_id"],
+                        "dealer": dealer,
+                        **b,
+                    }
+                )
+    for (source, cohort, name), recs in sorted(records_by.items()):
+        metrics += summary_rows(
+            recs, {"source": source, "cohort": cohort, "record_set": name}
+        )
+    for (source, cohort), reasons in sorted(checks["fallbacks"].items()):
+        total = sum(reasons.values())
+        for reason in sorted(reasons):
+            metrics.append(
+                {
+                    "source": source,
+                    "cohort": cohort,
+                    "record_set": "training",
+                    "group": "fit_reason",
+                    "group_value": reason,
+                    "metric": "share_of_refits",
+                    "estimate": r6(reasons[reason] / total),
+                    "n": total,
+                    "ci_low": None,
+                    "ci_high": None,
+                    "sparse": total < SPARSE_N,
+                }
+            )
+    for c in checks["leak"]:
+        run = next(r for r in runs if r["run_id"] == c["run_id"])
+        for metric in (
+            "fit_counts_equal_training_only",
+            "fit_counts_equal_with_heldout",
+            "shared_episode_ids",
+        ):
+            metrics.append(
+                {
+                    "source": run["source"],
+                    "cohort": run["cohort"],
+                    "record_set": "heldout_vs_training",
+                    "group": "leak_check",
+                    "group_value": f"{c['run_id']} {c['dealer']}",
+                    "metric": metric,
+                    "estimate": int(c[metric]),
+                    "n": c["heldout_records"],
+                    "ci_low": None,
+                    "ci_high": None,
+                    "sparse": False,
+                }
+            )
+    for b in checks["bellman"]:
+        for metric in (
+            "max_abs_q_agent_minus_direct",
+            "action_greedy_under_direct",
+            "oracle_loss_of_action",
+            "value_error_of_action",
+        ):
+            if metric in b:
+                metrics.append(
+                    {
+                        "source": b["source"],
+                        "cohort": b["cohort"],
+                        "record_set": "frozen_evaluation",
+                        "group": "bellman_check",
+                        "group_value": f"{b['run_id']} {b['dealer']} state {b['state']} action {b['action']}",
+                        "metric": metric,
+                        "estimate": r6(b[metric])
+                        if metric != "action_greedy_under_direct"
+                        else int(b[metric]),
+                        "n": 1,
+                        "ci_low": None,
+                        "ci_high": None,
+                        "sparse": False,
+                    }
+                )
+    return metrics, checks, records_by
+
+
+# --------------------------------------------------------------------- plots
+def _metric(metrics, **where):
+    return [m for m in metrics if all(m[k] == v for k, v in where.items())]
+
+
+def plot_all(metrics, records_by, checks, out):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    plt.rcParams["svg.hashsalt"] = "p4c1"
+    plt.rcParams["svg.fonttype"] = "none"  # keep labels as searchable text
+    sources = sorted({k[0] for k in records_by})
+    sets = [k for k in records_by]
+
+    # 1. Calibration of P(own fill | arrival on a quoted side).
+    cols = 4
+    nrows = math.ceil(len(sets) / cols)
+    fig, axes = plt.subplots(nrows, cols, figsize=(14, 3.6 * nrows), squeeze=False)
+    for ax in axes.flat[len(sets) :]:
+        ax.set_visible(False)
+    for ax, (source, cohort, name) in zip(axes.flat, sorted(sets)):
+        rows = _metric(
+            metrics,
+            source=source,
+            cohort=cohort,
+            record_set=name,
+            group="calibration_bin",
+        )
+        bins = sorted({r["group_value"] for r in rows})
+        for b in bins:
+            get = {r["metric"]: r for r in rows if r["group_value"] == b}
+            obs = get["observed_own_fill_given_arrival"]
+            x = get["mean_predicted_own_fill_given_arrival"]["estimate"]
+            colour = "0.6" if obs["sparse"] else "C0"
+            ax.errorbar(
+                x,
+                obs["estimate"],
+                yerr=[
+                    [obs["estimate"] - obs["ci_low"]],
+                    [obs["ci_high"] - obs["estimate"]],
+                ],
+                fmt="o",
+                color=colour,
+                ms=4,
+            )
+            ax.plot(
+                x, get["mean_true_own_fill_given_arrival"]["estimate"], "x", color="C3"
+            )
+        top = min(
+            1.0,
+            0.05
+            + max(
+                [r["ci_high"] for r in rows if r["ci_high"] is not None]
+                + [r["estimate"] for r in rows],
+                default=1.0,
+            ),
+        )
+        ax.plot([0, top], [0, top], "k:", lw=0.8)
+        ax.set_xlim(0, top)
+        ax.set_ylim(0, top)
+        ax.set_title(f"{source}\n{cohort}, {name}", fontsize=8)
+        ax.set_xlabel("predicted P(own fill | arrival, quoted side)", fontsize=7)
+    for row_axes in axes:
+        row_axes[0].set_ylabel("observed (o, 95% Wilson CI)\nand true (x)", fontsize=8)
+    fig.suptitle(
+        "Held-out calibration of the learner's fill model (grey: fewer than 20 records)",
+        fontsize=9,
+    )
+    fig.tight_layout()
+    fig.savefig(out / "prediction_calibration.svg", metadata={"Date": None})
+    plt.close(fig)
+
+    # 2. Error by own quote offset and side.
+    fig, axes = plt.subplots(
+        len(sources), 1, figsize=(12, 3.2 * len(sources)), squeeze=False
+    )
+    for ax, source in zip(axes[:, 0], sources):
+        rows = _metric(
+            metrics,
+            source=source,
+            group="own_offset",
+            metric="mean_error_pred_minus_true",
+        )
+        labels = sorted({r["group_value"] for r in rows})
+        series = sorted({(r["cohort"], r["record_set"]) for r in rows})
+        width = 0.8 / max(1, len(series))
+        labelled = set()
+        for i, (cohort, name) in enumerate(series):
+            for j, label in enumerate(labels):
+                hit = [
+                    r
+                    for r in rows
+                    if r["cohort"] == cohort
+                    and r["record_set"] == name
+                    and r["group_value"] == label
+                ]
+                if hit:
+                    r = hit[0]
+                    ax.bar(
+                        j + i * width,
+                        r["estimate"],
+                        width,
+                        color=f"C{i}",
+                        alpha=0.35 if r["sparse"] else 1.0,
+                        label=f"{cohort}, {name}"
+                        if (cohort, name) not in labelled
+                        else None,
+                    )
+                    labelled.add((cohort, name))
+        ax.axhline(0, color="k", lw=0.6)
+        ax.set_xticks([j + 0.4 - width / 2 for j in range(len(labels))])
+        ax.set_xticklabels(labels, fontsize=7)
+        ax.set_ylabel("predicted - true\nP(own fill | arrival)", fontsize=8)
+        ax.set_title(
+            f"{source}: error by own quoted offset and side (pale: < 20 records)",
+            fontsize=9,
+        )
+        ax.legend(fontsize=6, loc="upper left", bbox_to_anchor=(1.01, 1))
+    fig.tight_layout()
+    fig.savefig(out / "prediction_error_by_quote.svg", metadata={"Date": None})
+    plt.close(fig)
+
+    # 3. Error by own inventory.
+    fig, axes = plt.subplots(
+        len(sources), 1, figsize=(10, 3.2 * len(sources)), squeeze=False
+    )
+    for ax, source in zip(axes[:, 0], sources):
+        rows = _metric(metrics, source=source, group="own_inventory")
+        series = sorted({(r["cohort"], r["record_set"]) for r in rows})
+        for i, (cohort, name) in enumerate(series):
+            mine = [
+                r for r in rows if r["cohort"] == cohort and r["record_set"] == name
+            ]
+            qs = sorted({r["group_value"] for r in mine})
+            err = [
+                next(
+                    r
+                    for r in mine
+                    if r["group_value"] == q
+                    and r["metric"] == "mean_error_pred_minus_true"
+                )
+                for q in qs
+            ]
+            ax.plot(
+                [q + 0.05 * i for q in qs],
+                [e["estimate"] for e in err],
+                "o-",
+                color=f"C{i}",
+                label=f"{cohort}, {name}",
+                ms=4,
+            )
+            for q, e in zip(qs, err):
+                if e["sparse"]:
+                    ax.plot(
+                        q + 0.05 * i,
+                        e["estimate"],
+                        "o",
+                        mfc="white",
+                        color=f"C{i}",
+                        ms=6,
+                    )
+        ax.axhline(0, color="k", lw=0.6)
+        ax.set_xlabel("own inventory before the trade")
+        ax.set_xticks(range(-2, 3))
+        ax.set_ylabel("predicted - true\nP(own fill | arrival)", fontsize=8)
+        ax.set_title(
+            f"{source}: error by inventory (open markers: < 20 records)", fontsize=9
+        )
+        ax.legend(fontsize=6, loc="upper left", bbox_to_anchor=(1.01, 1))
+    fig.tight_layout()
+    fig.savefig(out / "prediction_error_by_inventory.svg", metadata={"Date": None})
+    plt.close(fig)
+
+    # 4. Fit fallback frequency.
+    fig, ax = plt.subplots(figsize=(10, 3.5))
+    groups = sorted(checks["fallbacks"])
+    reasons = sorted({k for c in checks["fallbacks"].values() for k in c})
+    bottom = np.zeros(len(groups))
+    for i, reason in enumerate(reasons):
+        shares = np.array(
+            [
+                checks["fallbacks"][g][reason]
+                / max(1, sum(checks["fallbacks"][g].values()))
+                for g in groups
+            ]
+        )
+        ax.bar(range(len(groups)), shares, bottom=bottom, color=f"C{i}", label=reason)
+        bottom += shares
+    ax.set_xticks(range(len(groups)))
+    ax.set_xticklabels(
+        [
+            f"{s}\n{c}\n({sum(checks['fallbacks'][(s, c)].values())} refits)"
+            for s, c in groups
+        ],
+        fontsize=7,
+    )
+    ax.set_ylabel("share of refits")
+    ax.set_title(
+        "Fit outcome at each training refit (accepted = rung 0; others fall back)",
+        fontsize=9,
+    )
+    ax.legend(fontsize=7, loc="upper left", bbox_to_anchor=(1.01, 1))
+    fig.tight_layout()
+    fig.savefig(out / "fit_fallbacks.svg", metadata={"Date": None})
+    plt.close(fig)
+
+
+def write_metrics(path, metrics):
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        w = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(metrics)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--output-dir", type=Path, default=OUT)
+    parser.add_argument(
+        "--pilot", action="append", default=[], help="B attempt folder or zip"
+    )
+    parser.add_argument(
+        "--label", action="append", default=[], help="label per --pilot"
+    )
+    parser.add_argument("--no-fixed-opponent", action="store_true")
+    parser.add_argument("--no-preflight", action="store_true")
+    args = parser.parse_args(argv)
+    runs = []
+    if not args.no_fixed_opponent:
+        runs += generate_fixed_opponent_runs()
+    if not args.no_preflight:
+        runs += load_pilot(PREFLIGHT, "p4b1_preflight")
+    labels = args.label + [
+        f"pilot_{i}" for i in range(len(args.label), len(args.pilot))
+    ]
+    for path, label in zip(args.pilot, labels):
+        runs += load_pilot(path, label)
+    metrics, checks, records_by = analyze(runs)
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    write_metrics(out / "prediction_metrics.csv", metrics)
+    plot_all(metrics, records_by, checks, out)
+    leaks = checks["leak"]
+    bell = checks["bellman"]
+    print(
+        f"leak check: {sum(c['fit_counts_equal_training_only'] for c in leaks)}/{len(leaks)} "
+        f"model seats fit exactly the training rows; "
+        f"{sum(c['fit_counts_equal_with_heldout'] for c in leaks)} also match with held-out rows; "
+        f"{sum(c['shared_episode_ids'] for c in leaks)} shared episode IDs"
+    )
+    print(
+        f"bellman: {len(bell)} states, max |Q_agent - Q_direct| "
+        f"{max(b['max_abs_q_agent_minus_direct'] for b in bell):.2e}, "
+        f"{sum(b['action_greedy_under_direct'] for b in bell)}/{len(bell)} actions greedy"
+    )
+    for (source, cohort, name), recs in sorted(records_by.items()):
+        ex = np.mean([r["ll_pred"] - r["ll_true"] for r in recs])
+        ch = [r["choice"] for r in recs if r["choice"]]
+        print(
+            f"{source:<15} {cohort:<13} {name:<17} records {len(recs):>6}  "
+            f"excess log loss {ex:+.4f}  mean |error| P(own|arrival) "
+            f"{np.mean([abs(c['pred'] - c['true']) for c in ch]) if ch else float('nan'):.4f}"
+        )
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main()

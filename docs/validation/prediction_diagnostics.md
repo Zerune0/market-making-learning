@@ -1,0 +1,95 @@
+# P4-C1: Held-out execution-prediction diagnostics and planner checks
+
+Issue: [P4-C1 / #23](https://github.com/Zerune0/market-making-learning/issues/23).
+Inputs: B's P4-B1 runner and bundle (#114), the P3-C2/P3-C3 learner and saved estimates (#108, #112), and the P2-C3 oracle.
+
+```
+python analysis/prediction_diagnostics.py                     # default sources, about 50 s
+python analysis/prediction_diagnostics.py --pilot results/pilots/<attempt> --label pilot_batch_0
+```
+
+Outputs in `results/pilots/`:
+- [prediction_metrics.csv](../../results/pilots/prediction_metrics.csv): one metric per row, with `source`, `cohort`, `record_set`, `group`, `group_value`, `metric`, `estimate`, `n`, a 95% Wilson interval where it applies, and a `sparse` flag (fewer than 20 records);
+- four labelled plots: [calibration](../../results/pilots/prediction_calibration.svg), [error by quote](../../results/pilots/prediction_error_by_quote.svg), [error by inventory](../../results/pilots/prediction_error_by_inventory.svg) and [fit fallbacks](../../results/pilots/fit_fallbacks.svg).
+
+Tests: `tests/test_prediction_diagnostics.py`.
+
+## Status: B's pilot batch is not available yet
+
+The issue reports values on B's first pilot batch. That batch has not run, because A's P4-A1 entry decision is still **HOLD** and B's runner refuses to start a batch until it changes. The script reads B's attempt folders unchanged. When the first batch exists, rerun with `--pilot results/pilots/<attempt>` and the batch is added as its own source. Until then the values below come from two clearly labelled sources:
+
+| Source | What it is | Use |
+| --- | --- | --- |
+| `fixed_opponent` | Generated here: the learner trains for 80 episodes (base config, H = 50, ε 0.30 → 0.05) against each P3-A1 fixed opponent with 3 seeds, through B's runner | Reported diagnostics |
+| `p4b1_preflight` | B's committed eight-run preflight bundle: 1 training episode per inventory run, 4 one-period episodes per static run | Pipeline check only, not the pilot batch |
+
+## 1. The split: held-out records never enter the fit
+
+- **Fit data** is the training rows of a run, the only rows the learner observes while learning.
+- **Held-out sets** come from different run IDs, so they have their own random streams:
+  - `frozen_evaluation`: the frozen learner plays 100 episodes (B's runs: B's own frozen evaluation phase);
+  - `probe` (fixed-opponent source only): a uniformly random legal quoter plays the learner's seat for 100 episodes against the same opponent. The frozen fill model is scored on quotes, sides and inventories the learner itself rarely chooses. For example, the probe set has 740–887 fill-relevant records (an arrival on a side the dealer quoted) at each inventory limit, against 121–184 when the learner plays.
+- **Leak check, per model seat.** The estimator's saved counts (periods, arrivals, buys, forced arrivals and every choice cell) are rebuilt from the training rows alone and must match exactly. They are rebuilt again with the held-out rows added and must then not match. No episode ID may appear in both sets. **All 17 model seats pass all three conditions** (9 fixed-opponent and 8 preflight seats). A test inserts held-out rows into a fit and confirms that the check catches it.
+
+## 2. Predictions versus evaluator-only truth
+
+- **Predictions** come from the learner's frozen checkpoint, restored exactly as frozen evaluation restores it. Its fill estimator gives the outcome distribution for the realized quotes and masks.
+- **True probabilities** come from the simulator's own event law (`qd2.env._events`) with the run's private settings. They are computed only inside the evaluator. A test changes those private settings and confirms that the predictions do not change while the truth does, and the learner's checkpoint contains no simulator setting.
+- **Is the truth right?** In every large set, the observed own-fill rate agrees with the mean true probability within sampling error (|z| ≤ 1.8).
+
+**The common mistake.** About 90% of held-out periods have no own fill, so "always predict no fill" scores 89–91% accuracy. The learner's model never gives a period more than a 29% chance of an own fill (recall 0 at a 0.5 threshold), so accuracy says nothing here. The CSV reports it only next to log loss, Brier score and calibration. Fill errors are also measured **conditional on an arrival on a side the dealer quoted**, so no-arrival periods cannot dilute them.
+
+### Results (`fixed_opponent`, 15,000 held-out periods per row)
+
+| Opponent | Held-out set | Excess log loss per period (95% CI) | P(own fill \| arrival): observed / predicted / true | Mean \|predicted − true\| |
+| --- | --- | --- | --- | --- |
+| fixed narrow | frozen evaluation | 0.0011 (0.0005, 0.0017) | 0.116 / 0.111 / 0.113 | 0.0061 |
+| fixed narrow | probe | 0.0012 (0.0005, 0.0018) | 0.124 / 0.116 / 0.118 | 0.0063 |
+| fixed wide | frozen evaluation | 0.0001 (−0.0004, 0.0007) | 0.138 / 0.139 / 0.135 | 0.0046 |
+| fixed wide | probe | 0.0006 (0.0001, 0.0012) | 0.136 / 0.146 / 0.142 | 0.0042 |
+| random legal | frozen evaluation | 0.0004 (−0.0001, 0.0009) | 0.119 / 0.124 / 0.124 | 0.0056 |
+| random legal | probe | 0.0007 (0.0002, 0.0012) | 0.130 / 0.130 / 0.130 | 0.0052 |
+
+Excess log loss is the learner's log loss minus that of the true probabilities on the same periods. The true law's own log loss is 1.44–1.66 per period, so the learner adds at most about 0.07% to it.
+
+**By quote, side and inventory** (plots and CSV):
+- The errors are small but consistent in direction for each opponent. Against the narrow rival the model under-predicts own fills by 0.07–0.39 percentage points at every offset; against the wide rival it over-predicts by 0.34–0.52 points.
+- This is the opponent-dependent estimation bias found in P3-C3. It reaches the probe set unchanged, so the fitted law, not the quote mix, carries it.
+- No non-sparse cell in this source has an error above 0.62 points, and no quote-pair cell here is sparse.
+
+**Preflight bundle.** After a single training episode the learner over-predicts fills by 3.4 points on average: P(own fill | arrival) is predicted 0.142 against a true 0.108, with excess log loss 0.037 (95% CI 0.0003–0.074). 18 of its 20 quote-pair cells are sparse and are drawn pale. The static runs hold only 8 held-out periods, too few for any conclusion. These values only show that the pipeline runs on B's format.
+
+## 3. Fit fallback frequency
+
+| Source | Cohort | Refits | Accepted | Too few observations | Out of bounds |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fixed_opponent | fixed narrow | 480 | 99.8% | 0.2% | 0 |
+| fixed_opponent | fixed wide | 480 | 99.6% | 0.2% | 0.2% |
+| fixed_opponent | random legal | 480 | 99.6% | 0.2% | 0.2% |
+| p4b1_preflight | inventory | 8 | 75% | 25% | 0 |
+| p4b1_preflight | no inventory | 16 | 0 | 100% | 0 |
+
+Each refit is counted once (`refit = true` rows of the update record). Every static preflight refit fell back to the prior, because each run saw only four periods.
+
+## 4. Planner decisions: recursion versus estimation
+
+For up to 6 held-out states per model seat (81 states in total: 20 at an inventory limit and 24 at the last step), the learner's action values are recomputed by a **direct one-step Bellman calculation**:
+- it uses the simulator's own quote and event code (`qd2.env._quotes`, `_events`), fed the learner's **estimated** fill law and its predicted rival distribution;
+- it adds the reward from the public settings (spread minus fee, inventory penalty, and liquidation only at h = 1) and the learner's own continuation values;
+- it shares none of the learner's transition or reward code. Like the planner, it takes the expected price change as zero (P1-C3 §8.1).
+
+| Check | Result |
+| --- | --- |
+| Recursion: max \|Q_learner − Q_direct\| over all 81 states and 9 actions | 2.4e-15 |
+| The action the frozen learner took is greedy under the direct calculation | 81 of 81 |
+| Fixed opponents: loss of that action under the true law (oracle Q*) | 0 at 52 of 53 states, 8.7e-5 at one |
+| Fixed opponents: learner's value of that action minus Q* | −0.12 to +0.15 |
+
+So the recursion has no bug: the planner does exactly what its estimates imply. What remains is estimation error, which shows up far more in the learner's **values** (up to 0.15) than in its **decisions** (at most 8.7e-5). A test adds 0.01 to one continuation value and confirms that the direct calculation flags the mismatch.
+
+## 5. Limits
+
+- No pilot-batch values yet (status above). The fixed-opponent source uses stationary rivals, while in the pilot pairings the rival learns.
+- Truth is the simulator's per-period event law. Price moves are not scored, because the fill model does not predict them.
+- `probe` quotes come from a random quoter, so they test the fill model away from the learner's own policy, not the policy's own outcomes. That is what `frozen_evaluation` does.
+- Three seeds per opponent, pooled in the table; the CSV keeps the per-group counts and intervals.
