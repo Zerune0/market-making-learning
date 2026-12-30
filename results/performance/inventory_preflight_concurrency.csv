@@ -1,0 +1,4 @@
+kind,batch,repeat,jobs,first_workers,serial_s,parallel_s,speedup
+preflight,0,0,p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model,1,0.2683321670001533,0.17623829199987995,1.5225531520717193
+preflight,0,1,p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model,2,0.26986950000014076,0.1756327919999876,1.536555314796566
+preflight,0,2,p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model,1,0.26983787499989376,0.17969791600012286,1.5016193899527988
