@@ -1,0 +1,33 @@
+run_id,kind,scenario,pairing,swap_of,phase,seat,learner,periods,states,state_actions,unvisited_ids_at_observed_states,state_groups,boundaries,fills,bid_offset_1,bid_offset_2,bid_offset_3,ask_offset_1,ask_offset_2,ask_offset_3,refits,accepted,reused,prior,no_accepted_fit,fit_reasons,swap_delta_profit,swap_delta_reward,swap_delta_fill
+p4b1-preflight-0-no_inventory_diagnostic-Q-Q,preflight,no_inventory_diagnostic,Q-Q,,training,dealer_0,Q,4,1,3,6,3,0,0,0,1,3,0,1,3,,,,,,,,,
+p4b1-preflight-0-no_inventory_diagnostic-Q-Q,preflight,no_inventory_diagnostic,Q-Q,,training,dealer_1,Q,4,1,1,8,1,0,1,4,0,0,0,0,4,,,,,,,,,
+p4b1-preflight-0-no_inventory_diagnostic-Q-Q,preflight,no_inventory_diagnostic,Q-Q,,frozen_evaluation,dealer_0,Q,2,1,2,7,2,0,2,2,0,0,0,1,1,,,,,,,,,
+p4b1-preflight-0-no_inventory_diagnostic-Q-Q,preflight,no_inventory_diagnostic,Q-Q,,frozen_evaluation,dealer_1,Q,2,1,1,8,1,0,0,2,0,0,0,0,2,,,,,,,,,
+p4b1-preflight-0-no_inventory_diagnostic-Model-Q,preflight,no_inventory_diagnostic,Model-Q,,training,dealer_0,Model,4,1,1,8,1,0,0,0,0,4,0,0,4,4,0,0,4,True,"{""too_few_observations"": 4}",,,
+p4b1-preflight-0-no_inventory_diagnostic-Model-Q,preflight,no_inventory_diagnostic,Model-Q,,training,dealer_1,Q,4,1,3,6,3,0,0,1,2,1,2,2,0,,,,,,,,,
+p4b1-preflight-0-no_inventory_diagnostic-Model-Q,preflight,no_inventory_diagnostic,Model-Q,,frozen_evaluation,dealer_0,Model,2,1,1,8,1,0,0,0,0,2,0,0,2,,,,,,,,,
+p4b1-preflight-0-no_inventory_diagnostic-Model-Q,preflight,no_inventory_diagnostic,Model-Q,,frozen_evaluation,dealer_1,Q,2,1,2,7,2,0,0,0,2,0,0,1,1,,,,,,,,,
+p4b1-preflight-0-no_inventory_diagnostic-Model-Q-swap,preflight,no_inventory_diagnostic,Model-Q,p4b1-preflight-0-no_inventory_diagnostic-Model-Q,training,dealer_0,Q,4,1,3,6,3,0,0,1,2,1,2,2,0,,,,,,,0.0,0.0,0.0
+p4b1-preflight-0-no_inventory_diagnostic-Model-Q-swap,preflight,no_inventory_diagnostic,Model-Q,p4b1-preflight-0-no_inventory_diagnostic-Model-Q,training,dealer_1,Model,4,1,1,8,1,0,0,0,0,4,0,0,4,4,0,0,4,True,"{""too_few_observations"": 4}",0.0,0.0,0.0
+p4b1-preflight-0-no_inventory_diagnostic-Model-Q-swap,preflight,no_inventory_diagnostic,Model-Q,p4b1-preflight-0-no_inventory_diagnostic-Model-Q,frozen_evaluation,dealer_0,Q,2,1,2,7,2,0,0,0,2,0,0,1,1,,,,,,,0.0,0.0,0.0
+p4b1-preflight-0-no_inventory_diagnostic-Model-Q-swap,preflight,no_inventory_diagnostic,Model-Q,p4b1-preflight-0-no_inventory_diagnostic-Model-Q,frozen_evaluation,dealer_1,Model,2,1,1,8,1,0,0,0,0,2,0,0,2,,,,,,,0.0,0.0,0.0
+p4b1-preflight-0-no_inventory_diagnostic-Model-Model,preflight,no_inventory_diagnostic,Model-Model,,training,dealer_0,Model,4,1,2,7,2,0,0,0,1,3,0,1,3,4,0,0,4,True,"{""too_few_observations"": 4}",,,
+p4b1-preflight-0-no_inventory_diagnostic-Model-Model,preflight,no_inventory_diagnostic,Model-Model,,training,dealer_1,Model,4,1,2,7,2,0,0,0,1,3,0,1,3,4,0,0,4,True,"{""too_few_observations"": 4}",,,
+p4b1-preflight-0-no_inventory_diagnostic-Model-Model,preflight,no_inventory_diagnostic,Model-Model,,frozen_evaluation,dealer_0,Model,2,1,1,8,1,0,0,0,0,2,0,0,2,,,,,,,,,
+p4b1-preflight-0-no_inventory_diagnostic-Model-Model,preflight,no_inventory_diagnostic,Model-Model,,frozen_evaluation,dealer_1,Model,2,1,1,8,1,0,0,0,0,2,0,0,2,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Q-Q,preflight,inventory_smoke,Q-Q,,training,dealer_0,Q,50,50,50,400,50,27,4,20,12,18,10,7,6,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Q-Q,preflight,inventory_smoke,Q-Q,,training,dealer_1,Q,50,50,50,400,50,24,2,12,24,14,8,6,12,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Q-Q,preflight,inventory_smoke,Q-Q,,frozen_evaluation,dealer_0,Q,50,50,50,400,50,5,6,15,22,13,19,11,15,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Q-Q,preflight,inventory_smoke,Q-Q,,frozen_evaluation,dealer_1,Q,50,50,50,400,50,18,3,12,11,9,15,15,20,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Model-Q,preflight,inventory_smoke,Model-Q,,training,dealer_0,Model,50,50,50,400,50,0,2,1,8,41,2,3,45,2,1,0,1,False,"{""accepted"": 1, ""too_few_observations"": 1}",,,
+p4b1-preflight-0-inventory_smoke-Model-Q,preflight,inventory_smoke,Model-Q,,training,dealer_1,Q,50,50,50,400,50,0,4,11,19,20,20,15,15,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Model-Q,preflight,inventory_smoke,Model-Q,,frozen_evaluation,dealer_0,Model,50,50,50,400,50,0,3,0,2,48,2,2,46,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Model-Q,preflight,inventory_smoke,Model-Q,,frozen_evaluation,dealer_1,Q,50,50,50,400,50,8,4,10,21,19,17,18,7,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Model-Q-swap,preflight,inventory_smoke,Model-Q,p4b1-preflight-0-inventory_smoke-Model-Q,training,dealer_0,Q,50,50,50,400,50,0,5,11,19,20,20,15,15,,,,,,,0.055,0.0030000000000000447,0.02
+p4b1-preflight-0-inventory_smoke-Model-Q-swap,preflight,inventory_smoke,Model-Q,p4b1-preflight-0-inventory_smoke-Model-Q,training,dealer_1,Model,50,50,50,400,50,0,1,1,1,48,2,3,45,2,1,0,1,False,"{""accepted"": 1, ""too_few_observations"": 1}",-0.063,-0.015000000000000046,-0.02
+p4b1-preflight-0-inventory_smoke-Model-Q-swap,preflight,inventory_smoke,Model-Q,p4b1-preflight-0-inventory_smoke-Model-Q,frozen_evaluation,dealer_0,Q,50,50,50,400,50,6,7,9,22,19,19,17,8,,,,,,,0.10100000000000002,0.13300000000000017,0.06
+p4b1-preflight-0-inventory_smoke-Model-Q-swap,preflight,inventory_smoke,Model-Q,p4b1-preflight-0-inventory_smoke-Model-Q,frozen_evaluation,dealer_1,Model,50,50,50,400,50,0,2,1,5,44,0,5,45,,,,,,,-0.015,-0.011000000000000057,-0.02
+p4b1-preflight-0-inventory_smoke-Model-Model,preflight,inventory_smoke,Model-Model,,training,dealer_0,Model,50,50,50,400,50,0,5,21,9,20,26,13,11,2,2,0,0,False,"{""accepted"": 2}",,,
+p4b1-preflight-0-inventory_smoke-Model-Model,preflight,inventory_smoke,Model-Model,,training,dealer_1,Model,50,50,50,400,50,0,8,25,3,22,8,24,18,2,2,0,0,False,"{""accepted"": 2}",,,
+p4b1-preflight-0-inventory_smoke-Model-Model,preflight,inventory_smoke,Model-Model,,frozen_evaluation,dealer_0,Model,50,50,50,400,50,0,8,23,10,17,48,2,0,,,,,,,,,
+p4b1-preflight-0-inventory_smoke-Model-Model,preflight,inventory_smoke,Model-Model,,frozen_evaluation,dealer_1,Model,50,50,50,400,50,0,5,18,9,23,39,11,0,,,,,,,,,
