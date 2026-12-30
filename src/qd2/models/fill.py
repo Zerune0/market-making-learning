@@ -172,19 +172,24 @@ def _newton(evaluate, th, max_iter):
             converged = True
             break
         step = np.linalg.solve(hess, g)
+        # The log-likelihood sums thousands of terms, so near the optimum a
+        # Newton step's gain is below its rounding error. Accept steps that do
+        # not lose more than that rounding error, and stop only when a step no
+        # longer changes theta. (An absolute 1e-13 gain rule stopped at
+        # gradients of 1e-5 to 4e-5 and made acceptance machine-dependent.)
+        slack = 8 * np.finfo(float).eps * max(1.0, abs(ll))
         t = 1.0
         while t > 1e-8:
             cand = th - t * step
             ll2, g2, h2 = evaluate(cand)
-            if np.isfinite(ll2) and ll2 >= ll - 1e-14:
+            if np.isfinite(ll2) and ll2 >= ll - slack:
                 break
             t *= 0.5
         else:
             break
-        improved = ll2 - ll
-        th, ll, g, hess = cand, ll2, g2, h2
-        if improved < 1e-13:
+        if np.array_equal(cand, th):
             break
+        th, ll, g, hess = cand, ll2, g2, h2
     grad = float(np.max(np.abs(g)))
     converged = converged or grad < 1e-5
     try:
