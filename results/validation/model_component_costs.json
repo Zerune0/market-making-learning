@@ -1,0 +1,54 @@
+{
+ "note": "Milliseconds on the machine that ran the script; not reproducible.",
+ "python": "3.13.18",
+ "numpy": "2.5.4",
+ "setup": "base config, H = 50, fixed-narrow rival, 80 training episodes",
+ "refit_R": {
+  "n": 160,
+  "median_ms": 0.4651,
+  "mean_ms": 0.471,
+  "p95_ms": 0.536
+ },
+ "replan_P_rebuild_only": {
+  "n": 160,
+  "median_ms": 2.2691,
+  "mean_ms": 2.2704,
+  "p95_ms": 2.3292
+ },
+ "act_lookup_training": {
+  "n": 4000,
+  "median_ms": 0.0087,
+  "mean_ms": 0.0088,
+  "p95_ms": 0.0131
+ },
+ "update_total": {
+  "n": 4000,
+  "median_ms": 0.0393,
+  "mean_ms": 0.151,
+  "p95_ms": 0.0604
+ },
+ "update_other_U_per_step_mean_ms": 0.0413,
+ "refits_per_episode": 2.0,
+ "plans_per_episode": 2.0,
+ "episode_ms_fixed_vs_fixed": [
+  10.62,
+  10.524,
+  10.804
+ ],
+ "episode_ms_model_training_vs_fixed": [
+  19.165,
+  18.997,
+  19.077
+ ],
+ "episode_ms_model_frozen_vs_fixed": [
+  11.296,
+  11.38,
+  11.378
+ ],
+ "model_overhead_ms_per_training_episode": 8.457,
+ "model_overhead_ms_per_frozen_episode": 0.759,
+ "reference_values_in_compute_budget_md": {
+  "refit_ms": 0.225,
+  "replan_ms": 1.421
+ }
+}
