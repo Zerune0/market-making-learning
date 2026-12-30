@@ -1,0 +1,13 @@
+{
+  "task": "P3-B3",
+  "status": "integration_diagnostic_only",
+  "horizon_from": "configs/debug.json",
+  "sampling_law": "configs/base.json",
+  "inventories": [[-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, -2], [2, 2]],
+  "opponents": ["fixed_narrow", "fixed_wide"],
+  "seeds": [2026122901, 2026122902, 2026122903, 2026122904],
+  "training_episodes": 512,
+  "paired_episodes": 256,
+  "learner_seat": 0,
+  "learning_settings": "P3-B2"
+}

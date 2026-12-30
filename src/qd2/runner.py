@@ -222,7 +222,10 @@ def run_episodes(
             row = transition(before, result, decisions, public)
             for d in DEALERS:
                 agents[d].update(deepcopy(before[d]), actions[d], deepcopy(result))
-                row["dealers"][d]["q_update"] = getattr(agents[d], "last_update", None)
+                # Snapshot the post-step payload even if the agent reuses a dict.
+                row["dealers"][d]["q_update"] = deepcopy(
+                    getattr(agents[d], "last_update", None)
+                )
                 visits[d, state_key(before[d]), actions[d]] += 1
             rows.append({**header, **row})
             before = result["observations"]
