@@ -1,6 +1,7 @@
 """P4-B2. Instrument the common runner without changing the learners or their inputs."""
 
 import hashlib
+import json
 import math
 import sys
 from collections import Counter
@@ -87,6 +88,9 @@ def agents_for(row, clock=None, *, frozen=False):
     schedule = dict(
         start=start, end=end, decay_decisions=row["training"] * row["horizon"] * 4 // 5
     )
+    if row["kind"] == "smoke_test":
+        # The entry fixture uses an 80-decision decay even for a single episode.
+        schedule["decay_decisions"] = row["decay_decisions"]
     agents = {}
     for seat in DEALERS:
         if row[seat] == "Q":
@@ -139,11 +143,11 @@ def check_restore(obj, expected, clock):
     obj.restore = checked
 
 
-def rollout(row, env, agents, journal, frozen):
+def rollout(row, env, agents, journal, frozen, market):
     return run_episodes(
         env,
         agents,
-        BASE,
+        market,
         run_id=row["run_id"],
         master_seed=row["master_seed"],
         episodes=row["training" if frozen is None else "frozen_evaluation"],
@@ -162,9 +166,9 @@ def signature(env, agents, journal):
     )
 
 
-def restart_check(row, phase, path, source, frozen, target):
+def restart_check(row, phase, path, source, frozen, target, market, step):
     """Cut inside the last episode. Resume into new, uninstrumented learners."""
-    cut = row[phase] * 50 - 13
+    cut = (row[phase] - 1) * 50 + step
     clock = Counter()
     prefix = {}
 
@@ -183,7 +187,7 @@ def restart_check(row, phase, path, source, frozen, target):
         ) as journal:
             if resume:
                 time_method(journal, "load", clock, "load")
-            for _ in rollout(row, env, agents, journal, frozen):
+            for _ in rollout(row, env, agents, journal, frozen, market):
                 pass
             if not resume:
                 prefix = signature(env, agents, journal)
@@ -305,9 +309,12 @@ def summarize_phase(row, phase, rows, agents, seen):
         )
 
 
-def profile(row, dest, source, recovery=True):
+def profile(row, dest, source, recovery=True, *, smoke=None):
     """One complete run. Recovery replays are separate from timing and sample size."""
-    if row["environment_sha256"] != fingerprint(BASE) or row["horizon"] != 50:
+    if (smoke is not None) != (row["kind"] == "smoke_test"):
+        raise ValueError("Only entry smoke cases may vary the starting inventory")
+    market, cuts = (BASE, [37]) if smoke is None else smoke
+    if row["environment_sha256"] != fingerprint(market) or row["horizon"] != 50:
         raise ValueError("Expected the unchanged inventory market")
     dest.mkdir()
     frozen, seen = None, {}
@@ -330,7 +337,9 @@ def profile(row, dest, source, recovery=True):
                 dest / f"{phase}.sqlite", source=source, every=50
             ) as journal:
                 time_method(journal, "append", clock, "journal")
-                for steps, summary in rollout(row, env, agents, journal, frozen):
+                for steps, summary in rollout(
+                    row, env, agents, journal, frozen, market
+                ):
                     with elapsed(clock, "export"):
                         for step in steps:
                             write_json(raw, step)
@@ -387,18 +396,72 @@ def profile(row, dest, source, recovery=True):
         peak_mib=peak_mib(),
         output_bytes=sum(p.stat().st_size for p in dest.iterdir()),
         result_sha256=fingerprint(signatures),
+        policy_sha256=fingerprint(frozen),
     )
     checks = []
     if recovery:
         for phase in PHASES:
-            checks.append(
-                restart_check(
-                    row,
-                    phase,
-                    dest / f"restart-{phase}.sqlite",
-                    source,
-                    None if phase == "training" else frozen,
-                    signatures[phase],
+            for step in cuts:
+                name = f"restart-{phase}" + (f"-{step}" if smoke else "")
+                checks.append(
+                    restart_check(
+                        row,
+                        phase,
+                        dest / f"{name}.sqlite",
+                        source,
+                        None if phase == "training" else frozen,
+                        signatures[phase],
+                        market,
+                        step,
+                    )
                 )
-            )
     return dict(timing=timing, phases=phases, coverage=diagnostics_rows, restart=checks)
+
+
+def verify_exports(dest, run):
+    """Compare the exported ordered logs to the independently resumed hash chains."""
+    t = run["timing"]
+    if (
+        fingerprint(json.loads((dest / "policies.json").read_text("utf-8")))
+        != t["policy_sha256"]
+    ):
+        raise ValueError("Policy export mismatch")
+    with (
+        (dest / "raw.jsonl").open(encoding="utf-8") as raw,
+        (dest / "summary.jsonl").open(encoding="utf-8") as summaries,
+    ):
+        for phase in PHASES:
+            chain = ""
+            for episode in range(t[phase]):
+                for step in range(t["horizon"]):
+                    line = raw.readline().rstrip("\n")
+                    if not line:
+                        raise ValueError("Truncated step log")
+                    r = json.loads(line)
+                    terminal = step == t["horizon"] - 1
+                    if (
+                        r["run_id"],
+                        r["mode"],
+                        r["episode"],
+                        r["step"],
+                        r["terminal"],
+                    ) != (t["run_id"], phase, episode, step, terminal):
+                        raise ValueError("Wrong run, phase or step order")
+                    if phase == "frozen_evaluation" and any(
+                        s["exploration_flag"]
+                        or s["epsilon"] != 0
+                        or s["q_update"] is not None
+                        for s in r["dealers"].values()
+                    ):
+                        raise ValueError("Invalid frozen record")
+                    summary = summaries.readline().rstrip("\n") if terminal else None
+                    chain = fingerprint([chain, line, summary])
+            expected = [
+                p["history_sha256"]
+                for p in run["phases"] + run["restart"]
+                if p["phase"] == phase
+            ]
+            if len(expected) < 2 or set(expected) != {chain}:
+                raise ValueError("Export differs from uninterrupted or resumed history")
+        if raw.readline() or summaries.readline():
+            raise ValueError("Extra step or summary")

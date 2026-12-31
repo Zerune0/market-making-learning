@@ -162,3 +162,79 @@ def test_preflight_cannot_be_combined_as_pilot(tmp_path):
     with pytest.raises(ValueError, match="batches"):
         cli.combine(tmp_path / "pool", [tmp_path] * 3)
     assert not (tmp_path / "pool").exists()
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "duplicate",
+        "missing",
+        "summary",
+        "wrong_phase",
+        "exploration",
+        "reward",
+        "policy",
+    ],
+)
+def test_exports_must_match_both_histories(replay, tmp_path, damage):
+    import json
+    import shutil
+
+    root, runs = replay
+    run = runs[1]
+    for name in ("raw.jsonl", "summary.jsonl", "policies.json"):
+        shutil.copyfile(root / run["timing"]["run_id"] / name, tmp_path / name)
+    probes.verify_exports(tmp_path, run)
+    raw = tmp_path / "raw.jsonl"
+    lines = raw.read_text().splitlines()
+    if damage == "duplicate":
+        lines.append(lines[-1])
+    elif damage == "missing":
+        lines.pop()
+    elif damage == "summary":
+        (tmp_path / "summary.jsonl").write_text("{}\n")
+    elif damage == "policy":
+        (tmp_path / "policies.json").write_text("{}\n")
+    else:
+        row = json.loads(lines[-1])
+        if damage == "wrong_phase":
+            row["mode"] = "training"
+        elif damage == "exploration":
+            row["dealers"]["dealer_0"]["exploration_flag"] = True
+        else:
+            row["dealers"]["dealer_0"]["reward"] += 0.1
+        lines[-1] = json.dumps(row, sort_keys=True, separators=(",", ":"))
+    raw.write_text("\n".join(lines) + "\n")
+    with pytest.raises(ValueError):
+        probes.verify_exports(tmp_path, run)
+
+
+def test_broken_attempt_is_never_aggregated(tmp_path):
+    cli.save(tmp_path / "failure.json", dict(error="interrupted"))
+    with pytest.raises(ValueError, match="marked failed"):
+        cli.verify_batch(tmp_path, dict(runs=[]))
+
+
+def test_a1_seeds_stay_separate_and_match_reference(tmp_path):
+    import check_inventory_smoke as smoke
+
+    cases = list(smoke.cases())
+    assert len({r["run_id"] for r, _ in cases}) == len(cases) == 16
+    assert {r["master_seed"] for r, _ in cases}.isdisjoint(
+        r["master_seed"] for r in [*PREFLIGHT, *plan(probes.BASE), *cli.matrix()]
+    )
+    row, config = next(
+        (r, c)
+        for r, c in cases
+        if r["scenario"] == "opposite" and r["pairing"] == "Model-Q"
+    )
+    assert row["kind"] == "smoke_test"
+    dest = tmp_path / "opposite"
+    result = probes.profile(row, dest, "test", smoke=config)
+    probes.verify_exports(dest, result)
+    smoke.verify_reference(row, config[0], dest)
+    assert [(x["phase"], x["cut"]) for x in result["restart"]] == [
+        (phase, cut) for phase in probes.PHASES for cut in (1, 13, 37)
+    ]
+    with pytest.raises(ValueError, match="smoke"):
+        probes.profile(PREFLIGHT[0], tmp_path / "bad", "test", smoke=config)

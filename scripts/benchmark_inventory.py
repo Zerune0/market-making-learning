@@ -12,7 +12,7 @@ from time import perf_counter
 from zipfile import ZipFile
 
 import run_pilots as b1
-from inventory_probes import BASE, ROOT, profile
+from inventory_probes import BASE, ROOT, profile, verify_exports
 
 from qd2.pilots import INVENTORY, PAIRINGS, PHASES, plan, write_json
 from qd2.seeds import fingerprint
@@ -292,6 +292,7 @@ def measure(root, batch=None, quote=None):
             # A fresh process isolates the high-water RSS of each measured run.
             with mp.get_context("spawn").Pool(1) as pool:
                 result = pool.apply(profile, (row, dest, source))
+            verify_exports(dest, result)
             if preflight:
                 verify_archive(dest)
             save(dest / "metrics.json", result)
@@ -312,6 +313,17 @@ def measure(root, batch=None, quote=None):
     except (Exception, KeyboardInterrupt) as exc:
         save(root / "failure.json", dict(completed=len(runs), error=repr(exc)))
         raise
+
+
+def verify_batch(folder, batch):
+    """Only combine a complete attempt whose metrics still match its files."""
+    if (folder / "failure.json").exists():
+        raise ValueError("Attempt marked failed")
+    for run in batch["runs"]:
+        dest = folder / run["timing"]["run_id"]
+        if json.loads((dest / "metrics.json").read_text("utf-8")) != run:
+            raise ValueError("Batch and per-run metrics differ")
+        verify_exports(dest, run)
 
 
 def combine(root, folders):
@@ -336,6 +348,8 @@ def combine(root, folders):
             raise ValueError("Mixed or incomplete batch")
     runs = [r for b in batches for r in b["runs"]]
     validate(matrix(), runs)
+    for folder, batch in zip(folders, batches, strict=True):
+        verify_batch(folder, batch)
     root.mkdir(parents=True, exist_ok=False)
     tables(root, matrix(), runs, trials)
     save(
