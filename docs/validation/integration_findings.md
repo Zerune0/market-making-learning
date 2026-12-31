@@ -16,7 +16,7 @@ reproduces now.**
 | Version audited | Rows | Failed | Table |
 | --- | ---: | ---: | --- |
 | First audit: main `ddeed82` plus the planner (P3-C2) at `234cbe9` | 516 | 47 | [`a2b8ebe`](https://github.com/Zerune0/market-making-learning/blob/a2b8ebe/results/validation/integration_results.csv) |
-| Current: main `cf0cd3b`, which includes the fixes in `1fa9705` ([PR #108](https://github.com/Zerune0/market-making-learning/pull/108)) | 516 | 0 | [integration_results.csv](../../results/validation/integration_results.csv) |
+| Current: main `76a9760`, which includes the fixes in `1fa9705` ([PR #108](https://github.com/Zerune0/market-making-learning/pull/108)) | 516 | 0 | [integration_results.csv](../../results/validation/integration_results.csv) |
 
 ## Findings
 
@@ -181,9 +181,9 @@ Files: [sign_off_integration.py](../../scripts/sign_off_integration.py),
 [integration_signoff.csv](../../results/validation/integration_signoff.csv) and
 [test_integration_signoff.py](../../tests/test_integration_signoff.py).
 
-**Result: all 14 checks pass at main `cf0cd3b`.** The same script on the first audited version
+**Result: all 14 checks pass at main `76a9760`.** The same script on the first audited version
 (`234cbe9`) fails six: F1–F5, plus `learned_data`, because that version has no log record.
-C still has to review this sign-off.
+C approved this sign-off in [PR #111](https://github.com/Zerune0/market-making-learning/pull/111).
 
 ```sh
 python scripts/sign_off_integration.py
@@ -239,15 +239,14 @@ counts are in `integration_regressions.json`.
 
 | Item | Identity |
 | --- | --- |
-| Main commit checked | `cf0cd3b` |
-| Interface (10 source files) | `920fa3bfa28b3884660f2b48f74b90899b63a6d13f30275430e886baf423fff6` |
+| Main commit checked | `76a9760` |
+| Interface (10 source files) | `ba647e09cc9bac9211d65ca32f5e4970c22d4d06547b675a5f6f91089c79e8c5` |
 | Market | `configs/base.json`, contract `1.0.0-draft.1` |
 
 `interface_sha256` covers the environment, runner, logs, checkpoints, seeds and both learners.
-**If any of those files change, rerun the command and replace the table.** Two open branches change
-the runner: [PR #110](https://github.com/Zerune0/market-making-learning/pull/110) (`67894ec`) and
-B's pilot branch (`ac1e5f3`). In temporary merges with #110 alone and with both, all 14 checks and
-the full audit still passed. Rerun after they are merged, because the identity will be different.
+**If any of those files change, rerun the command and replace the table.** The identity changed from
+`920fa3bf` when the solver fix ([#112](https://github.com/Zerune0/market-making-learning/pull/112)) and the runner changes
+([#110](https://github.com/Zerune0/market-making-learning/pull/110) and [#114](https://github.com/Zerune0/market-making-learning/pull/114)) were merged. All checks still pass.
 
 ### Still open
 
