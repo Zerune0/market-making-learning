@@ -6,22 +6,23 @@ Files: [audit_pilot_entry.py](../../scripts/audit_pilot_entry.py),
 [pilot_entry_smoke.csv](../../results/validation/pilot_entry_smoke.csv) and
 [test_pilot_entry.py](../../tests/test_pilot_entry.py).
 
-**Overall decision:** HOLD
+**Overall decision:** PASS
 
-**Every smoke test passes, and no code fault was found.** All the inputs now exist, including
-P3-C3. B's pilots should wait for the three items under [Release conditions](#release-conditions):
-two reviews, the merges and a rerun on the merged code.
+**B can start the pilots.** Every check passes on main `76a9760`, and all the
+[release conditions](#release-conditions) are met. The decision was recorded on 31 December 2026.
+
+It covers B's 24 P4-B1 pilots and 60 P4-B2 cost runs ([PR #116](https://github.com/Zerune0/market-making-learning/pull/116)) while the interface
+is `ba647e09` and the market is unchanged. If either changes, rerun this audit first. The new
+measurement scripts in #116 still need their own review.
 
 These are smoke tests: short checks that the parts work together. They are not pilot data or main
 experiments, and they do not show convergence, relative performance or collusion.
 
 ## Results
 
-The checked code was a temporary merge of P3-A3 (`e41622c`, which contains main `cf0cd3b`),
-P3-C3 ([PR #112](https://github.com/Zerune0/market-making-learning/pull/112), `b9e1014`), P3-B3
-([PR #110](https://github.com/Zerune0/market-making-learning/pull/110), `67894ec`) and B's pilot
-branch (`ac1e5f3`). All 183 checks passed. The same checks also passed without P3-C3, and none of
-the smoke results changed when it was added.
+The checked code is main [`76a9760`](https://github.com/Zerune0/market-making-learning/commit/76a9760c9684cb252c315b86426bbfb804b254d6), which
+contains every input. All 183 checks passed, and the table is identical to the one saved before the
+merges. B reran the same checks separately with the same results.
 
 | Area | What ran | Result |
 | --- | --- | --- |
@@ -30,9 +31,13 @@ the smoke results changed when it was added.
 | Model–Model | The same | Pass |
 | No-inventory setup | Identity, refusal as a normal run, and B's 24 planned rows | Pass |
 | B's preflight | Eight runs with both learners, logs recomputed separately | Pass |
-| P3-C3 model evidence | Results regenerated on this code and checked separately | Pass |
-| P3-A3 sign-off | 14 checks, rerun on this code | Pass |
-| P3-A2 audit | 516 rows, rerun on this code | Pass, 0 failed |
+| P3-C3 model evidence | Results regenerated before the merges, and its tests rerun on main | Pass |
+| P3-A3 sign-off | 14 checks, rerun on main | Pass |
+| P3-A2 audit | 516 rows, rerun on main | Pass, 0 failed |
+
+The saved smoke runs refit the model every 25 steps with high exploration. P4-B2 also refits every 50
+steps and uses low exploration, so the same runs were repeated with new seeds for both intervals and
+both exploration levels. All 672 of those checks passed. They are not in the saved table.
 
 The four starts are inventories (0, 0), (2, 2), (−2, −2) and (2, −2), with a different seed for
 each. All pairings use the 50-step `configs/base.json` market. `configs/debug.json` was not used
@@ -71,7 +76,7 @@ Counts cover 200 training steps per pairing. Do not compare the pairings by thes
 | Q–Model, (2, −2), 49 | Last step, price −1, inventories −1 and −2 | 1 − 0.1 − 0.2 = **0.70** | 2 − 0.4 − 0.4 = **1.20** |
 | Model–Model, (−2, −2), 49 | Last step, inventories −1 and −1 | −0.1 − 0.2 = **−0.30** | **−0.30** |
 
-The logged rewards match all twelve values.
+Steps count from 0, so step 49 is the last. The logged rewards match all twelve values.
 
 ### No-inventory setup
 
@@ -94,23 +99,22 @@ P3-C3 tests what this audit does not: failed fits, fallbacks and model run time.
 
 ## Release conditions
 
-| # | Needed before release | Owner | Why |
-| --- | --- | --- | --- |
-| 1 | Review P3-A3 ([PR #111](https://github.com/Zerune0/market-making-learning/pull/111)) | C | Confirms that information, masks, discount and closing costs match for both learners. |
-| 2 | Review and merge P3-C3 ([PR #112](https://github.com/Zerune0/market-making-learning/pull/112)), then merge [#109](https://github.com/Zerune0/market-making-learning/pull/109), [#111](https://github.com/Zerune0/market-making-learning/pull/111), [#110](https://github.com/Zerune0/market-making-learning/pull/110) and B's pilot branch | A, B and C | The tested combination is not on main yet. Without the fix in #112, whether a fit is accepted can depend on the computer. |
-| 3 | Rerun the commands below on main and replace the saved table | A | Confirms the decision for the exact code that B will run. |
+All three are met.
 
-None of these is a failed check, so there is no failing case to reproduce. If a rerun fails, the
-command prints the check, pairing, start and owner.
+| # | Condition | Owner | Status |
+| --- | --- | --- | --- |
+| 1 | Review P3-A3 ([PR #111](https://github.com/Zerune0/market-making-learning/pull/111)) | C | Done, approved |
+| 2 | Review and merge [#112](https://github.com/Zerune0/market-making-learning/pull/112), [#109](https://github.com/Zerune0/market-making-learning/pull/109), [#111](https://github.com/Zerune0/market-making-learning/pull/111), [#110](https://github.com/Zerune0/market-making-learning/pull/110) and B's pilot runner ([#114](https://github.com/Zerune0/market-making-learning/pull/114)) | A, B and C | Done, all merged |
+| 3 | Rerun the commands below on main and refresh the saved tables | A | Done on `76a9760`. The smoke and P3-A2 tables did not change. The sign-off table has a new interface identity. |
 
 ## Watch during the pilots
 
-These do not block entry.
+These do not stop the pilots.
 
 - **Model fallbacks.** In the smoke runs, 11 of 32 model refits used the prior: ten had too few
   observations, all at step 25 of the first episode, and one fit was out of bounds. In B's
   no-inventory preflight all 16 did, because four periods are fewer than the 20 observations a fit
-  needs. The pilots have 100 training periods, so check that accepted fits appear.
+  needs. The P4-B1 pilots have 100 training periods, so check that accepted fits appear.
 - **Accepted fits can still be wrong.** P3-C3 found that against a rival that always quotes offset 1
   in the three-step market, accepted fits still left a mean loss of 0.011–0.027, because wide quotes
   were rarely tried. Report how often each offset was used, not only whether the fit was accepted.
@@ -119,8 +123,8 @@ These do not block entry.
   freezing main settings.
 - **Log field names.** B and C still need one set of names for the model's update record. Agree
   before analysis code reads it.
-- **Size of the pilots.** Each has only 100 training and 50 evaluation steps. Use them to find
-  faults and measure cost, not to rank learners.
+- **Size of the pilots.** P4-B1 pilots have only 100 training and 50 evaluation steps, and P4-B2
+  runs have three seeds per setting. Use them to find faults and measure cost, not to rank learners.
 
 ## Commands
 
@@ -133,8 +137,7 @@ python scripts/audit_pilot_entry.py --pilot-logs results/preflight/auditA
 ```
 
 `audit_pilot_entry.py` takes about 10 seconds, writes to `results/local/p4_a1/` and exits with 1 if
-a check fails. Without B's pilot branch, omit the third and fourth commands and `--pilot-logs`.
-The plan check is then skipped.
+a check fails.
 
 In this audit pandas was not installed, so the preflight ran with that one version label replaced
 in its metadata. The pilots do not use pandas for any calculation.
