@@ -299,3 +299,15 @@ results/pilots/*
 !results/validation/q_inventory_gap.csv
 !results/validation/q_inventory_trace.csv
 !results/validation/q_inventory_checkpoints.json.gz
+!results/pilots/prediction_metrics.csv
+!results/pilots/prediction_calibration.svg
+!results/pilots/prediction_error_by_quote.svg
+!results/pilots/prediction_error_by_inventory.svg
+!results/pilots/fit_fallbacks.svg
+# P4-C2 pilot interpretation (the rehearsal bundle itself stays ignored)
+!results/pilots/interpretation/
+results/pilots/interpretation/*
+!results/pilots/interpretation/c_rehearsal/
+!results/pilots/interpretation/c_rehearsal/**
+!results/pilots/interpretation/c_rehearsal_first_seeds/
+!results/pilots/interpretation/c_rehearsal_first_seeds/**

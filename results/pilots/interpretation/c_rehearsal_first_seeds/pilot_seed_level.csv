@@ -1,0 +1,31 @@
+source,market,pairing,learner,seed_batch,seats,profit_mean,reward_sum_mean,quoted_spread_mean,executed_spread_mean,fills_mean,mean_q2_mean,boundary_occupancy_mean,inventory_share_-2,inventory_share_-1,inventory_share_0,inventory_share_1,inventory_share_2
+c_rehearsal_first_seeds,inventory,Model-Model,Model,0,2,8.340625,4.253125,3.956074,3.390751,4.9375,0.8175,0.1,0.0225,0.175,0.49625,0.23125,0.075
+c_rehearsal_first_seeds,inventory,Model-Q,Model,0,1,10.3625,7.1125,3.96943,3.279167,6.25,0.65,0.095,0.045,0.155,0.6475,0.11,0.0425
+c_rehearsal_first_seeds,inventory,Model-Q,Q,0,1,6.875,-1.525,3.725919,2.840774,5.0,1.68,0.2925,0.28,0.285,0.2125,0.22,0.0025
+c_rehearsal_first_seeds,inventory,Q-Q,Q,0,2,6.39375,2.09375,3.874413,2.798959,5.125,0.86,0.10875,0.0325,0.20875,0.48125,0.20875,0.06875
+c_rehearsal_first_seeds,no inventory,Model-Model,Model,0,2,0.1425,0.1425,2.0,2.0,0.15,0.15,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q,Model,0,1,0.117,0.117,4.0,4.0,0.06,0.06,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q,Q,0,1,0.152,0.152,2.0,2.0,0.16,0.16,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q (swap),Q,0,1,0.152,0.152,2.0,2.0,0.16,0.16,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q (swap),Model,0,1,0.117,0.117,4.0,4.0,0.06,0.06,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Q-Q,Q,0,2,0.116,0.116,4.0,3.0,0.08,0.08,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,inventory,Model-Model,Model,1,2,6.984375,4.546875,3.962913,3.220674,5.0625,0.4875,0.0225,0.01875,0.2075,0.5925,0.17875,0.0025
+c_rehearsal_first_seeds,inventory,Model-Q,Q,1,1,6.09375,1.71875,3.936384,2.749405,4.625,0.875,0.105,0.0725,0.2225,0.455,0.22,0.03
+c_rehearsal_first_seeds,inventory,Model-Q,Model,1,1,5.175,2.75,3.964526,3.136905,4.5,0.485,0.0325,0.0025,0.1025,0.62,0.2475,0.0275
+c_rehearsal_first_seeds,inventory,Q-Q,Q,1,2,6.2,0.94375,3.928857,2.690724,4.5,1.05125,0.16,0.03,0.18875,0.4425,0.215,0.12375
+c_rehearsal_first_seeds,no inventory,Model-Model,Model,1,2,0.0975,0.0975,4.0,4.0,0.05,0.05,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q,Q,1,1,0.115,0.115,3.0,2.4,0.1,0.1,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q,Model,1,1,0.247,0.247,2.0,2.0,0.26,0.26,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q (swap),Model,1,1,0.209,0.209,2.0,2.0,0.22,0.22,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q (swap),Q,1,1,0.133,0.133,3.0,2.0,0.14,0.14,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Q-Q,Q,1,2,0.1615,0.1615,3.0,2.0,0.17,0.17,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,inventory,Model-Model,Model,2,2,9.471875,7.678125,3.96125,3.083135,5.0625,0.35875,0.0,0.0,0.215,0.65,0.135,0.0
+c_rehearsal_first_seeds,inventory,Model-Q,Model,2,1,9.20625,5.90625,3.974335,3.209524,5.375,0.66,0.0775,0.0525,0.1775,0.575,0.17,0.025
+c_rehearsal_first_seeds,inventory,Model-Q,Q,2,1,5.25625,-2.03125,3.97155,2.671429,3.875,1.4575,0.265,0.14,0.1225,0.3525,0.2625,0.1225
+c_rehearsal_first_seeds,inventory,Q-Q,Q,2,2,6.721875,-0.234375,3.905664,2.845238,4.3125,1.39125,0.23875,0.105,0.23125,0.3375,0.19875,0.1275
+c_rehearsal_first_seeds,no inventory,Model-Model,Model,2,2,0.152,0.152,2.0,2.0,0.16,0.16,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q,Model,2,1,0.195,0.195,4.0,4.0,0.1,0.1,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q,Q,2,1,0.195,0.195,4.0,4.0,0.1,0.1,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q (swap),Q,2,1,0.212,0.212,3.0,2.75,0.16,0.16,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Model-Q (swap),Model,2,1,0.234,0.234,4.0,4.0,0.12,0.12,0.0,0.0,0.0,1.0,0.0,0.0
+c_rehearsal_first_seeds,no inventory,Q-Q,Q,2,2,0.171,0.171,2.0,2.0,0.18,0.18,0.0,0.0,0.0,1.0,0.0,0.0

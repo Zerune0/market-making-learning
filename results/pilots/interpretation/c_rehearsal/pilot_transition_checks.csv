@@ -1,0 +1,106 @@
+source,run_id,seat,check,detail,value,masked_outcomes_with_positive_probability
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_0,plan_transitions,11250 rows,5.551115123125783e-16,0
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_0,largest_known_model_decision_loss,"state (0, -1, 1) action 0; known Q [0.1199, 0.1267, 0.1007, 0.1243, 0.1312, 0.1052, 0.1019, 0.1088, 0.0828]; estimated Q [0.1283, 0.1281, 0.0976, 0.1262, 0.1261, 0.0955, 0.1004, 0.1002, 0.0697]",0.011366,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1956, true 0.1827",0.0183,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self -1 h 1; predicted P(own fill) 0.1240, true 0.1208",0.0183,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1956, true 0.1827",0.0183,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_1,plan_transitions,11250 rows,4.440892098500626e-16,0
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_1,largest_known_model_decision_loss,"state (0, -1, 1) action 0; known Q [0.1207, 0.1276, 0.1015, 0.1253, 0.1323, 0.1061, 0.1026, 0.1096, 0.0835]; estimated Q [0.1293, 0.1292, 0.0984, 0.1273, 0.1272, 0.0965, 0.1012, 0.1011, 0.0703]",0.011595,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self -1 h 1; predicted P(own fill) 0.1240, true 0.1208",0.0183,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1956, true 0.1827",0.0183,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self -1 h 1; predicted P(own fill) 0.1240, true 0.1208",0.0183,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Q,dealer_0,plan_transitions,11250 rows,4.440892098500626e-16,0
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Q,dealer_0,largest_known_model_decision_loss,"state (-1, 1, 4) action 2; known Q [0.0253, 0.0853, 0.0852, -0.0079, 0.0521, 0.0519, -0.0515, 0.0086, 0.0084]; estimated Q [0.02, 0.0817, 0.0827, -0.0102, 0.0516, 0.0526, -0.0522, 0.0095, 0.0105]",0.000188,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Q,dealer_0,worst_predicted_transition,"q_self 1 h 46; predicted P(own fill) 0.1046, true 0.1029",0.010357,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Q,dealer_0,worst_predicted_transition,"q_self 1 h 43; predicted P(own fill) 0.1046, true 0.1029",0.010357,
+c_rehearsal,crehearsal-0-inventory_smoke-Model-Q,dealer_0,worst_predicted_transition,"q_self 1 h 26; predicted P(own fill) 0.1174, true 0.1160",0.010357,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_0,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_0,largest_known_model_decision_loss,"state (0, 0, 1) action 4; known Q [0.1878, 0.1779, 0.144, 0.1779, 0.1681, 0.1341, 0.1441, 0.1343, 0.1004]; estimated Q [0.1441, 0.1641, 0.1543, 0.1621, 0.1821, 0.1723, 0.1532, 0.1732, 0.1634]",0.019688,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0924, true 0.0852",0.059495,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0924, true 0.0852",0.059495,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0924, true 0.0852",0.059495,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_1,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_1,largest_known_model_decision_loss,"state (0, 0, 1) action 4; known Q [0.1872, 0.1774, 0.1437, 0.1774, 0.1675, 0.1338, 0.1436, 0.1337, 0.1]; estimated Q [0.1438, 0.1637, 0.1539, 0.1618, 0.1817, 0.1719, 0.153, 0.1728, 0.163]",0.019711,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0924, true 0.0852",0.059495,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0924, true 0.0852",0.059495,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0924, true 0.0852",0.059495,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q,dealer_0,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q,dealer_0,largest_known_model_decision_loss,"state (0, 0, 1) action 0; known Q [0.1801, 0.1705, 0.1353, 0.1699, 0.1603, 0.1251, 0.1403, 0.1307, 0.0955]; estimated Q [0.1659, 0.1657, 0.1378, 0.1638, 0.1637, 0.1358, 0.1379, 0.1378, 0.1099]",0.0,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1736, true 0.1886",0.056598,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1736, true 0.1886",0.056598,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1736, true 0.1886",0.056598,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q-swap,dealer_1,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q-swap,dealer_1,largest_known_model_decision_loss,"state (0, 0, 1) action 0; known Q [0.1927, 0.1831, 0.1478, 0.1829, 0.1733, 0.1381, 0.1486, 0.139, 0.1038]; estimated Q [0.1783, 0.1578, 0.1244, 0.1563, 0.1358, 0.1024, 0.1211, 0.1006, 0.0672]",0.0,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q-swap,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1919, true 0.2076",0.054902,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q-swap,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1919, true 0.2076",0.054902,
+c_rehearsal,crehearsal-0-no_inventory_diagnostic-Model-Q-swap,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1919, true 0.2076",0.054902,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_0,plan_transitions,11250 rows,4.440892098500626e-16,0
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_0,largest_known_model_decision_loss,"state (-1, 2, 4) action 2; known Q [0.0652, 0.1168, 0.1158, 0.031, 0.0827, 0.0816, -0.018, 0.0337, 0.0326]; estimated Q [0.0661, 0.1193, 0.1207, 0.0397, 0.093, 0.0943, -0.0065, 0.0467, 0.048]",0.001071,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 50; predicted P(own fill) 0.0894, true 0.0852",0.012503,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 49; predicted P(own fill) 0.0894, true 0.0852",0.012503,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 46; predicted P(own fill) 0.0894, true 0.0852",0.012503,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_1,plan_transitions,11250 rows,4.440892098500626e-16,0
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_1,largest_known_model_decision_loss,"state (1, 0, 4) action 6; known Q [0.0303, -0.004, -0.049, 0.0911, 0.0568, 0.0118, 0.0908, 0.0565, 0.0115]; estimated Q [0.0287, 0.0017, -0.0407, 0.0906, 0.0636, 0.0212, 0.0931, 0.0661, 0.0238]",0.000245,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 50; predicted P(own fill) 0.0894, true 0.0852",0.012503,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 49; predicted P(own fill) 0.0894, true 0.0852",0.012503,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 46; predicted P(own fill) 0.0894, true 0.0852",0.012503,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Q,dealer_1,plan_transitions,11250 rows,4.440892098500626e-16,0
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Q,dealer_1,largest_known_model_decision_loss,"state (-1, -2, 4) action 1; known Q [0.0232, 0.0913, 0.0914, -0.0119, 0.0562, 0.0563, -0.0563, 0.0118, 0.0119]; estimated Q [0.032, 0.0996, 0.0991, -0.0046, 0.063, 0.0625, -0.0501, 0.0174, 0.017]",5.2e-05,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Q,dealer_1,worst_predicted_transition,"q_self 0 h 44; predicted P(own fill) 0.0820, true 0.0817",0.008311,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Q,dealer_1,worst_predicted_transition,"q_self 0 h 42; predicted P(own fill) 0.0820, true 0.0817",0.008311,
+c_rehearsal,crehearsal-1-inventory_smoke-Model-Q,dealer_1,worst_predicted_transition,"q_self 0 h 39; predicted P(own fill) 0.0820, true 0.0817",0.008311,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_0,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_0,largest_known_model_decision_loss,"state (0, 0, 1) action 8; known Q [0.1932, 0.1836, 0.1487, 0.1836, 0.1739, 0.1391, 0.1487, 0.139, 0.1042]; estimated Q [0.0639, 0.0784, 0.0828, 0.0817, 0.0962, 0.1006, 0.087, 0.1016, 0.106]",0.089058,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0361, true 0.0362",0.051471,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0361, true 0.0362",0.051471,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0361, true 0.0362",0.051471,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_1,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_1,largest_known_model_decision_loss,"state (0, 0, 1) action 8; known Q [0.1942, 0.1846, 0.1494, 0.1845, 0.1749, 0.1398, 0.1496, 0.14, 0.1048]; estimated Q [0.064, 0.0785, 0.0829, 0.0817, 0.0963, 0.1007, 0.0871, 0.1017, 0.1061]",0.089374,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0361, true 0.0362",0.051471,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0361, true 0.0362",0.051471,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0361, true 0.0362",0.051471,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q,dealer_1,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q,dealer_1,largest_known_model_decision_loss,"state (0, 0, 1) action 0; known Q [0.1821, 0.1724, 0.1377, 0.172, 0.1623, 0.1276, 0.1411, 0.1315, 0.0968]; estimated Q [0.1714, 0.1547, 0.1262, 0.148, 0.1313, 0.1028, 0.1112, 0.0945, 0.066]",0.0,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1756, true 0.1886",0.090246,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1756, true 0.1886",0.090246,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1756, true 0.1886",0.090246,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q-swap,dealer_0,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q-swap,dealer_0,largest_known_model_decision_loss,"state (0, 0, 1) action 0; known Q [0.1833, 0.1736, 0.139, 0.1733, 0.1636, 0.129, 0.1418, 0.1321, 0.0976]; estimated Q [0.181, 0.1704, 0.1415, 0.1654, 0.1548, 0.1259, 0.1271, 0.1165, 0.0876]",0.0,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q-swap,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1838, true 0.1886",0.090246,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q-swap,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1838, true 0.1886",0.090246,
+c_rehearsal,crehearsal-1-no_inventory_diagnostic-Model-Q-swap,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1838, true 0.1886",0.090246,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_0,plan_transitions,11250 rows,4.440892098500626e-16,0
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_0,largest_known_model_decision_loss,"state (2, -1, 12) action 6; known Q [-1.5081, -1.6418, -1.7353, -1.5081, -1.6418, -1.7353, -1.5081, -1.6418, -1.7353]; estimated Q [-1.5088, -1.6434, -1.737, -1.5088, -1.6434, -1.737, -1.5088, -1.6434, -1.737]",0.0,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 50; predicted P(own fill) 0.0853, true 0.0852",0.003672,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 49; predicted P(own fill) 0.0853, true 0.0852",0.003672,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 48; predicted P(own fill) 0.0853, true 0.0852",0.003672,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_1,plan_transitions,11250 rows,4.440892098500626e-16,0
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_1,largest_known_model_decision_loss,"state (2, 1, 34) action 6; known Q [-1.6085, -1.7507, -1.8391, -1.6085, -1.7507, -1.8391, -1.6085, -1.7507, -1.8391]; estimated Q [-1.6106, -1.7537, -1.8421, -1.6106, -1.7537, -1.8421, -1.6106, -1.7537, -1.8421]",0.0,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 50; predicted P(own fill) 0.0853, true 0.0852",0.003672,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 49; predicted P(own fill) 0.0853, true 0.0852",0.003672,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 48; predicted P(own fill) 0.0853, true 0.0852",0.003672,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Q,dealer_0,plan_transitions,11250 rows,3.3306690738754696e-16,0
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Q,dealer_0,largest_known_model_decision_loss,"state (1, -1, 4) action 6; known Q [0.025, -0.0087, -0.0532, 0.087, 0.0534, 0.0089, 0.0869, 0.0533, 0.0088]; estimated Q [0.0037, -0.0274, -0.0696, 0.0667, 0.0355, -0.0066, 0.0673, 0.0361, -0.0061]",0.00013,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 50; predicted P(own fill) 0.0780, true 0.0786",0.015814,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 49; predicted P(own fill) 0.0806, true 0.0817",0.015814,
+c_rehearsal,crehearsal-2-inventory_smoke-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 48; predicted P(own fill) 0.0776, true 0.0786",0.015814,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_0,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_0,largest_known_model_decision_loss,"state (0, 0, 1) action 4; known Q [0.1875, 0.1777, 0.1438, 0.1776, 0.1678, 0.1339, 0.1439, 0.1341, 0.1002]; estimated Q [0.1521, 0.167, 0.1502, 0.1644, 0.1794, 0.1625, 0.1505, 0.1654, 0.1485]",0.019713,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0911, true 0.0852",0.069074,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0911, true 0.0852",0.069074,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0911, true 0.0852",0.069074,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_1,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_1,largest_known_model_decision_loss,"state (0, 0, 1) action 4; known Q [0.1872, 0.1774, 0.1436, 0.1773, 0.1675, 0.1337, 0.1437, 0.1338, 0.1]; estimated Q [0.1519, 0.1668, 0.15, 0.1643, 0.1791, 0.1623, 0.1503, 0.1651, 0.1483]",0.019724,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0911, true 0.0852",0.069074,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0911, true 0.0852",0.069074,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Model,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.0911, true 0.0852",0.069074,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q,dealer_0,plan_transitions,225 rows,2.220446049250313e-16,0
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q,dealer_0,largest_known_model_decision_loss,"state (0, 0, 1) action 0; known Q [0.1647, 0.1544, 0.1249, 0.1544, 0.1442, 0.1147, 0.125, 0.1148, 0.0853]; estimated Q [0.1852, 0.1039, 0.1006, 0.0888, 0.0074, 0.0041, 0.0849, 0.0035, 0.0002]",0.0,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1880, true 0.1696",0.052577,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1880, true 0.1696",0.052577,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q,dealer_0,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1880, true 0.1696",0.052577,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q-swap,dealer_1,plan_transitions,225 rows,3.3306690738754696e-16,0
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q-swap,dealer_1,largest_known_model_decision_loss,"state (0, 0, 1) action 0; known Q [0.1679, 0.1578, 0.1275, 0.1577, 0.1476, 0.1173, 0.1278, 0.1177, 0.0874]; estimated Q [0.187, 0.1304, 0.1071, 0.1201, 0.0635, 0.0402, 0.0927, 0.0361, 0.0128]",0.0,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q-swap,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1852, true 0.1696",0.04737,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q-swap,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1852, true 0.1696",0.04737,
+c_rehearsal,crehearsal-2-no_inventory_diagnostic-Model-Q-swap,dealer_1,worst_predicted_transition,"q_self 0 h 1; predicted P(own fill) 0.1852, true 0.1696",0.04737,
