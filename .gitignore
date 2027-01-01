@@ -285,6 +285,10 @@ results/performance/*
 !results/performance/compute_budget_v0.csv
 !results/performance/b_handoff_timing.json
 
+# P4-B3 forecast and compact timing evidence. Keep local trials private.
+!results/performance/compute_budget_v1.csv
+!results/performance/compute_budget_v1_inputs.json
+
 # Pilot tables, curves and manifest. Keep bulk step logs and policies local.
 !results/pilots/
 results/pilots/*

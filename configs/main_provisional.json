@@ -1,0 +1,73 @@
+{
+  "version": "p4-b3-inventory-v1",
+  "status": "provisional_not_runnable",
+  "approved_for_integration": false,
+  "environment": "configs/base.json",
+  "environment_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+  "interface_sha256": "ba647e09cc9bac9211d65ca32f5e4970c22d4d06547b675a5f6f91089c79e8c5",
+  "pairings": [
+    "Q-Q",
+    "Model-Q",
+    "Model-Model"
+  ],
+  "exploration": {
+    "low": {
+      "start": 0.1,
+      "end": 0.01
+    },
+    "high": {
+      "start": 0.3,
+      "end": 0.05
+    }
+  },
+  "decay_fraction": 0.8,
+  "independent_runs_per_cell": 30,
+  "mixed_model_seat": "replicate_mod_2",
+  "primary_metric": "market_quoted_spread",
+  "tuning": {
+    "candidates_including_default": {
+      "Q": 1,
+      "Model": 1
+    },
+    "outcome_selected_alternatives": {
+      "Q": 0,
+      "Model": 0
+    }
+  },
+  "evaluation": {
+    "mode": "frozen_evaluation",
+    "epsilon": 0,
+    "updates": false
+  },
+  "checkpoint": "last_complete_at_common_budget",
+  "reference": {
+    "Q": {
+      "alpha": 0.1
+    },
+    "Model": {
+      "K_fit": 25,
+      "kappa": 0.5,
+      "zeta": 0.99
+    }
+  },
+  "training_episodes": null,
+  "evaluation_episodes": null,
+  "main_seed_manifest": null,
+  "forecast": {
+    "training_episodes": 1000,
+    "evaluation_episodes": 100,
+    "analysis_seconds_per_cell": 1800,
+    "reserve_fraction": 0.3,
+    "window_start": "2027-01-06T12:00:00+08:00",
+    "deadline": "2027-01-10T12:00:00+08:00",
+    "confirmed_B_hours": 24
+  },
+  "pending_issues": [
+    50,
+    35,
+    66,
+    67,
+    52,
+    53
+  ]
+}
