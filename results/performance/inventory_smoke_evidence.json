@@ -1,0 +1,275 @@
+{
+  "entry_decision_on_main": "HOLD",
+  "entry_interface_sha256": "ba647e09cc9bac9211d65ca32f5e4970c22d4d06547b675a5f6f91089c79e8c5",
+  "main_checks": {
+    "integration_results": {
+      "changed_fields": {},
+      "rerun_sha256": "738a358be69ca54c8bb7715fbf318878cba5c946188a13770dd3d5ee1df50274",
+      "saved_sha256": "738a358be69ca54c8bb7715fbf318878cba5c946188a13770dd3d5ee1df50274",
+      "status": {
+        "not_applicable": 1,
+        "pass": 515
+      }
+    },
+    "integration_signoff": {
+      "changed_fields": {
+        "interface_sha256": 14
+      },
+      "rerun_sha256": "1d3c6c8fd4142454cb301a20ea587c39bcfc3c285b41e594d5db4ae51f221ecc",
+      "saved_sha256": "b766c7a77ac79846a8f7e081bcdbf9221b4392d4adfb2a5f9d2c96c7920bee9e",
+      "status": {
+        "pass": 14
+      }
+    },
+    "pilot_entry_smoke": {
+      "changed_fields": {},
+      "rerun_sha256": "a618dffe5386715237224393b5317d84dec973de95f1d59de1821a1eb3219e40",
+      "saved_sha256": "a618dffe5386715237224393b5317d84dec973de95f1d59de1821a1eb3219e40",
+      "status": {
+        "pass": 183
+      }
+    }
+  },
+  "main_preflight": {
+    "completed": 8,
+    "matched_archive": [
+      "settings.json",
+      "raw.jsonl",
+      "summary.jsonl",
+      "policies.json",
+      "diagnostics.csv"
+    ]
+  },
+  "main_revision": "76a9760c9684cb252c315b86426bbfb804b254d6",
+  "main_tree": "c87a6fc64de82751191fc8b493f77a209123be66",
+  "max_load_restore_s_repeat": 0.01797904200020639,
+  "pilot_runs": 0,
+  "preflight_concurrency": [
+    {
+      "batch": "0",
+      "first_workers": "1",
+      "jobs": "p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model",
+      "kind": "preflight",
+      "parallel_s": "0.17900633299996116",
+      "repeat": "0",
+      "serial_s": "0.28015754200009724",
+      "speedup": "1.565070560940199"
+    },
+    {
+      "batch": "0",
+      "first_workers": "2",
+      "jobs": "p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model",
+      "kind": "preflight",
+      "parallel_s": "0.17846758300015608",
+      "repeat": "1",
+      "serial_s": "0.2753451660000792",
+      "speedup": "1.5428301396329125"
+    },
+    {
+      "batch": "0",
+      "first_workers": "1",
+      "jobs": "p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model",
+      "kind": "preflight",
+      "parallel_s": "0.18074799999999414",
+      "repeat": "2",
+      "serial_s": "0.27727070800006004",
+      "speedup": "1.5340181246822595"
+    }
+  ],
+  "repeated_costs": [
+    {
+      "export_s": "0.005855083999904309",
+      "full_s": "0.03256316700003481",
+      "journal_s": "0.0048617510003623465",
+      "peak_mib": "47.953125",
+      "result_sha256": "a608e7e33cc3e2ab4e8a2b76891ca92d02ea9dd89de9b02404f97de546e93665",
+      "run_id": "p4a1-smoke-Q-Q-neutral",
+      "wall_s": "0.030991125000127795"
+    },
+    {
+      "export_s": "0.006011917000250833",
+      "full_s": "0.03224550000004456",
+      "journal_s": "0.00472658399962711",
+      "peak_mib": "47.65625",
+      "result_sha256": "f5f7982c5795f7e1ab39e59368a44500f846b173697148aeb5abab887a408432",
+      "run_id": "p4a1-smoke-Q-Q-both_long",
+      "wall_s": "0.030675999999857595"
+    },
+    {
+      "export_s": "0.005926581999801783",
+      "full_s": "0.03190425000002506",
+      "journal_s": "0.004606170999977621",
+      "peak_mib": "48.703125",
+      "result_sha256": "0b9b726cc8f99d6583f67bc83230a63b6fa5cc5f6baba0f36372f7eb7ab5782a",
+      "run_id": "p4a1-smoke-Q-Q-both_short",
+      "wall_s": "0.030371500000001106"
+    },
+    {
+      "export_s": "0.005928002000473498",
+      "full_s": "0.03146441700005198",
+      "journal_s": "0.0045142869996652735",
+      "peak_mib": "45.921875",
+      "result_sha256": "2e832d6bde27c8ceb81a6bba624b11afd51d93c676634ad994b5f247b802932f",
+      "run_id": "p4a1-smoke-Q-Q-opposite",
+      "wall_s": "0.029873667000174464"
+    },
+    {
+      "export_s": "0.014427332999730424",
+      "full_s": "0.06896408300008261",
+      "journal_s": "0.010658872998874358",
+      "peak_mib": "53.140625",
+      "result_sha256": "49adebe2a1e85a3fd2d1f5b734dca9bcc67ea947be103e8053779b882f0ec84a",
+      "run_id": "p4a1-smoke-Model-Q-neutral",
+      "wall_s": "0.05737116699992839"
+    },
+    {
+      "export_s": "0.014287376000083896",
+      "full_s": "0.06845704099987415",
+      "journal_s": "0.010714042998870354",
+      "peak_mib": "53.453125",
+      "result_sha256": "eb8c2e720c8501922fb24b0f37f532f3b79942969a7ec51adebd57d3b2b67467",
+      "run_id": "p4a1-smoke-Model-Q-both_long",
+      "wall_s": "0.05673854100018616"
+    },
+    {
+      "export_s": "0.01432358299985026",
+      "full_s": "0.06911912500004291",
+      "journal_s": "0.010538416000144935",
+      "peak_mib": "53.390625",
+      "result_sha256": "32a97dcdd23ac9d1ec270f151a1a4da4c556e66b7725e13d5ca4211e87f646a7",
+      "run_id": "p4a1-smoke-Model-Q-both_short",
+      "wall_s": "0.05733008299989706"
+    },
+    {
+      "export_s": "0.014434665999942808",
+      "full_s": "0.06936162500005594",
+      "journal_s": "0.010698040000761466",
+      "peak_mib": "52.140625",
+      "result_sha256": "6cd316a22fe4efa0c0e67a882fbc87e57b0f4815a02d0a44ec2d43e26b49e463",
+      "run_id": "p4a1-smoke-Model-Q-opposite",
+      "wall_s": "0.05755887500026802"
+    },
+    {
+      "export_s": "0.014135792000161018",
+      "full_s": "0.0695520829999623",
+      "journal_s": "0.010795869001412939",
+      "peak_mib": "53.15625",
+      "result_sha256": "dd9d8d9718e35ef2ad6faa5a306db28a21f44b6ff298b680afbb7adf03bb6dd9",
+      "run_id": "p4a1-smoke-Q-Model-neutral",
+      "wall_s": "0.057500916999970286"
+    },
+    {
+      "export_s": "0.013954750000038985",
+      "full_s": "0.06842420800012405",
+      "journal_s": "0.01098271299906628",
+      "peak_mib": "52.09375",
+      "result_sha256": "c854ef49623236252da5fcbe1136132dd288d07cec0c4aab145d8af76c6dd7b5",
+      "run_id": "p4a1-smoke-Q-Model-both_long",
+      "wall_s": "0.056712334000167175"
+    },
+    {
+      "export_s": "0.014329541999813955",
+      "full_s": "0.06782495900006325",
+      "journal_s": "0.010278001000415316",
+      "peak_mib": "52.265625",
+      "result_sha256": "e01ad9371c0ad6e36eb3f988c2c9ebaf7bd8169d6e8f1c6123d9a36b62a83752",
+      "run_id": "p4a1-smoke-Q-Model-both_short",
+      "wall_s": "0.05612483200002316"
+    },
+    {
+      "export_s": "0.014461833000041224",
+      "full_s": "0.06885958299994854",
+      "journal_s": "0.010753298000281575",
+      "peak_mib": "52.9375",
+      "result_sha256": "4d80692f23ee0864bc7560cae4202aced5b06c52d75b6f10565598978546b9f3",
+      "run_id": "p4a1-smoke-Q-Model-opposite",
+      "wall_s": "0.05703333299993574"
+    },
+    {
+      "export_s": "0.02253837500006739",
+      "full_s": "0.10480141599987292",
+      "journal_s": "0.016617080999367317",
+      "peak_mib": "56.078125",
+      "result_sha256": "63adf9c82969e0987335714e2d95b3bea881893ba94f0aea2f17c9b0c59cdaff",
+      "run_id": "p4a1-smoke-Model-Model-neutral",
+      "wall_s": "0.08294820800006164"
+    },
+    {
+      "export_s": "0.02288799999996627",
+      "full_s": "0.10465066700021453",
+      "journal_s": "0.01707970899974498",
+      "peak_mib": "56.875",
+      "result_sha256": "9eb2b914aabc8776efca5703c4c1348431f2aba4e5353c0fa9c81aad76e322e4",
+      "run_id": "p4a1-smoke-Model-Model-both_long",
+      "wall_s": "0.08337729200002286"
+    },
+    {
+      "export_s": "0.02257479199943191",
+      "full_s": "0.10324975000003178",
+      "journal_s": "0.016556169000978116",
+      "peak_mib": "54.796875",
+      "result_sha256": "d5c79dd999774d5eaf1658f0872274379465daa345db0b458707bb49f265df10",
+      "run_id": "p4a1-smoke-Model-Model-both_short",
+      "wall_s": "0.08200941600011902"
+    },
+    {
+      "export_s": "0.023151123999923584",
+      "full_s": "0.10508895799989659",
+      "journal_s": "0.016669788000626795",
+      "peak_mib": "57.25",
+      "result_sha256": "12a79f4cdf37d324d98562b3a357a0fc5364b8b4d9a42b9c4f28f7ba25d81509",
+      "run_id": "p4a1-smoke-Model-Model-opposite",
+      "wall_s": "0.08343758299997717"
+    }
+  ],
+  "replay_comparison": {
+    "exact_reproduction": [
+      "raw.jsonl",
+      "summary.jsonl",
+      "policies.json",
+      "coverage",
+      "prefix_sha256",
+      "history_sha256",
+      "final_sha256"
+    ],
+    "passes": 2,
+    "recovery_checks_per_pass": 96,
+    "sqlite_integrity_and_history_checks": 256,
+    "unique_smoke_cases": 16
+  },
+  "reserved_b2_run_ids": 60,
+  "scope": "Independent B verification only. A owns the entry decision.",
+  "sha256": {
+    "results/performance/inventory_smoke_coverage.csv": "a332ff7e0b431c8a1886475937a141f300de61682f11afb23d07887f65f9e3d1",
+    "results/performance/inventory_smoke_restart.csv": "192012277a2ea281a84ec44307a238a2cbefa3fabf9bf9b56c8ac7b7b2308d4a",
+    "results/performance/inventory_smoke_timing.csv": "4f15c052d5cef321791cef42c942a24e563398750a8d56ab962c96c9fa97ca09",
+    "results/validation/p4_b2_main_signoff.csv": "1d3c6c8fd4142454cb301a20ea587c39bcfc3c285b41e594d5db4ae51f221ecc"
+  },
+  "smoke_context": {
+    "dependencies": {
+      "ipykernel": "7.4.0",
+      "jupyterlab": "4.6.6",
+      "matplotlib": "3.11.2",
+      "numpy": "2.5.4",
+      "pandas": "3.1.1",
+      "pytest": "9.2.0",
+      "ruff": "0.17.4",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "seaborn": "0.13.2"
+    },
+    "machine_id": "14f6ee4146ae",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.18",
+    "revision": "d577712f2afe8c3314995ce6df84df3396c3abe9",
+    "scope": "P4-A1 smoke replay only",
+    "smoke_source_sha256": "0c2a4f4019a8caa82eefc5ee7a86f1e83ac661aa9e754b780af19fd238189396",
+    "source_sha256": "0f3de14f37e5d7489b4979fb866340e7b2253356b7ebf05261b2919ba111ed18",
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+    }
+  },
+  "stored_signoff_interface_sha256": "920fa3bfa28b3884660f2b48f74b90899b63a6d13f30275430e886baf423fff6"
+}

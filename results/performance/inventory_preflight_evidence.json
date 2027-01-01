@@ -1,0 +1,295 @@
+{
+  "checks": {
+    "archive_match_per_case": [
+      "raw.jsonl",
+      "summary.jsonl",
+      "policies.json"
+    ],
+    "repeated_coverage_identical": true,
+    "repeated_restart_and_history_digests_identical": true,
+    "sqlite_integrity_checks_passed": 32
+  },
+  "context": {
+    "dependencies": {
+      "ipykernel": "7.4.0",
+      "jupyterlab": "4.6.6",
+      "matplotlib": "3.11.2",
+      "numpy": "2.5.4",
+      "pandas": "3.1.1",
+      "pytest": "9.2.0",
+      "ruff": "0.17.4",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "seaborn": "0.13.2"
+    },
+    "machine_id": "c09cbe9316ce",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.18",
+    "revision": "5182280ce8434b4625784c4705f6c0050de0502a",
+    "source_sha256": "f02275193c303f7f3a26603d97e0fbcb4ba7c960fdecff5a0e0f28b2d7532480",
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+    }
+  },
+  "formal_pilot_runs": 0,
+  "primary_csv_sha256": {
+    "inventory_preflight_concurrency.csv": "b6b66609b8e3f00f4ab46f4d1bced4162a054dc87b83ba6a113a3dcf4f5fa3fc",
+    "inventory_preflight_coverage.csv": "8d917220b7109097d6e6eb04bd6e8e80e61187eaa17ea8dd30d88277578a354b",
+    "inventory_preflight_phases.csv": "bc4c5e4529370403ef5707700141f302ec33a2660f7bbb86c82b189cc21ca269",
+    "inventory_preflight_restart.csv": "96bb4debb2fc80f7d3fa5478da14d29d9722a951544342ff9df5453f28124cf1",
+    "inventory_preflight_timing.csv": "0d1e406b5b21ac89b45154bc3a13b51283a232e72adbbd9494774715fe6dfa50"
+  },
+  "repeat_concurrency": [
+    {
+      "batch": 0,
+      "first_workers": 1,
+      "jobs": "p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model",
+      "kind": "preflight",
+      "parallel_s": 0.17883870800005752,
+      "repeat": 0,
+      "serial_s": 0.2678695829999924,
+      "speedup": 1.4978277689184953
+    },
+    {
+      "batch": 0,
+      "first_workers": 2,
+      "jobs": "p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model",
+      "kind": "preflight",
+      "parallel_s": 0.1776828749998458,
+      "repeat": 1,
+      "serial_s": 0.2713921670001582,
+      "speedup": 1.527396306483637
+    },
+    {
+      "batch": 0,
+      "first_workers": 1,
+      "jobs": "p4b1-preflight-0-inventory_smoke-Q-Q|p4b1-preflight-0-inventory_smoke-Model-Q|p4b1-preflight-0-inventory_smoke-Model-Q-swap|p4b1-preflight-0-inventory_smoke-Model-Model",
+      "kind": "preflight",
+      "parallel_s": 0.17746920900003715,
+      "repeat": 2,
+      "serial_s": 0.27231304099996123,
+      "speedup": 1.534424154670708
+    }
+  ],
+  "repeat_measurements": [
+    {
+      "restart": [
+        {
+          "final_sha256": "ca1844062d47d4e8b0f5da04f40006a95d77fbf9679645bf7ded540281931bb4",
+          "journal_load_s": 0.0007534579999628477,
+          "phase": "training",
+          "state_restore_s": 0.0008131670001603197
+        },
+        {
+          "final_sha256": "ef93a4b722f257a28dd8f66ffca2433b4acf19cb87d6d09f6f3c7229ac556ce9",
+          "journal_load_s": 0.0007888749998983258,
+          "phase": "frozen_evaluation",
+          "state_restore_s": 0.0008705010000085167
+        }
+      ],
+      "timing": {
+        "K_fit": "",
+        "analysis_s": 0.00023554299991701555,
+        "batch": 0,
+        "dealer_0": "Q",
+        "dealer_1": "Q",
+        "env_step_s": 0.004312836999815772,
+        "environment_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+        "evaluation_s": 0.014919040999984645,
+        "exploration": "high",
+        "export_s": 0.006785126000067976,
+        "fit_s": 0,
+        "fits": 0,
+        "frozen_evaluation": 1,
+        "full_s": 0.03638345799981835,
+        "horizon": 50,
+        "journal_s": 0.005088380999495712,
+        "kind": "preflight",
+        "master_seed": 2026122903,
+        "model_act_s": 0,
+        "model_update_s": 0,
+        "output_bytes": 561162,
+        "pairing": "Q-Q",
+        "peak_mib": 47.125,
+        "plan_s": 0,
+        "planner_calls": 0,
+        "q_act_s": 0.0007121360006294708,
+        "q_frozen_check_s": 0.000539750998314048,
+        "q_update_s": 0.0007087570006660826,
+        "remaining_s": 0.016331553001009524,
+        "result_sha256": "62247b81cb1c07824f7fc00d1f2a799483d01d130969724f236c4fc72405c06b",
+        "run_id": "p4b1-preflight-0-inventory_smoke-Q-Q",
+        "scenario": "inventory_smoke",
+        "swap_of": "",
+        "training": 1,
+        "training_s": 0.01955950000001394,
+        "wall_s": 0.034478540999998586
+      }
+    },
+    {
+      "restart": [
+        {
+          "final_sha256": "14a813c692c31fdbc2c65b42f54c76485dd45e3bce9abf1814a7250715aba50b",
+          "journal_load_s": 0.0020580830000653805,
+          "phase": "training",
+          "state_restore_s": 0.0026304170000912563
+        },
+        {
+          "final_sha256": "52c13827ecf60e3cf20aca954b41fbd0f9c3d6a88d6e7da2c1e0435a802bc2a4",
+          "journal_load_s": 0.0020961249999800202,
+          "phase": "frozen_evaluation",
+          "state_restore_s": 0.007590417000074012
+        }
+      ],
+      "timing": {
+        "K_fit": 25,
+        "analysis_s": 0.0013936249999915162,
+        "batch": 0,
+        "dealer_0": "Model",
+        "dealer_1": "Q",
+        "env_step_s": 0.0030645890001324005,
+        "environment_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+        "evaluation_s": 0.02401024999994661,
+        "exploration": "high",
+        "export_s": 0.015933624999888707,
+        "fit_s": 0.00042275000009794894,
+        "fits": 2,
+        "frozen_evaluation": 1,
+        "full_s": 0.07468612499997107,
+        "horizon": 50,
+        "journal_s": 0.011269582000068112,
+        "kind": "preflight",
+        "master_seed": 2026122904,
+        "model_act_s": 0.0005552950012770452,
+        "model_update_s": 0.0012627519997749914,
+        "output_bytes": 907126,
+        "pairing": "Model-Q",
+        "peak_mib": 50.984375,
+        "plan_s": 0.006382165999866629,
+        "planner_calls": 4,
+        "q_act_s": 0.000337920999754715,
+        "q_frozen_check_s": 0.0003188740010955371,
+        "q_update_s": 0.0004002909986411396,
+        "remaining_s": 0.02230315499923563,
+        "result_sha256": "4c2f25d973a15f64e6146f342179fecf4068711a1babeda2e76208df3427c965",
+        "run_id": "p4b1-preflight-0-inventory_smoke-Model-Q",
+        "scenario": "inventory_smoke",
+        "swap_of": "",
+        "training": 1,
+        "training_s": 0.03824074999988625,
+        "wall_s": 0.06225099999983286
+      }
+    },
+    {
+      "restart": [
+        {
+          "final_sha256": "bd8b97bf709173cfa53d79f1f7fa80d6755c9ccb328cb7585d9a875f088d07f1",
+          "journal_load_s": 0.0020168339999599993,
+          "phase": "training",
+          "state_restore_s": 0.002592417000187197
+        },
+        {
+          "final_sha256": "19a059f9f5c1b587394f2aeb0afdbdebcc613c60a50ebdb17dd772e3cd1d11e5",
+          "journal_load_s": 0.0022427080000397837,
+          "phase": "frozen_evaluation",
+          "state_restore_s": 0.007925709000119241
+        }
+      ],
+      "timing": {
+        "K_fit": 25,
+        "analysis_s": 0.0013225830002738803,
+        "batch": 0,
+        "dealer_0": "Q",
+        "dealer_1": "Model",
+        "env_step_s": 0.003319833002251471,
+        "environment_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+        "evaluation_s": 0.023347416999968118,
+        "exploration": "high",
+        "export_s": 0.014722165000193854,
+        "fit_s": 0.0003834579999875132,
+        "fits": 2,
+        "frozen_evaluation": 1,
+        "full_s": 0.07492225000009967,
+        "horizon": 50,
+        "journal_s": 0.011996919002967843,
+        "kind": "preflight",
+        "master_seed": 2026122904,
+        "model_act_s": 0.0005517450017578085,
+        "model_update_s": 0.0015264980006577389,
+        "output_bytes": 929013,
+        "pairing": "Model-Q",
+        "peak_mib": 50.125,
+        "plan_s": 0.006069042000035552,
+        "planner_calls": 4,
+        "q_act_s": 0.00048445600054947136,
+        "q_frozen_check_s": 0.0003058329996292741,
+        "q_update_s": 0.0019709970006260846,
+        "remaining_s": 0.021495511991361127,
+        "result_sha256": "17fc597a40bdd3df7f5acffd73bbea56581371e089ca53639949246ceda356a6",
+        "run_id": "p4b1-preflight-0-inventory_smoke-Model-Q-swap",
+        "scenario": "inventory_smoke",
+        "swap_of": "p4b1-preflight-0-inventory_smoke-Model-Q",
+        "training": 1,
+        "training_s": 0.03947904100004962,
+        "wall_s": 0.06282645800001774
+      }
+    },
+    {
+      "restart": [
+        {
+          "final_sha256": "5695f909eb0d6f2354da5e2aea4afc1851b52741a8cc0a771713aec1c853cc60",
+          "journal_load_s": 0.0039798340001198085,
+          "phase": "training",
+          "state_restore_s": 0.004556541999818364
+        },
+        {
+          "final_sha256": "1c2fac8ccec350aa084eacb78bb04bd0927515d0d78f8275f8ed6896903bf6ed",
+          "journal_load_s": 0.0031923750000260043,
+          "phase": "frozen_evaluation",
+          "state_restore_s": 0.014720291000003272
+        }
+      ],
+      "timing": {
+        "K_fit": 25,
+        "analysis_s": 0.0024515420000170707,
+        "batch": 0,
+        "dealer_0": "Model",
+        "dealer_1": "Model",
+        "env_step_s": 0.006428583001707011,
+        "environment_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+        "evaluation_s": 0.035157666000031895,
+        "exploration": "high",
+        "export_s": 0.02367808199983301,
+        "fit_s": 0.0012504179999268672,
+        "fits": 4,
+        "frozen_evaluation": 1,
+        "full_s": 0.11424720800005161,
+        "horizon": 50,
+        "journal_s": 0.01766758000030677,
+        "kind": "preflight",
+        "master_seed": 2026122905,
+        "model_act_s": 0.0009645819991419557,
+        "model_update_s": 0.002151834999494895,
+        "output_bytes": 1272538,
+        "pairing": "Model-Model",
+        "peak_mib": 55.421875,
+        "plan_s": 0.013539499000444266,
+        "planner_calls": 8,
+        "q_act_s": 0,
+        "q_frozen_check_s": 0,
+        "q_update_s": 0,
+        "remaining_s": 0.02624279499923432,
+        "result_sha256": "836024b664579b8673aff58a9a7af6c25a3c2572fb90a15a900b0d99b7459124",
+        "run_id": "p4b1-preflight-0-inventory_smoke-Model-Model",
+        "scenario": "inventory_smoke",
+        "swap_of": "",
+        "training": 1,
+        "training_s": 0.0567657080000572,
+        "wall_s": 0.0919233740000891
+      }
+    }
+  ],
+  "scope": "P4-B1 inventory preflight replays only"
+}
