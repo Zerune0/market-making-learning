@@ -238,3 +238,61 @@ def test_a1_seeds_stay_separate_and_match_reference(tmp_path):
     ]
     with pytest.raises(ValueError, match="smoke"):
         probes.profile(PREFLIGHT[0], tmp_path / "bad", "test", smoke=config)
+
+
+def test_full_length_probe_is_separate_from_pilot_seeds():
+    import probe_inventory_length as length
+
+    rows = length.length_plan()
+    reserved = [*PREFLIGHT, *plan(probes.BASE), *cli.matrix()]
+    assert len(rows) == len({r["master_seed"] for r in rows}) == 3
+    assert {r["pairing"] for r in rows} == set(cli.PAIRINGS)
+    for key in ("master_seed", "run_id"):
+        assert {r[key] for r in rows}.isdisjoint(r[key] for r in reserved)
+    for r in rows:
+        assert (r["training"], r["frozen_evaluation"], r["horizon"]) == (1000, 100, 50)
+        assert r["kind"] == "length" and not r["swap_of"]
+        assert r["K_fit"] == ("" if r["pairing"] == "Q-Q" else 25)
+
+
+def test_archive_float_tolerance_is_absolute_and_structural():
+    check = cli.same_archive_value
+    assert check({"x": [0.1]}, {"x": [0.1 + 5e-15]})
+    for a, b in [
+        (0.1, 0.1 + 2e-12),
+        (1e6, 1e6 + 1e-8),
+        (1, True),
+        (0, 0.0),
+        (1, 2),
+        ([1], [1, 1]),
+        ([1, 2], [2, 1]),
+        ({"x": 2}, {"y": 2}),
+        (math.inf, math.inf),
+        (math.nan, math.nan),
+        ("Q", "Model"),
+    ]:
+        assert not check(a, b)
+
+
+def test_preflight_rejects_edits_but_accepts_platform_roundoff(tmp_path, replay):
+    import json
+    import shutil
+
+    root, _ = replay
+    dest = tmp_path / PREFLIGHT[0]["run_id"]
+    dest.mkdir()
+    for filename in ("raw.jsonl", "summary.jsonl", "policies.json"):
+        shutil.copyfile(root / dest.name / filename, dest / filename)
+    path = dest / "raw.jsonl"
+    lines = path.read_text().splitlines()
+    row = json.loads(lines[0])
+    row["dealers"]["dealer_0"]["reward"] += 5e-15
+    path.write_text("\n".join([json.dumps(row), *lines[1:]]) + "\n")
+    cli.verify_archive(dest)
+    row["dealers"]["dealer_0"]["reward"] += 1e-8
+    path.write_text("\n".join([json.dumps(row), *lines[1:]]) + "\n")
+    with pytest.raises(ValueError, match="line 1"):
+        cli.verify_archive(dest)
+    path.write_text("\n".join(lines[:-1]) + "\n")
+    with pytest.raises(ValueError, match="record count"):
+        cli.verify_archive(dest)

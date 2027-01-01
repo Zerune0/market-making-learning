@@ -24,7 +24,7 @@ LEVELS = ("low", "high")
 
 
 def schedule(preflight=False):
-    """The only ungated workload replays the four archived inventory traces."""
+    """Generate the B2 matrix or the four archived inventory traces."""
     for r in plan(BASE, preflight=preflight):
         if r["scenario"] != INVENTORY:
             continue
@@ -85,13 +85,44 @@ def context():
     return info
 
 
+def same_archive_value(actual, expected):
+    """Allow only finite float round-off across platforms. Keep discrete fields exact."""
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected, dict):
+        return actual.keys() == expected.keys() and all(
+            same_archive_value(actual[k], v) for k, v in expected.items()
+        )
+    if isinstance(expected, list):
+        return len(actual) == len(expected) and all(
+            same_archive_value(a, b) for a, b in zip(actual, expected, strict=True)
+        )
+    if isinstance(expected, float):
+        return (
+            isfinite(actual)
+            and isfinite(expected)
+            and isclose(actual, expected, rel_tol=0, abs_tol=1e-12)
+        )
+    return actual == expected
+
+
 def verify_archive(directory):
     with ZipFile(ROOT / "results/examples/p4_b1_preflight.zip") as archive:
         for name in ("raw.jsonl", "summary.jsonl", "policies.json"):
-            if (directory / name).read_bytes() != archive.read(
-                directory.name + "/" + name
-            ):
-                raise ValueError("Instrumented output differs from P4-B1")
+            actual = (directory / name).read_bytes()
+            expected = archive.read(directory.name + "/" + name)
+            if actual == expected:
+                continue
+            # Never apply the archive tolerance to same-machine replay or recovery.
+            lines = actual.splitlines()
+            saved = expected.splitlines()
+            if len(lines) != len(saved):
+                raise ValueError(f"Wrong P4-B1 record count in {directory.name}/{name}")
+            for i, (a, b) in enumerate(zip(lines, saved, strict=True), 1):
+                if not same_archive_value(json.loads(a), json.loads(b)):
+                    raise ValueError(
+                        f"P4-B1 mismatch in {directory.name}/{name} line {i}"
+                    )
 
 
 def timed_job(row, directory, source):
@@ -226,6 +257,7 @@ def budget(timings, trials):
                     slow = max(cell, key=lambda t: t["full_s"])
                     cost = slow["full_s"]
                     yield dict(
+                        scope="measured_length_only_do_not_scale_linearly",
                         training=length,
                         frozen_evaluation=8,
                         K_scenario=interval,
@@ -251,19 +283,20 @@ def tables(root, rows, runs, trials):
         timing=timings,
         restart=[s for r in runs for s in r["restart"]],
         coverage=[s for r in runs for s in r["coverage"]],
-        concurrency=trials,
         phases=[
             dict(run_id=r["timing"]["run_id"], **p) for r in runs for p in r["phases"]
         ],
     )
+    if trials:
+        outputs["concurrency"] = trials
     if rows[0]["kind"] == "pilot":
         outputs["budget"] = list(budget(timings, trials))
     for name, records in outputs.items():
         b1.save_csv(root / (prefix + name + ".csv"), records)
-    print(
-        f"{len(rows)} {rows[0]['kind']} cases. Median speedup {median(t['speedup'] for t in trials):.3f}x",
-        root,
-    )
+    message = f"{len(rows)} {rows[0]['kind']} cases."
+    if trials:
+        message += f" Median speedup {median(t['speedup'] for t in trials):.3f}x"
+    print(message, root)
 
 
 def save(path, record):
