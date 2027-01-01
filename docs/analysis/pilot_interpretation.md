@@ -61,34 +61,40 @@ Any failed check makes the analysis stop and write nothing (tested).
 
 ## 3. Pairing comparison (main set)
 
-Mean over seats, with the range over seats in brackets. Each pairing has 3
-runs; a seat is one learner in one run, so Q-Q and Model-Model have 6 seats,
-and the no-inventory Model-Q rows include the seat swaps.
+Seed level: each seed is one point. In Q-Q and Model-Model both seats of a
+seed belong to the same learner, so they are averaged first; a seat swap is
+its own group. The table shows the mean over the 3 seeds and the range over
+seeds in brackets (`pilot_seed_level.csv`; per-seat values are in
+`pilot_summary.csv`).
 
-| Market | Pairing | Learner | Seats | Raw profit | Penalized return | Quoted spread | Executed spread* | Fills | Mean q² | Boundary occupancy |
+| Market | Pairing | Learner | Seats per seed | Raw profit | Penalized return | Quoted spread | Executed spread* | Fills | Mean q² | Boundary occupancy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No inventory | Q-Q | Q | 6 | 0.14 [0.06, 0.25] | 0.14 [0.06, 0.25] | 3.50 [2.00, 6.00] | 2.80 [2.00, 6.00] | 0.13 [0.02, 0.26] | 0.13 [0.02, 0.26] | 0 |
-| No inventory | Model-Q | Q | 6 | 0.12 [0.04, 0.17] | 0.12 [0.04, 0.17] | 3.67 [2.00, 6.00] | 2.67 [2.00, 6.00] | 0.11 [0.04, 0.18] | 0.11 [0.04, 0.18] | 0 |
-| No inventory | Model-Q | Model | 6 | 0.16 [0.13, 0.21] | 0.16 [0.13, 0.21] | 2.00 [2.00, 2.00] | 2.00 [2.00, 2.00] | 0.17 [0.14, 0.22] | 0.17 [0.14, 0.22] | 0 |
-| No inventory | Model-Model | Model | 6 | 0.11 [0.00, 0.18] | 0.11 [0.00, 0.18] | 4.67 [4.00, 6.00] | 4.80 [4.00, 6.00] | 0.05 [0.00, 0.08] | 0.05 [0.00, 0.08] | 0 |
-| Inventory | Q-Q | Q | 6 | 5.43 [3.99, 6.47] | −1.39 [−4.51, 0.56] | 3.96 [3.74, 4.39] | 2.79 [2.61, 3.04] | 4.40 [3.88, 5.50] | 1.36 [0.97, 2.08] | 0.25 [0.14, 0.46] |
-| Inventory | Model-Q | Q | 3 | 8.13 [5.86, 10.57] | 1.69 [−1.66, 4.07] | 3.96 [3.94, 4.01] | 2.96 [2.80, 3.15] | 4.96 [4.38, 5.62] | 1.29 [1.06, 1.50] | 0.21 [0.16, 0.27] |
-| Inventory | Model-Q | Model | 3 | 6.00 [5.51, 6.38] | 2.52 [1.71, 3.20] | 3.96 [3.96, 3.96] | 3.36 [3.34, 3.40] | 4.29 [3.88, 4.50] | 0.70 [0.64, 0.76] | 0.07 [0.05, 0.09] |
-| Inventory | Model-Model | Model | 6 | 7.33 [5.03, 10.85] | 4.52 [1.60, 8.90] | 3.95 [3.93, 3.97] | 3.23 [3.10, 3.42] | 5.15 [4.38, 6.12] | 0.56 [0.37, 0.78] | 0.05 [0.01, 0.10] |
+| No inventory | Q-Q | Q | 2 | 0.14 [0.10, 0.16] | 0.14 [0.10, 0.16] | 3.50 [2.50, 5.00] | 2.80 [2.00, 4.40] | 0.13 [0.06, 0.17] | 0.13 [0.06, 0.17] | 0.00 [0.00, 0.00] |
+| No inventory | Model-Q | Q | 1 | 0.10 [0.04, 0.17] | 0.10 [0.04, 0.17] | 3.33 [2.00, 4.00] | 2.00 [2.00, 2.00] | 0.11 [0.04, 0.18] | 0.11 [0.04, 0.18] | 0.00 [0.00, 0.00] |
+| No inventory | Model-Q (swap) | Q | 1 | 0.13 [0.12, 0.15] | 0.13 [0.12, 0.15] | 4.00 [2.00, 6.00] | 3.33 [2.00, 6.00] | 0.11 [0.04, 0.16] | 0.11 [0.04, 0.16] | 0.00 [0.00, 0.00] |
+| No inventory | Model-Q | Model | 1 | 0.17 [0.15, 0.21] | 0.17 [0.15, 0.21] | 2.00 [2.00, 2.00] | 2.00 [2.00, 2.00] | 0.18 [0.16, 0.22] | 0.18 [0.16, 0.22] | 0.00 [0.00, 0.00] |
+| No inventory | Model-Q (swap) | Model | 1 | 0.16 [0.13, 0.17] | 0.16 [0.13, 0.17] | 2.00 [2.00, 2.00] | 2.00 [2.00, 2.00] | 0.17 [0.14, 0.18] | 0.17 [0.14, 0.18] | 0.00 [0.00, 0.00] |
+| No inventory | Model-Model | Model | 2 | 0.11 [0.02, 0.18] | 0.11 [0.02, 0.18] | 4.67 [4.00, 6.00] | 4.67 [4.00, 6.00] | 0.05 [0.01, 0.07] | 0.05 [0.01, 0.07] | 0.00 [0.00, 0.00] |
+| Inventory | Q-Q | Q | 2 | 5.43 [5.05, 6.00] | −1.39 [−2.19, −0.90] | 3.96 [3.77, 4.18] | 2.79 [2.65, 2.89] | 4.40 [3.94, 4.81] | 1.36 [1.22, 1.64] | 0.25 [0.19, 0.34] |
+| Inventory | Model-Q | Q | 1 | 8.13 [5.86, 10.57] | 1.69 [−1.66, 4.07] | 3.96 [3.94, 4.01] | 2.96 [2.80, 3.15] | 4.96 [4.38, 5.62] | 1.29 [1.06, 1.50] | 0.21 [0.16, 0.27] |
+| Inventory | Model-Q | Model | 1 | 6.00 [5.51, 6.38] | 2.52 [1.71, 3.20] | 3.96 [3.96, 3.96] | 3.36 [3.34, 3.40] | 4.29 [3.88, 4.50] | 0.70 [0.64, 0.76] | 0.07 [0.05, 0.09] |
+| Inventory | Model-Model | Model | 2 | 7.33 [6.93, 7.94] | 4.52 [3.43, 5.57] | 3.95 [3.93, 3.96] | 3.23 [3.21, 3.26] | 5.15 [4.94, 5.56] | 0.56 [0.47, 0.74] | 0.05 [0.02, 0.08] |
 
-\* Mean over episodes with a fill, and over seats that filled at least once.
-In the no-inventory market the horizon is one period and inventory starts
-at 0, so mean q² equals fills there and boundary occupancy is always 0.
+\* Mean over episodes with a fill, and over the seats of a seed that filled
+at least once. In the no-inventory market the horizon is one period and
+inventory starts at 0, so mean q² equals fills there and boundary occupancy
+is always 0.
 
 Figures (all labelled "c_rehearsal: provisional pilot interpretation, frozen
-evaluation", one dot per seed):
+evaluation"; one point or line per seed, the two seats of a seed averaged in
+Q-Q and Model-Model, exactly the rows of `pilot_seed_level.csv`):
 
-- `results/pilots/interpretation/c_rehearsal/pilot_returns.svg`: penalized
-  return by pairing and learner;
+- `results/pilots/interpretation/c_rehearsal/pilot_returns.svg`: raw profit
+  (top) and penalized return (bottom) by pairing and learner;
 - `pilot_quotes_executions.svg`: quoted spread, executed spread, fills;
 - `pilot_inventory.svg`: inventory occupancy −2…2, one line per seed;
-- `pilot_mechanism_checks.svg`: Model−Q return against Model−Q mean q²,
-  executed spread and fills, per seed.
+- `pilot_mechanism_checks.svg`: Model−Q penalized return against Model−Q
+  mean q², executed spread and fills, one point per mixed run and seed.
 
 ## 4. Model minus Q in the mixed runs
 
@@ -146,7 +152,7 @@ ranking. Columns are in `pilot_summary.csv` unless noted.
 
 | Observation | Candidate mechanism | Diagnostic | Evidence (main set; first set agrees unless noted) | Status |
 | --- | --- | --- | --- | --- |
-| Inventory market: Model holds less inventory and hits the limit less | Q has not yet learned inventory control: its table is thinly visited, and it spends much of training at its limit | `state_action_pairs_seen`, `states_visited_10_plus_share`, `training_steps_at_own_limit_share`, `inventory_share_*` | Q saw 1,979–2,355 of 11,250 state-action pairs and visited only 2.1–5.6% of the 1,250 states 10+ times; it spent 21.4–28.9% of training steps at ±2 (Model 5.6–9.4%). Q's frozen inventory is spread out (share at 0: 0.30–0.51; Model 0.49–0.67) | **Consistent, not established.** Prediction for the main runs: if coverage is the cause, the Q–Model gap in mean q² and boundary occupancy shrinks as training grows (B's length probe in PR #116 reaches 7,764 state-action pairs after 50,000 training periods) |
+| Inventory market: Model holds less inventory and hits the limit less | Q has not yet learned inventory control: its table is thinly visited, and it spends much of training at its limit | `state_action_pairs_seen`, `states_visited_10_plus_share`, `training_steps_at_own_limit_share`, `inventory_share_*` | Q saw 1,979–2,355 of 11,250 state-action pairs and visited only 2.1–5.6% of the 1,250 states 10+ times; it spent 21.4–28.9% of training steps at ±2 (Model 5.6–9.4%). Q's frozen inventory is spread out (share at 0 per seat: 0.30–0.51; Model 0.49–0.67) | **Consistent, not established.** Prediction for the main runs: if coverage is the cause, the Q–Model gap in mean q² and boundary occupancy shrinks as training grows (B's length probe in PR #116 reaches 7,764 state-action pairs after 50,000 training periods) |
 | Model seats in the inventory market | Model planning works as designed there | `fill_abs_error_mean`, `fit_fallback_share`, `decision_agreement_share`, `known_model_loss_*`, `bellman_max_residual` | Own-fill prediction error 0.0003–0.0070 (absolute, held out); fallbacks 0–0.6% of fits (first set 0–3.75%); the estimated plan agrees with the known-fill-law plan at 97.6–100% of visited states, with mean loss ≤ 0.00014 and worst single loss 0.0116 per decision; Bellman residual ≤ 1.1e-15 | **Supported.** Fill-estimation error and planning approximation are too small to explain any inventory-market gap in either direction |
 | Inventory market: Model earns a wider executed spread at the same quoted spread | Quotes that fill are those the learner sets when its inventory allows: a learner near its limit must quote to unload | `executed_spread_*`, `mean_q2_*`, `inventory_share_*`; `pilot_mechanism_checks.svg` | Executed spread +0.40 [0.04, 0.76] and +0.45 [0.28, 0.62] in the two sets, together with lower mean q² in every seed | **Candidate.** Needs the quote-by-inventory table listed in section 8 |
 | No-inventory market: 6 of 12 model seats quote wide (spread 4 or 6) | The fill law is poorly identified from few fills, so the **estimated** payoffs are flat or even rise with the spread | `decision_agreement_share`, `known_model_loss_mean`, `training_fills`, worst decisions in `pilot_transition_checks.csv` | Every wide-quoting model seat disagrees with the plan under the known fill law (agreement 0, expected loss 0.020 per period at spread 4 and 0.089 at spread 6); every tight-quoting seat agrees (agreement 1, loss 0). Same 6-of-12 split in the first set. The fit uses 4–15 own fills (first set 4–18) from 100 one-period episodes, and 23–36% of fits fall back (first set 21–26%). The fallback share does not separate wide from tight seats well: 25–36% against 23–26% in the main set, 21–25% against 21–26% in the first | **Supported as a fill-estimation effect**, with the same opponent belief in both plans. Expected losses of 0.02–0.09 per period are below what 50 frozen episodes can show in profits (per-run SE 0.06–0.10), which is why the diagnostic and not the profit ranking shows it |
@@ -254,6 +260,7 @@ residuals and transition row-sum errors left out (those differ by about
 | --- | --- | --- |
 | `pilot_comparisons.csv` | db9252993eed4995 | cf1e0527f7f33fd4 |
 | `pilot_pooled_comparisons.csv` | f6e54c9e23317b56 | ccf055d764d7744e |
+| `pilot_seed_level.csv` | d669fd296a88c1b9 | 943cf66a6e3b94d3 |
 | `pilot_summary.csv` | 6ba57efb34f936a2 | bfd631223f786bff |
 | `pilot_transition_checks.csv` | ffcbc8f06ca4e049 | 9e0a3f914eb9a6d9 |
 

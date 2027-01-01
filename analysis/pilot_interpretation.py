@@ -20,10 +20,13 @@ Outputs (``results/pilots/interpretation/<label>`` or ``--output-dir``)
 - ``pilot_pooled_comparisons.csv``: Model minus Q pooled over seeds, one
   value per random stream (a run and its seat swap are one stream), with a
   t interval over streams and the number of streams favouring Model.
+- ``pilot_seed_level.csv``: the seat rows averaged to one row per seed,
+  pairing and learner (what the figures plot).
 - ``pilot_transition_checks.csv``: every model seat's transition rows and
   masks, and its worst-predicted held-out transitions.
 - ``pilot_returns.svg``, ``pilot_inventory.svg``, ``pilot_quotes_executions.svg``,
-  ``pilot_mechanism_checks.svg``: seed-level figures.
+  ``pilot_mechanism_checks.svg``: seed-level figures (one point per seed);
+  the returns figure shows raw profit and penalized return.
 """
 
 import argparse
@@ -496,7 +499,54 @@ def pooled_comparisons(runs):
 
 
 # -------------------------------------------------------------------- plots
-def plots(seats, comparisons, out, label):
+SEED_METRICS = (
+    "profit_mean",
+    "reward_sum_mean",
+    "quoted_spread_mean",
+    "executed_spread_mean",
+    "fills_mean",
+    "mean_q2_mean",
+    "boundary_occupancy_mean",
+) + tuple(f"inventory_share_{q}" for q in range(-2, 3))
+
+
+def seed_rows(seats):
+    """One row per seed, pairing (a swap is its own group) and learner.
+
+    In Q-Q and Model-Model both seats belong to one learner and one seed, so
+    they are averaged: the figures then show one point per seed, and the
+    swap of a mixed run stays separate. Executed spread averages only seats
+    that filled; ``seats`` says how many seats went into each row.
+    """
+    groups = {}
+    for s in seats:
+        key = (
+            s["source"],
+            s["market"],
+            s["pairing"] + (" (swap)" if s["swap"] else ""),
+            s["learner"],
+            s["seed_batch"],
+        )
+        groups.setdefault(key, []).append(s)
+    out = []
+    for (source, market, pairing, learner, seed), group in groups.items():
+        row = {
+            "source": source,
+            "market": market,
+            "pairing": pairing,
+            "learner": learner,
+            "seed_batch": seed,
+            "seats": len(group),
+        }
+        for metric in SEED_METRICS:
+            values = [g[metric] for g in group if g[metric] is not None]
+            row[metric] = r6(np.mean(values)) if values else None
+        out.append(row)
+    return out
+
+
+def plots(seeds, comparisons, out, label):
+    """Seed-level figures: takes ``seed_rows`` output, never seat rows."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -505,79 +555,98 @@ def plots(seats, comparisons, out, label):
     plt.rcParams["svg.hashsalt"] = "p4c2"
     plt.rcParams["svg.fonttype"] = "none"
     tag = f"{label}: provisional pilot interpretation, frozen evaluation"
+    note = (
+        "one dot per seed (in Q-Q and Model-Model the two seats of a seed are "
+        "averaged); blue Model, orange Q; bar = mean over seeds"
+    )
     markets = [
-        m for m in ("no inventory", "inventory") if any(s["market"] == m for s in seats)
+        m for m in ("no inventory", "inventory") if any(s["market"] == m for s in seeds)
     ]
 
     def groups(market):
         keys = []
-        for s in seats:
-            if s["market"] == market:
-                k = (s["pairing"] + (" (swap)" if s["swap"] else ""), s["learner"])
-                if k not in keys:
-                    keys.append(k)
+        for s in seeds:
+            k = (s["pairing"], s["learner"])
+            if s["market"] == market and k not in keys:
+                keys.append(k)
         return keys
 
-    def seed_plot(metric, ylabel, name, title):
-        fig, axes = plt.subplots(
-            1, len(markets), figsize=(6 * len(markets), 3.8), squeeze=False
-        )
-        for ax, market in zip(axes[0], markets):
-            keys = groups(market)
-            for i, (pairing, learner) in enumerate(keys):
-                vals = [
-                    s[metric]
-                    for s in seats
-                    if s["market"] == market
-                    and (s["pairing"] + (" (swap)" if s["swap"] else "")) == pairing
-                    and s["learner"] == learner
-                    and s[metric] is not None
-                ]
-                colour = "C0" if learner == "Model" else "C1"
-                ax.plot([i] * len(vals), vals, "o", color=colour, alpha=0.8, ms=5)
-                if vals:
-                    ax.plot(
-                        [i - 0.25, i + 0.25],
-                        [np.mean(vals)] * 2,
-                        "-",
-                        color=colour,
-                        lw=2,
-                    )
-            ax.set_xticks(range(len(keys)))
-            ax.set_xticklabels([f"{p}\n{lrn}" for p, lrn in keys], fontsize=7)
-            ax.set_title(f"{market} market", fontsize=9)
-            ax.set_ylabel(ylabel, fontsize=8)
+    def values(market, pairing, learner, metric):
+        return [
+            s[metric]
+            for s in seeds
+            if s["market"] == market
+            and s["pairing"] == pairing
+            and s["learner"] == learner
+            and s[metric] is not None
+        ]
+
+    def panel(ax, market, metric, ylabel, zero=True):
+        keys = groups(market)
+        for i, (pairing, learner) in enumerate(keys):
+            vals = values(market, pairing, learner, metric)
+            colour = "C0" if learner == "Model" else "C1"
+            ax.plot([i] * len(vals), vals, "o", color=colour, alpha=0.8, ms=5)
+            if vals:
+                ax.plot(
+                    [i - 0.25, i + 0.25], [np.mean(vals)] * 2, "-", color=colour, lw=2
+                )
+        ax.set_xticks(range(len(keys)))
+        ax.set_xticklabels([f"{p}\n{lrn}" for p, lrn in keys], fontsize=6)
+        ax.set_ylabel(ylabel, fontsize=8)
+        if zero:
             ax.axhline(0, color="k", lw=0.5)
-        fig.suptitle(
-            f"{title}\n{tag}; dots = seeds (blue Model, orange Q), bar = mean",
-            fontsize=9,
+
+    def grid(rows, name, title, zero=True, height=3.6):
+        fig, axes = plt.subplots(
+            len(rows),
+            len(markets),
+            figsize=(6 * len(markets), height * len(rows) + 0.6),
+            squeeze=False,
         )
+        for r, (metric, ylabel) in enumerate(rows):
+            for c, market in enumerate(markets):
+                panel(axes[r][c], market, metric, ylabel, zero)
+                if r == 0:
+                    axes[r][c].set_title(f"{market} market", fontsize=9)
+        fig.suptitle(f"{title}\n{tag}\n{note}", fontsize=9)
         fig.tight_layout()
         fig.savefig(out / name, metadata={"Date": None})
         plt.close(fig)
 
-    seed_plot(
-        "reward_sum_mean",
-        "penalized return per episode",
+    grid(
+        (
+            ("profit_mean", "raw profit per episode"),
+            ("reward_sum_mean", "penalized return per episode"),
+        ),
         "pilot_returns.svg",
-        "Penalized return by pairing and learner",
+        "Raw profit and penalized return by pairing and learner",
     )
-    # Inventory occupancy.
+    grid(
+        (
+            ("quoted_spread_mean", "quoted spread"),
+            ("executed_spread_mean", "executed spread (episodes with fills)"),
+            ("fills_mean", "fills per episode"),
+        ),
+        "pilot_quotes_executions.svg",
+        "Quotes and executions by pairing and learner",
+        zero=False,
+        height=2.6,
+    )
+    # Inventory occupancy: one line per seed.
     fig, ax = plt.subplots(figsize=(9, 3.8))
-    inv = [s for s in seats if s["market"] == "inventory"]
     keys = groups("inventory")
     for i, (pairing, learner) in enumerate(keys):
-        mine = [
-            s
-            for s in inv
-            if s["pairing"] == pairing.replace(" (swap)", "")
-            and s["learner"] == learner
-        ]
-        for k, s in enumerate(mine):
-            shares = [s[f"inventory_share_{q}"] for q in range(-2, 3)]
+        for s in seeds:
+            if (s["market"], s["pairing"], s["learner"]) != (
+                "inventory",
+                pairing,
+                learner,
+            ):
+                continue
             ax.plot(
                 np.arange(-2, 3) + 6 * i,
-                shares,
+                [s[f"inventory_share_{q}"] for q in range(-2, 3)],
                 "-o",
                 ms=3,
                 color="C0" if learner == "Model" else "C1",
@@ -595,54 +664,13 @@ def plots(seats, comparisons, out, label):
     ax.set_xticklabels([str(q) for _ in keys for q in range(-2, 3)], fontsize=6)
     ax.set_ylabel("share of frozen periods", fontsize=8)
     ax.set_title(
-        f"Inventory occupancy (own inventory -2..2), one line per seed\n{tag}",
-        fontsize=9,
+        "Inventory occupancy (own inventory -2..2), one line per seed "
+        f"(two seats of a seed averaged in Q-Q and Model-Model)\n{tag}",
+        fontsize=8,
     )
     fig.tight_layout()
     fig.subplots_adjust(bottom=0.24)
     fig.savefig(out / "pilot_inventory.svg", metadata={"Date": None})
-    plt.close(fig)
-    # Quotes and executions.
-    fig, axes = plt.subplots(
-        3, len(markets), figsize=(6 * len(markets), 8), squeeze=False
-    )
-    for col, market in enumerate(markets):
-        keys = groups(market)
-        for row_i, (metric, ylabel) in enumerate(
-            (
-                ("quoted_spread_mean", "quoted spread"),
-                ("executed_spread_mean", "executed spread"),
-                ("fills_mean", "fills per episode"),
-            )
-        ):
-            ax = axes[row_i][col]
-            for i, (pairing, learner) in enumerate(keys):
-                vals = [
-                    s[metric]
-                    for s in seats
-                    if s["market"] == market
-                    and (s["pairing"] + (" (swap)" if s["swap"] else "")) == pairing
-                    and s["learner"] == learner
-                    and s[metric] is not None
-                ]
-                ax.plot(
-                    [i] * len(vals),
-                    vals,
-                    "o",
-                    color="C0" if learner == "Model" else "C1",
-                    ms=5,
-                )
-            ax.set_xticks(range(len(keys)))
-            ax.set_xticklabels([f"{p}\n{lrn}" for p, lrn in keys], fontsize=6)
-            ax.set_ylabel(ylabel, fontsize=8)
-            if row_i == 0:
-                ax.set_title(f"{market} market", fontsize=9)
-    fig.suptitle(
-        f"Quotes and executions by pairing and learner (dots = seeds)\n{tag}",
-        fontsize=9,
-    )
-    fig.tight_layout()
-    fig.savefig(out / "pilot_quotes_executions.svg", metadata={"Date": None})
     plt.close(fig)
     # Mechanism checks: Model - Q return gap against candidate explanations.
     inv = [c for c in comparisons if c["market"] == "inventory"]
@@ -756,7 +784,9 @@ def main(argv=None):
     write(out / "pilot_comparisons.csv", comparisons)
     write(out / "pilot_transition_checks.csv", transitions)
     write(out / "pilot_pooled_comparisons.csv", pooled_comparisons(runs))
-    plots(seats, comparisons, out, " + ".join(sorted(set(labels))))
+    seeds = seed_rows(seats)
+    write(out / "pilot_seed_level.csv", seeds)
+    plots(seeds, comparisons, out, " + ".join(sorted(set(labels))))
     print(
         f"integrity: {len(runs)} runs passed; {len(seats)} seats, {len(comparisons)} mixed runs"
     )

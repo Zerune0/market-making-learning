@@ -461,3 +461,78 @@ def test_worst_transition_picks_do_not_depend_on_float_noise(model_seat, monkeyp
     monkeypatch.setattr(p4c2.p4c1, "evaluate_records", noisy)
     _, shaken = p4c2.seat_rows(run)
     assert [t["detail"] for t in clean] == [t["detail"] for t in shaken]
+
+
+# ------------------------------------------------------------- seed level
+def test_seed_rows_average_the_two_seats_of_a_seed():
+    seats = read(SAVED / "pilot_summary.csv")
+    for s in seats:
+        s["swap"] = s["swap"] == "True"
+        for k in p4c2.SEED_METRICS:
+            s[k] = float(s[k]) if s[k] != "" else None
+    rows = p4c2.seed_rows(seats)
+    groups = {}
+    for r in rows:
+        groups.setdefault((r["market"], r["pairing"], r["learner"]), []).append(r)
+    # One row per seed in every group, swaps separate.
+    assert len(groups) == 10
+    assert all(len(g) == 3 for g in groups.values())
+    for (market, pairing, learner), group in groups.items():
+        symmetric = pairing in ("Q-Q", "Model-Model")
+        assert all(r["seats"] == (2 if symmetric else 1) for r in group)
+    # Values are the mean of the seed's seats (executed spread: seats that filled).
+    q_q = [s for s in seats if s["pairing"] == "Q-Q" and s["market"] == "inventory"]
+    for r in groups[("inventory", "Q-Q", "Q")]:
+        mine = [s for s in q_q if s["seed_batch"] == r["seed_batch"]]
+        for key in ("profit_mean", "reward_sum_mean", "inventory_share_0"):
+            assert close(r[key], np.mean([s[key] for s in mine]))
+    saved = read(SAVED / "pilot_seed_level.csv")
+    assert len(saved) == len(rows) == 30
+    for a, b in zip(saved, rows):
+        for key in ("profit_mean", "reward_sum_mean", "executed_spread_mean"):
+            assert close(a[key], "" if b[key] is None else b[key])
+
+
+def test_figures_get_seed_rows_not_seat_rows(bundle, tmp_path, monkeypatch):
+    seen = {}
+
+    def capture(seeds, comparisons, out, label):
+        seen["rows"] = seeds
+
+    monkeypatch.setattr(p4c2, "plots", capture)
+    out = tmp_path / "out"
+    assert p4c2.main(["--pilot", str(bundle), "--output-dir", str(out)]) == 0
+    rows = seen["rows"]
+    assert rows == read_typed(out / "pilot_seed_level.csv", rows)
+    # Slice: 3 mixed runs -> 6 seed rows, each from one seat.
+    assert len(rows) == 6 and all(r["seats"] == 1 for r in rows)
+
+
+def read_typed(path, like):
+    """Saved seed rows with the types of ``like`` (CSV gives strings)."""
+    out = []
+    for saved, ref in zip(read(path), like):
+        row = {}
+        for key, value in saved.items():
+            r = ref[key]
+            row[key] = (
+                None
+                if value == ""
+                else type(r)(value)
+                if not isinstance(r, bool)
+                else value == "True"
+            )
+        out.append(row)
+    return out
+
+
+def test_returns_figure_shows_raw_profit_and_penalized_return(analyzed):
+    text = (analyzed / "pilot_returns.svg").read_text(encoding="utf-8")
+    assert "raw profit per episode" in text
+    assert "penalized return per episode" in text
+    for name in ("pilot_returns.svg", "pilot_quotes_executions.svg"):
+        text = (SAVED / name).read_text(encoding="utf-8")
+        assert "one dot per seed" in text and "two seats of a seed are" in text
+    assert "one line per seed" in (SAVED / "pilot_inventory.svg").read_text(
+        encoding="utf-8"
+    )
