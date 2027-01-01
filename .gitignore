@@ -299,3 +299,6 @@ results/pilots/*
 !results/validation/q_inventory_gap.csv
 !results/validation/q_inventory_trace.csv
 !results/validation/q_inventory_checkpoints.json.gz
+
+# P4-A2 audit and timing tables. Rehearsal logs are temporary.
+!results/performance/pilot_profile.csv
