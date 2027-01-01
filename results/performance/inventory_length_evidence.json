@@ -1,0 +1,91 @@
+{
+  "context": {
+    "dependencies": {
+      "ipykernel": "7.4.0",
+      "jupyterlab": "4.6.6",
+      "matplotlib": "3.11.2",
+      "numpy": "2.5.4",
+      "pandas": "3.1.1",
+      "pytest": "9.2.0",
+      "ruff": "0.17.4",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "seaborn": "0.13.2"
+    },
+    "machine_id": "14f6ee4146ae",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.18",
+    "revision": "c27b86e4ddbb4aa9c6a8a8fb3e8ad84dfb5d7d68",
+    "source_sha256": "ef61eb5024ae1adba2938f181fa3d46d3f55f220c6f55bc33326b349a18e59a3",
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+    }
+  },
+  "plan": [
+    {
+      "K_fit": "",
+      "batch": 0,
+      "dealer_0": "Q",
+      "dealer_1": "Q",
+      "environment_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+      "exploration": "high",
+      "frozen_evaluation": 100,
+      "horizon": 50,
+      "kind": "length",
+      "master_seed": 2027010100,
+      "pairing": "Q-Q",
+      "run_id": "p4b2-length-Q-Q",
+      "scenario": "inventory_length_probe",
+      "swap_of": "",
+      "training": 1000
+    },
+    {
+      "K_fit": 25,
+      "batch": 0,
+      "dealer_0": "Model",
+      "dealer_1": "Q",
+      "environment_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+      "exploration": "high",
+      "frozen_evaluation": 100,
+      "horizon": 50,
+      "kind": "length",
+      "master_seed": 2027010101,
+      "pairing": "Model-Q",
+      "run_id": "p4b2-length-Model-Q",
+      "scenario": "inventory_length_probe",
+      "swap_of": "",
+      "training": 1000
+    },
+    {
+      "K_fit": 25,
+      "batch": 0,
+      "dealer_0": "Model",
+      "dealer_1": "Model",
+      "environment_sha256": "a50f9c7a6e212d74dfd1cd4ee27fc92b77a213b749058f0e2de3f2dadbef5a82",
+      "exploration": "high",
+      "frozen_evaluation": 100,
+      "horizon": 50,
+      "kind": "length",
+      "master_seed": 2027010102,
+      "pairing": "Model-Model",
+      "run_id": "p4b2-length-Model-Model",
+      "scenario": "inventory_length_probe",
+      "swap_of": "",
+      "training": 1000
+    }
+  ],
+  "sha256": {
+    "inventory_length_coverage.csv": "01e650b1353f1aa9918c99aaa1ed94e1f2337189bc6ced9a6cc20a7130b57a3b",
+    "inventory_length_phases.csv": "b844af492c9ab6573d62b408dbf67404cc47e1e2ac6a4eeede31a6c98e8915cd",
+    "inventory_length_restart.csv": "9b18df0ab50d5b6f789e8e41dd0bd656c398320366327f5c2671c172b9251570",
+    "inventory_length_timing.csv": "7888d0e0943d7ae4293017388d258daedf9eeb55da8d27560da5b83110be6aa3"
+  },
+  "verified": {
+    "journal_rows": 330000,
+    "journals": 12,
+    "primary_steps": 165000,
+    "recoveries": 6
+  }
+}

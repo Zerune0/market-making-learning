@@ -299,3 +299,17 @@ results/pilots/*
 !results/validation/q_inventory_gap.csv
 !results/validation/q_inventory_trace.csv
 !results/validation/q_inventory_checkpoints.json.gz
+
+# P4-B2 summaries only. Detailed logs and recovery databases stay local.
+!results/performance/inventory_length_timing.csv
+!results/performance/inventory_length_phases.csv
+!results/performance/inventory_length_restart.csv
+!results/performance/inventory_length_coverage.csv
+!results/performance/inventory_length_evidence.json
+!results/performance/inventory_pilot_timing.csv
+!results/performance/inventory_pilot_phases.csv
+!results/performance/inventory_pilot_restart.csv
+!results/performance/inventory_pilot_coverage.csv
+!results/performance/inventory_pilot_concurrency.csv
+!results/performance/inventory_pilot_budget.csv
+!results/performance/inventory_pilot_evidence.json

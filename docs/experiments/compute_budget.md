@@ -1,5 +1,12 @@
 # P2-B3 · preliminary compute budget
 
+**Update for A and C, 1 January 2027.** The
+[P4-B2 measurements](p4_b2.md#cost-at-1000-training-episodes) include
+complete learners and growing restart snapshots at 1,000 training and 100
+evaluation episodes. Use those timings for planning. Do not extrapolate
+linearly from the 10- or 80-episode tables. The estimates below document
+the original assumptions and are retained for reproduction.
+
 **Decision for A and C on 27 December 2026 (Beijing) — uncertain.** In the
 illustrative 180-run scenario, B's machine needs an estimated **3.59 hours**
 plus **1.08 hours for reruns**, or **4.67 hours total**. Serial analysis

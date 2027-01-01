@@ -296,3 +296,49 @@ def test_preflight_rejects_edits_but_accepts_platform_roundoff(tmp_path, replay)
     path.write_text("\n".join(lines[:-1]) + "\n")
     with pytest.raises(ValueError, match="record count"):
         cli.verify_archive(dest)
+
+
+def test_published_length_probes_cover_both_phases_and_recoveries():
+    import hashlib
+    import json
+
+    import probe_inventory_length as length
+
+    folder = ROOT / "results/performance"
+    evidence = json.loads((folder / "inventory_length_evidence.json").read_text())
+    assert evidence["plan"] == length.length_plan()
+    assert evidence["verified"]["journals"] == 12
+
+    def table(name):
+        path = folder / f"inventory_length_{name}.csv"
+        assert (
+            hashlib.sha256(path.read_bytes()).hexdigest()
+            == evidence["sha256"][path.name]
+        )
+        return cli.b1.read_csv(path)
+
+    times, phases = table("timing"), table("phases")
+    recovery, coverage = table("restart"), table("coverage")
+    assert len(times) == 3 and len(phases) == len(recovery) == 6 and len(coverage) == 12
+    for row, t in zip(evidence["plan"], times, strict=True):
+        assert all(t[k] == str(v) for k, v in row.items())
+        assert float(t["full_s"]) >= float(t["wall_s"]) > 0
+        assert float(t["peak_mib"]) > 0
+        for phase in probes.PHASES:
+            total = row[phase] * row["horizon"]
+
+            def matches(items):
+                return [
+                    item
+                    for item in items
+                    if item["run_id"] == row["run_id"] and item["phase"] == phase
+                ]
+
+            (r,) = matches(recovery)
+            (m,) = matches(phases)
+            assert r["status"] == "pass" and int(r["completed"]) == total
+            assert int(r["cut"]) == total - 13 and int(r["rng_streams"]) == 10
+            assert r["history_sha256"] == m["history_sha256"]
+            assert {(c["seat"], int(c["periods"])) for c in matches(coverage)} == {
+                (d, total) for d in probes.DEALERS
+            }
