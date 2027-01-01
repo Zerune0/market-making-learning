@@ -1,0 +1,15 @@
+source,market,quantity,streams,runs,stream_values,mean,se_over_streams,ci95_low,ci95_high,positive_streams
+c_rehearsal_first_seeds,inventory,model_minus_q_profit,3,3,+3.487500 -0.918750 +3.950000,2.172917,1.551588,-4.503029,8.848862,2
+c_rehearsal_first_seeds,inventory,model_minus_q_reward_sum,3,3,+8.637500 +1.031250 +7.937500,5.86875,2.427176,-4.574547,16.312047,3
+c_rehearsal_first_seeds,inventory,model_minus_q_quoted_spread,3,3,+0.243511 +0.028143 +0.002785,0.09148,0.076368,-0.237103,0.420063,3
+c_rehearsal_first_seeds,inventory,model_minus_q_executed_spread,3,3,+0.438393 +0.387500 +0.523810,0.449901,0.039768,0.278794,0.621007,3
+c_rehearsal_first_seeds,inventory,model_minus_q_fills,3,3,+1.250000 -0.125000 +1.500000,0.875,0.505181,-1.29862,3.04862,2
+c_rehearsal_first_seeds,inventory,model_minus_q_mean_q2,3,3,-1.030000 -0.390000 -0.797500,-0.739167,0.18704,-1.543936,0.065602,0
+c_rehearsal_first_seeds,inventory,model_minus_q_boundary_occupancy,3,3,-0.197500 -0.072500 -0.187500,-0.1525,0.040104,-0.325054,0.020054,0
+c_rehearsal_first_seeds,no inventory,model_minus_q_profit,3,6,-0.035000 +0.104000 +0.011000,0.026667,0.040883,-0.14924,0.202573,2
+c_rehearsal_first_seeds,no inventory,model_minus_q_reward_sum,3,6,-0.035000 +0.104000 +0.011000,0.026667,0.040883,-0.14924,0.202573,2
+c_rehearsal_first_seeds,no inventory,model_minus_q_quoted_spread,3,6,+2.000000 -1.000000 +0.500000,0.5,0.866025,-3.226207,4.226207,2
+c_rehearsal_first_seeds,no inventory,model_minus_q_executed_spread,0,6,,,,,,0
+c_rehearsal_first_seeds,no inventory,model_minus_q_fills,3,6,-0.100000 +0.120000 -0.020000,0.0,0.064291,-0.276622,0.276622,1
+c_rehearsal_first_seeds,no inventory,model_minus_q_mean_q2,3,6,-0.100000 +0.120000 -0.020000,0.0,0.064291,-0.276622,0.276622,1
+c_rehearsal_first_seeds,no inventory,model_minus_q_boundary_occupancy,3,6,+0.000000 +0.000000 +0.000000,0.0,0.0,0.0,0.0,0

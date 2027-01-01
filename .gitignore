@@ -304,3 +304,10 @@ results/pilots/*
 !results/pilots/prediction_error_by_quote.svg
 !results/pilots/prediction_error_by_inventory.svg
 !results/pilots/fit_fallbacks.svg
+# P4-C2 pilot interpretation (the rehearsal bundle itself stays ignored)
+!results/pilots/interpretation/
+results/pilots/interpretation/*
+!results/pilots/interpretation/c_rehearsal/
+!results/pilots/interpretation/c_rehearsal/**
+!results/pilots/interpretation/c_rehearsal_first_seeds/
+!results/pilots/interpretation/c_rehearsal_first_seeds/**
