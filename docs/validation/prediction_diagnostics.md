@@ -12,7 +12,7 @@ Outputs in `results/pilots/`:
 - [prediction_metrics.csv](../../results/pilots/prediction_metrics.csv): one metric per row, with `source`, `cohort`, `record_set`, `group`, `group_value`, `metric`, `estimate`, `n`, a clustered 95% interval with its `clusters`, `cluster_unit` and `design_effect` (§2.1), and a `sparse` flag (fewer than 20 records or fewer than 2 clusters);
 - four labelled plots: [calibration](../../results/pilots/prediction_calibration.svg), [error by quote](../../results/pilots/prediction_error_by_quote.svg), [error by inventory](../../results/pilots/prediction_error_by_inventory.svg) and [fit fallbacks](../../results/pilots/fit_fallbacks.svg).
 
-Tests: `tests/test_prediction_diagnostics.py`.
+Tests: `tests/test_prediction_diagnostics.py`. Assertions about saved values are scoped to the two reference sources below, and counts are derived from the runs, so adding a pilot batch does not break them; regression tests add a second batch and check that the reference results are unchanged.
 
 ## Status: B's pilot batch is not available yet
 
@@ -23,6 +23,8 @@ The issue reports values on B's first pilot batch. That batch has not run, becau
 | `fixed_opponent` | Generated here: the learner trains for 80 episodes (base config, H = 50, ε 0.30 → 0.05) against each P3-A1 fixed opponent with 3 seeds, through B's runner | Reported diagnostics |
 | `p4b1_preflight` | B's committed eight-run preflight bundle: 1 training episode per inventory run, 4 one-period episodes per static run | Pipeline check only, not the pilot batch |
 
+Issue #23 stays open until the first approved pilot batch has been analyzed with this script. Preflight values are a pipeline check and are never reported as pilot results.
+
 ## 1. The split: held-out records never enter the fit
 
 - **Fit data** is the training rows of a run, the only rows the learner observes while learning.
@@ -30,6 +32,21 @@ The issue reports values on B's first pilot batch. That batch has not run, becau
   - `frozen_evaluation`: the frozen learner plays 100 episodes (B's runs: B's own frozen evaluation phase);
   - `probe` (fixed-opponent source only): a uniformly random legal quoter plays the learner's seat for 100 episodes against the same opponent. The frozen fill model is scored on quotes, sides and inventories the learner itself rarely chooses. For example, the probe set has 740–887 fill-relevant records (an arrival on a side the dealer quoted) at each inventory limit, against 121–184 when the learner plays.
 - **Leak check, per model seat.** The estimator's saved counts (periods, arrivals, buys, forced arrivals and every choice cell) are rebuilt from the training rows alone and must match exactly. They are rebuilt again with the held-out rows added and must then not match. No episode ID may appear in both sets. **All 17 model seats pass all three conditions** (9 fixed-opponent and 8 preflight seats). A test inserts held-out rows into a fit and confirms that the check catches it.
+
+### 1.1 Integrity checks: nothing is published from unusable records
+
+Before any metric is computed, every run must pass all of these. If any check fails, the script lists the problems, writes no metrics or plots, and exits with status 1.
+
+| Check | Catches |
+| --- | --- |
+| Run status `complete`, in `metadata.json` and the manifest, and the runner's `frozen_verified` flag | Failed or interrupted runs |
+| Every learner run in the manifest has its folder | Missing runs |
+| Each phase has exactly episodes × horizon rows, unique and contiguous (episode, step) keys, and a terminal flag only on each episode's last step | Incomplete logs and duplicate records |
+| Every row's `run_id` and phase match the run | Rows from another run or phase |
+| In frozen evaluation, learners have ε = 0, no exploration and no update; non-learning baselines (A's fixed opponents) never update | Evaluation rows with exploration, or training rows relabelled as evaluation |
+| **Replay:** the held-out rows are re-simulated from the saved policies, environment and seeds, and must match (floats within 1e-9 relative, for cross-machine differences) | Any altered or substituted evaluation record, even training rows scrubbed of every training trace |
+
+All 17 reference runs pass, including the replay of B's preflight evaluation, recorded on macOS and replayed on Linux. Tests corrupt a run in ten ways (failed status, unverified freeze, a missing row, a duplicate row, exploration, an update, a foreign row, relabelled training rows with and without scrubbing, and one altered reward). Each must produce its specific problem, and a corrupted bundle must make the script exit with status 1 and write nothing.
 
 ## 2. Predictions versus evaluator-only truth
 
@@ -39,18 +56,18 @@ The issue reports values on B's first pilot batch. That batch has not run, becau
 
 **The common mistake.** About 90% of held-out periods have no own fill, so "always predict no fill" scores 89–91% accuracy. The learner's model never gives a period more than a 29% chance of an own fill (recall 0 at a 0.5 threshold), so accuracy says nothing here. The CSV reports it only next to log loss, Brier score and calibration. Fill errors are also measured **conditional on an arrival on a side the dealer quoted**, so no-arrival periods cannot dilute them.
 
-### 2.1 Uncertainty: clustered by training run
+### 2.1 Uncertainty: clustered by random stream
 
 Held-out periods are not independent, for two reasons:
 - periods in one episode share an inventory path, which shapes the quotes;
 - every held-out record of a run is scored against the **same fitted model**, so a run's prediction error for a given quote is the same in all of its episodes.
 
-The effective sample size is therefore the number of training runs, not the number of periods. For example, the mean total variation between predicted and true outcome probabilities has a design effect of about 6,000–7,100 relative to treating periods as independent: it is a property of each fitted model and barely varies within a run.
+A third source of dependence applies to B's runs. A seat swap replays its original run's random streams (`stream_id` in `settings.json`), so the two are one observation, not two. Clusters are therefore random streams: a training run together with its seat swap. The effective sample size is the number of streams, not the number of periods. For example, the mean total variation between predicted and true outcome probabilities has a design effect of about 6,000–7,100 relative to treating periods as independent: it is a property of each fitted model and barely varies within a run.
 
 | Rows | Clustered by | Interval |
 | --- | --- | --- |
-| Pooled over a cohort's 3 runs | Training run | Cluster-robust standard error, t-critical value with G − 1 = 2 degrees of freedom (4.30) |
-| `per_run` (one fitted model) | Episode (100 per run) | The same, with 99 degrees of freedom |
+| Pooled over a cohort | Random stream (3 per fixed-opponent cohort; 2 per preflight market) | Cluster-robust standard error, t-critical value with G − 1 degrees of freedom (4.30 for 3 streams, 12.7 for 2) |
+| `per_run` (one stream) | Episode (100 per fixed-opponent run) | The same, with G − 1 degrees of freedom |
 | Observed rates | As above | Wilson interval on the effective sample size n / design effect, with the same critical value |
 
 No interval is narrower than the one that treats periods as independent. A cell with a single cluster gets no interval and is flagged `sparse`. Tests check the estimator on known cases (perfectly correlated clusters give a design effect equal to the cluster size; independent data give about 1), and each of these rules is mutation-tested.
@@ -77,7 +94,7 @@ Excess log loss is the learner's log loss minus that of the true probabilities o
 
 The error plots show the pooled value as bars and each run as a dot, so a pooled bar cannot hide seeds that disagree.
 
-**Preflight bundle.** After one training episode the learner over-predicts fills: P(own fill | arrival) is predicted 0.142 against a true 0.108. Its 3 runs per market give run-clustered intervals that all include zero (excess log loss −0.053 to 0.128). Its matched seat-swap runs share their market draws, so they are not independent, and even these intervals are optimistic. 18 of its 20 quote-pair cells are sparse and drawn pale. These values only show that the pipeline runs on B's format.
+**Preflight bundle.** After one training episode the learner over-predicts fills: P(own fill | arrival) is predicted 0.142 against a true 0.108. Each market has only 2 independent streams once the seat swap joins its original, so the intervals are very wide and all include zero. For example, excess log loss in the inventory market is −0.32 to 0.39; counting the swap as independent had given −0.053 to 0.128. 19 of its 20 quote-pair cells are sparse (fewer than 20 records or a single stream) and are drawn pale. These values only show that the pipeline runs on B's format.
 
 ## 3. Fit fallback frequency
 
@@ -100,12 +117,12 @@ For up to 6 held-out states per model seat (81 states in total: 20 at an invento
 
 | Check | Result |
 | --- | --- |
-| Recursion: max \|Q_learner − Q_direct\| over all 81 states and 9 actions | 2.4e-15 |
+| Recursion: max \|Q_learner − Q_direct\| over all 81 states and 9 actions | 2.4e-15 (saved unrounded; all 81 within 1e-12) |
 | The action the frozen learner took is greedy under the direct calculation | 81 of 81 |
 | Fixed opponents: loss of that action under the true law (oracle Q*) | 0 at 52 of 53 states, 8.7e-5 at one |
 | Fixed opponents: learner's value of that action minus Q* | −0.12 to +0.15 |
 
-So the recursion has no bug: the planner does exactly what its estimates imply. What remains is estimation error, which shows up far more in the learner's **values** (up to 0.15) than in its **decisions** (at most 8.7e-5). A test adds 0.01 to one continuation value and confirms that the direct calculation flags the mismatch.
+So the recursion has no bug: the planner does exactly what its estimates imply. What remains is estimation error, which shows up far more in the learner's **values** (up to 0.15) than in its **decisions** (at most 8.7e-5). Residuals are saved at full precision, with a pass flag computed from the unrounded value, because six-decimal rounding would record a 1e-8 recursion error as 0. Tests recompute the residuals directly rather than reading them from the CSV, add 1e-8 to the learner's values and confirm the flag fails, and add 0.01 to one continuation value and confirm the mismatch is found.
 
 ## 5. Limits
 

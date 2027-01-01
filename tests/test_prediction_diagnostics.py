@@ -6,6 +6,7 @@ import importlib.util
 import json
 import math
 import sys
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -23,10 +24,19 @@ PILOTS = ROOT / "results/pilots"
 with (PILOTS / "prediction_metrics.csv").open(encoding="utf-8", newline="") as f:
     METRICS = list(csv.DictReader(f))
 PREFLIGHT = diag.load_pilot(diag.PREFLIGHT, "p4b1_preflight")
+# Assertions about saved values are scoped to these reference sources, so
+# adding a pilot batch never breaks them (see the regression tests below).
+REFERENCE = ("fixed_opponent", "p4b1_preflight")
+FIXED_SEATS = len(diag.OPPONENTS) * len(diag.SEEDS)
+PREFLIGHT_SEATS = sum(len(r["models"]) for r in PREFLIGHT)
 
 
 def rows(**where):
-    return [m for m in METRICS if all(m[k] == v for k, v in where.items())]
+    return [
+        m
+        for m in METRICS
+        if m["source"] in REFERENCE and all(m[k] == v for k, v in where.items())
+    ]
 
 
 def close(a, b, tol=2e-6):
@@ -81,7 +91,14 @@ def test_one_fixed_opponent_run_reproduces_its_checks(monkeypatch):
 def test_every_model_fit_used_exactly_its_training_rows():
     leak = rows(group="leak_check")
     seats = {m["group_value"] for m in leak}
-    assert len(seats) == 17  # 9 fixed-opponent seats + 8 preflight model seats
+    assert (
+        len({m["group_value"] for m in leak if m["source"] == "fixed_opponent"})
+        == FIXED_SEATS
+    )
+    assert (
+        len({m["group_value"] for m in leak if m["source"] == "p4b1_preflight"})
+        == PREFLIGHT_SEATS
+    )
     for seat in seats:
         got = {m["metric"]: m["estimate"] for m in leak if m["group_value"] == seat}
         assert got["fit_counts_equal_training_only"] == "1", seat
@@ -157,10 +174,16 @@ def test_no_fill_accuracy_is_reported_but_not_mistaken_for_skill():
 # --------------------------------------------------------- Bellman checks
 def test_saved_bellman_checks_separate_estimation_from_recursion():
     bell = rows(group="bellman_check")
-    diffs = [
+    states = {m["group_value"] for m in bell}
+    residuals = [
         float(m["estimate"])
         for m in bell
         if m["metric"] == "max_abs_q_agent_minus_direct"
+    ]
+    flags = [
+        m["estimate"]
+        for m in bell
+        if m["metric"] == "q_agent_matches_direct_within_1e-12"
     ]
     greedy = [
         m["estimate"] for m in bell if m["metric"] == "action_greedy_under_direct"
@@ -168,9 +191,37 @@ def test_saved_bellman_checks_separate_estimation_from_recursion():
     losses = [
         float(m["estimate"]) for m in bell if m["metric"] == "oracle_loss_of_action"
     ]
-    assert len(diffs) == len(greedy) == 81 and max(diffs) < 1e-12
+    seats = FIXED_SEATS + PREFLIGHT_SEATS
+    assert seats <= len(states) <= seats * diag.BELLMAN_STATES
+    assert len(residuals) == len(flags) == len(greedy) == len(states)
+    # Saved at full precision, so a small recursion error cannot round to 0.
+    assert max(residuals) < diag.BELLMAN_TOL and set(flags) == {"1"}
     assert set(greedy) == {"1"}
-    assert len(losses) == 53 and min(losses) >= 0 and max(losses) < 1e-4
+    assert len(losses) == len(
+        states & {m["group_value"] for m in bell if m["source"] == "fixed_opponent"}
+    )
+    assert min(losses) >= 0 and max(losses) < 1e-4
+
+
+def test_bellman_residuals_recomputed_unrounded():
+    # Validate the residuals directly, not through the CSV.
+    for run in PREFLIGHT:
+        for dealer, model in run["models"].items():
+            agent = diag.frozen_learner(model)
+            for b in diag.bellman_checks(run, dealer, agent):
+                assert b["max_abs_q_agent_minus_direct"] <= diag.BELLMAN_TOL
+
+
+def test_a_small_recursion_error_is_saved_and_flagged():
+    run = next(r for r in PREFLIGHT if r["cohort"] == "inventory")
+    dealer = next(iter(run["models"]))
+    agent = diag.frozen_learner(run["models"][dealer])
+    agent.Q = agent.Q + 1e-8  # far below six decimals
+    checks = diag.bellman_checks(run, dealer, agent)
+    assert all(not b["q_agent_matches_direct_within_1e-12"] for b in checks)
+    assert all(9e-9 < b["max_abs_q_agent_minus_direct"] < 2e-8 for b in checks)
+    saved = repr(checks[0]["max_abs_q_agent_minus_direct"])
+    assert float(saved) > 0  # repr keeps it; r6 would have written 0.0
 
 
 def test_direct_bellman_check_detects_a_recursion_bug():
@@ -265,3 +316,195 @@ def test_seed_spread_is_reported_not_pooled_away():
     )[0]
     assert float(wide["ci_low"]) > 0
     assert float(narrow["ci_low"]) < 0 < float(narrow["ci_high"])
+
+
+# ------------------------------------------------------------ integrity
+def _inventory_run():
+    run = next(
+        r
+        for r in PREFLIGHT
+        if r["cohort"] == "inventory" and r["run_id"].endswith("Model-Q")
+    )
+    return copy.deepcopy(run)
+
+
+def _relabel_training_as_evaluation(run, scrub):
+    rows = copy.deepcopy(
+        run["sets"]["training"][: len(run["sets"]["frozen_evaluation"])]
+    )
+    for r in rows:
+        r["mode"] = "frozen_evaluation"
+        if scrub:  # hide the training traces too; only the replay can tell
+            for info in r["dealers"].values():
+                info.update(epsilon=0.0, exploration_flag=False, q_update=None)
+    run["sets"]["frozen_evaluation"] = rows
+
+
+CORRUPTIONS = {
+    "failed run": lambda r: r["metadata"].update(status="failed"),
+    "frozen evaluation not verified": lambda r: r["metadata"].update(
+        frozen_verified=False
+    ),
+    "missing evaluation rows": lambda r: r["sets"]["frozen_evaluation"].pop(),
+    "duplicate record": lambda r: r["sets"]["frozen_evaluation"].append(
+        copy.deepcopy(r["sets"]["frozen_evaluation"][0])
+    ),
+    "exploration in evaluation": lambda r: r["sets"]["frozen_evaluation"][7]["dealers"][
+        "dealer_0"
+    ].update(exploration_flag=True),
+    "update in evaluation": lambda r: r["sets"]["frozen_evaluation"][7]["dealers"][
+        "dealer_1"
+    ].update(q_update={"refit": True}),
+    "rows from another run": lambda r: r["sets"]["frozen_evaluation"][3].update(
+        run_id="other"
+    ),
+    "training relabelled as evaluation": lambda r: _relabel_training_as_evaluation(
+        r, False
+    ),
+    "scrubbed training relabelled as evaluation": lambda r: (
+        _relabel_training_as_evaluation(r, True)
+    ),
+    "one evaluation reward altered": lambda r: r["sets"]["frozen_evaluation"][11][
+        "dealers"
+    ]["dealer_0"].update(
+        reward=r["sets"]["frozen_evaluation"][11]["dealers"]["dealer_0"]["reward"] + 1.0
+    ),
+}
+
+
+def test_reference_runs_pass_integrity():
+    assert diag.validate_all(PREFLIGHT) == {}
+
+
+EXPECTED_PROBLEM = {
+    "failed run": "run status",
+    "frozen evaluation not verified": "did not verify",
+    "missing evaluation rows": "rows, expected",
+    "duplicate record": "duplicate (episode, step) keys",
+    "exploration in evaluation": "explored or updated",
+    "update in evaluation": "explored or updated",
+    "rows from another run": "rows from another run",
+    "training relabelled as evaluation": "explored or updated",
+    # Scrubbed of every training trace: only the replay can tell.
+    "scrubbed training relabelled as evaluation": "differ from a replay",
+    "one evaluation reward altered": "differ from a replay",
+}
+
+
+@pytest.mark.parametrize("name", sorted(CORRUPTIONS))
+def test_integrity_checks_reject_bad_held_out_records(name):
+    run = _inventory_run()
+    CORRUPTIONS[name](run)
+    problems = diag.validate_run(run)
+    assert any(EXPECTED_PROBLEM[name] in p for p in problems), (name, problems)
+
+
+def test_manifest_entry_without_a_run_folder_is_rejected():
+    files = {}
+    with zipfile.ZipFile(diag.PREFLIGHT) as z:
+        for n in z.namelist():
+            if (
+                n.endswith((".json", ".jsonl", ".csv"))
+                and "inventory_smoke-Model-Model/" not in n
+            ):
+                files[n if "/" in n else "./" + n] = z.read(n).decode()
+    runs = diag._read_runs(files, "p4b1_preflight")
+    problems = diag.validate_all(runs)
+    assert list(problems) == [
+        "p4b1_preflight/p4b1-preflight-0-inventory_smoke-Model-Model"
+    ]
+
+
+def _write_bundle(folder, mutate=None):
+    """B's layout on disk, optionally with one run corrupted."""
+    with zipfile.ZipFile(diag.PREFLIGHT) as z:
+        z.extractall(folder)
+    if mutate:
+        raw = folder / "p4b1-preflight-0-inventory_smoke-Model-Q" / "raw.jsonl"
+        lines = raw.read_text().splitlines()
+        raw.write_text("\n".join(mutate(lines)) + "\n")
+
+
+def test_main_fails_without_writing_outputs(tmp_path):
+    bundle, out = tmp_path / "bundle", tmp_path / "out"
+    _write_bundle(bundle, mutate=lambda lines: lines + lines[-1:])  # duplicate row
+    code = diag.main(
+        [
+            "--no-fixed-opponent",
+            "--no-preflight",
+            "--pilot",
+            str(bundle),
+            "--output-dir",
+            str(out),
+        ]
+    )
+    assert code == 1 and not out.exists()
+
+
+# ------------------------------------------------------------ seat swaps
+def test_seat_swaps_share_a_cluster_with_their_original():
+    streams = {r["run_id"]: r["stream"] for r in PREFLIGHT}
+    for run_id, stream in streams.items():
+        if run_id.endswith("-swap"):
+            assert stream == run_id[: -len("-swap")]
+    inventory = rows(
+        source="p4b1_preflight",
+        cohort="inventory",
+        group="all",
+        metric="excess_log_loss_pred_minus_true",
+    )[0]
+    assert inventory["clusters"] == "2"  # Model-Q and its swap are one stream
+    assert close(inventory["ci_low"], "-0.318006") and close(
+        inventory["ci_high"], "0.392648"
+    )
+
+
+# ---------------------------------------------- additional pilot batches
+def test_an_additional_pilot_batch_leaves_reference_results_unchanged():
+    extra = [{**copy.deepcopy(r), "source": "pilot_batch_test"} for r in PREFLIGHT]
+    alone, _, _ = diag.analyze(PREFLIGHT)
+    both, checks, _ = diag.analyze(PREFLIGHT + extra)
+    reference = [m for m in both if m["source"] == "p4b1_preflight"]
+
+    def key(m):
+        return json.dumps(m, sort_keys=True)
+
+    assert sorted(reference, key=key) == sorted(alone, key=key)
+    added = [m for m in both if m["source"] == "pilot_batch_test"]
+    leak_seats = {m["group_value"] for m in added if m["group"] == "leak_check"}
+    assert len(leak_seats) == sum(len(r["models"]) for r in extra)
+    assert diag.validate_all(extra) == {}
+
+
+def test_main_accepts_a_pilot_folder(tmp_path):
+    bundle, out = tmp_path / "bundle", tmp_path / "out"
+    _write_bundle(bundle)
+    code = diag.main(
+        [
+            "--no-fixed-opponent",
+            "--no-preflight",
+            "--pilot",
+            str(bundle),
+            "--label",
+            "pilot_batch_0",
+            "--output-dir",
+            str(out),
+        ]
+    )
+    assert code == 0
+    with (out / "prediction_metrics.csv").open(encoding="utf-8", newline="") as f:
+        sources = {r["source"] for r in csv.DictReader(f)}
+    assert sources == {"pilot_batch_0"}
+
+
+def test_metrics_keep_bellman_residuals_unrounded():
+    run = _inventory_run()
+    metrics, checks, _ = diag.analyze([run])
+    saved = sorted(
+        float(m["estimate"])
+        for m in metrics
+        if m["group"] == "bellman_check"
+        and m["metric"] == "max_abs_q_agent_minus_direct"
+    )
+    exact = sorted(b["max_abs_q_agent_minus_direct"] for b in checks["bellman"])
+    assert saved == exact and any(0 < x < 1e-12 for x in exact)

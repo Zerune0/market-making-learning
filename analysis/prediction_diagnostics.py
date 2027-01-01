@@ -37,6 +37,7 @@ Outputs (``results/pilots`` or ``--output-dir``)
 import argparse
 import copy
 import csv
+import io
 import json
 import math
 import sys
@@ -68,6 +69,7 @@ SCHEDULE = {"start": 0.3, "end": 0.05}
 SPARSE_N = 20  # cells with fewer records are flagged as sparse
 BINS = np.linspace(0, 1, 51)  # calibration bins of width 0.02
 BELLMAN_STATES = 6  # states checked per model seat
+BELLMAN_TOL = 1e-12  # recursion residual allowed (rounding only)
 DEALERS = ("dealer_0", "dealer_1")
 OUTCOME_KEYS = ("no_arrival",) + tuple(
     (side, who) for side in ("buy", "sell") for who in ("own", "rival", "no_trade")
@@ -198,107 +200,317 @@ def generate_fixed_opponent_runs():
     runs = []
     settings = load_planner_config(allow_draft=True)
     decay = math.floor(0.8 * TRAIN_EPISODES * BASE["public_config"]["horizon"])
+
+    def learner():
+        return ModelBasedAgent(**settings, **SCHEDULE, decay_decisions=decay)
+
     for opp in OPPONENTS:
         for seed in SEEDS:
-            learner = ModelBasedAgent(**settings, **SCHEDULE, decay_decisions=decay)
+            ids = {
+                "training": f"p4c1-train-{opp}",
+                "frozen_evaluation": f"p4c1-heldout-{opp}",
+                "probe": f"p4c1-probe-{opp}",
+            }
+            agent = learner()
             training = _play(
-                {"dealer_0": learner, "dealer_1": opponent_agent(opp)},
+                {"dealer_0": agent, "dealer_1": opponent_agent(opp)},
                 BASE,
-                f"p4c1-train-{opp}",
+                ids["training"],
                 seed,
                 TRAIN_EPISODES,
             )
-            model = learner.model_state()
-            frozen = _play(
-                {
-                    "dealer_0": ModelBasedAgent(
-                        **settings, **SCHEDULE, decay_decisions=decay
-                    ),
-                    "dealer_1": opponent_agent(opp),
-                },
-                BASE,
-                f"p4c1-heldout-{opp}",
-                seed,
-                FROZEN_EPISODES,
-                frozen={"dealer_0": model, "dealer_1": None},
-            )
-            probe = _play(
-                {"dealer_0": RandomLegalAgent(), "dealer_1": opponent_agent(opp)},
-                BASE,
-                f"p4c1-probe-{opp}",
-                seed,
-                PROBE_EPISODES,
-            )
+            model = agent.model_state()
+
+            def held_out(phase, opp=opp, seed=seed, model=model, ids=ids):
+                if phase == "frozen_evaluation":
+                    return _play(
+                        {"dealer_0": learner(), "dealer_1": opponent_agent(opp)},
+                        BASE,
+                        ids[phase],
+                        seed,
+                        FROZEN_EPISODES,
+                        frozen={"dealer_0": copy.deepcopy(model), "dealer_1": None},
+                    )
+                return _play(
+                    {"dealer_0": RandomLegalAgent(), "dealer_1": opponent_agent(opp)},
+                    BASE,
+                    ids[phase],
+                    seed,
+                    PROBE_EPISODES,
+                )
+
+            run_id = f"p4c1-{opp}-{seed}"
             runs.append(
                 {
                     "source": "fixed_opponent",
                     "cohort": opp,
-                    "run_id": f"p4c1-{opp}-{seed}",
+                    "run_id": run_id,
+                    "stream": run_id,
                     "config": BASE,
                     "oracle_opponent": FIXTURE["opponents"][opp]["oracle_opponent"],
                     "models": {"dealer_0": model},
+                    "policies": {"dealer_0": model},
+                    "metadata": {"status": "complete", "frozen_verified": True},
+                    "phases": {
+                        "training": {
+                            "run_id": ids["training"],
+                            "mode": "training",
+                            "episodes": TRAIN_EPISODES,
+                        },
+                        "frozen_evaluation": {
+                            "run_id": ids["frozen_evaluation"],
+                            "mode": "frozen_evaluation",
+                            "episodes": FROZEN_EPISODES,
+                            "frozen": True,
+                        },
+                        # The probe seat is a random quoter, not the learner.
+                        "probe": {
+                            "run_id": ids["probe"],
+                            "mode": "training",
+                            "episodes": PROBE_EPISODES,
+                        },
+                    },
                     "sets": {
                         "training": training,
-                        "frozen_evaluation": frozen,
-                        "probe": probe,
+                        "frozen_evaluation": held_out("frozen_evaluation"),
+                        "probe": held_out("probe"),
                     },
+                    "other_rows": [],
+                    "replay": held_out,
                 }
             )
     return runs
 
 
 def _read_runs(files, source):
-    """Runs from a mapping of relative path -> bytes, in B's P4-B1 layout."""
+    """Runs from a mapping of relative path -> text, in B's P4-B1 layout."""
     folders = sorted({p.rsplit("/", 1)[0] for p in files if p.endswith("/raw.jsonl")})
     runs = []
     for folder in folders:
         rows = [json.loads(line) for line in files[f"{folder}/raw.jsonl"].splitlines()]
         settings = json.loads(files[f"{folder}/settings.json"])
         policies = json.loads(files[f"{folder}/policies.json"])
+        metadata = json.loads(files.get(f"{folder}/metadata.json", "{}"))
         models = {
             d: p
             for d, p in policies.items()
             if isinstance(p, dict) and p.get("schema") == CHECKPOINT_SCHEMA
         }
         config = settings["environment"]
-        horizon = config["public_config"]["horizon"]
+        plan = settings.get("plan", {})
+        run_id = folder.rsplit("/", 1)[-1]
         runs.append(
             {
                 "source": source,
-                "cohort": ("no_inventory" if horizon == 1 else "inventory"),
-                "run_id": folder.rsplit("/", 1)[-1],
+                "cohort": plan.get("scenario", "unknown")
+                .replace("_diagnostic", "")
+                .replace("_smoke", ""),
+                "run_id": run_id,
+                # A seat swap replays its original's random streams, so the two
+                # runs are one cluster, not two independent observations.
+                "stream": settings.get("stream_id", run_id),
                 "config": config,
+                "plan": plan,
+                "metadata": metadata,
+                "policies": policies,
                 "oracle_opponent": None,  # rivals learn: no fixed best response
                 "models": models,
+                "phases": {
+                    "training": {
+                        "run_id": run_id,
+                        "mode": "training",
+                        "episodes": plan.get("training"),
+                    },
+                    "frozen_evaluation": {
+                        "run_id": run_id,
+                        "mode": "frozen_evaluation",
+                        "episodes": plan.get("frozen_evaluation"),
+                        "frozen": True,
+                    },
+                },
                 "sets": {
-                    "training": [r for r in rows if r["mode"] == "training"],
+                    "training": [r for r in rows if r.get("mode") == "training"],
                     "frozen_evaluation": [
-                        r for r in rows if r["mode"] == "frozen_evaluation"
+                        r for r in rows if r.get("mode") == "frozen_evaluation"
                     ],
                 },
+                "other_rows": [
+                    r
+                    for r in rows
+                    if r.get("mode") not in ("training", "frozen_evaluation")
+                ],
+                "replay": "b_pilot",
             }
         )
+    manifest = files.get("./manifest.csv")
+    if manifest is not None:
+        listed = list(csv.DictReader(io.StringIO(manifest)))
+        found = {r["run_id"] for r in runs}
+        for row in listed:
+            if (
+                "Model" in (row.get("dealer_0"), row.get("dealer_1"))
+                and row["run_id"] not in found
+            ):
+                runs.append(
+                    {
+                        "source": source,
+                        "run_id": row["run_id"],
+                        "missing": True,
+                        "manifest": row,
+                    }
+                )
+        for run in runs:
+            run.setdefault(
+                "manifest",
+                next((r for r in listed if r["run_id"] == run["run_id"]), None),
+            )
     return runs
 
 
 def load_pilot(path, source):
     """B's attempt folder (``results/pilots/<attempt>``) or a zip of one."""
     path = Path(path)
+    keep = (".jsonl", ".json", ".csv")
     if path.suffix == ".zip":
         with zipfile.ZipFile(path) as z:
             files = {
-                n: z.read(n).decode("utf-8")
-                for n in z.namelist()
-                if n.endswith((".jsonl", ".json"))
+                n: z.read(n).decode("utf-8") for n in z.namelist() if n.endswith(keep)
             }
     else:
         files = {
             str(p.relative_to(path)).replace("\\", "/"): p.read_text("utf-8")
             for p in path.rglob("*")
-            if p.suffix in (".jsonl", ".json") and p.is_file()
+            if p.suffix in keep and p.is_file()
         }
     files = {("./" + k if "/" not in k else k): v for k, v in files.items()}
     return _read_runs(files, source)
+
+
+# ------------------------------------------------------------ integrity checks
+def validate_all(runs):
+    """{run_id: problems} for every run that cannot be used."""
+    out = {}
+    for run in runs:
+        issues = validate_run(run)
+        if issues:
+            out[f"{run['source']}/{run['run_id']}"] = issues
+    return out
+
+
+def _replay(run, phase):
+    """Re-simulate a held-out phase from the saved policies and seeds."""
+    if run["replay"] == "b_pilot":
+        from qd2.pilots import STATIC, agents_for
+
+        row = run["plan"]
+        static = row["scenario"] == STATIC
+        out = []
+        for rows, _ in run_episodes(
+            MarketEnvironment(allow_unapproved_fixture=static),
+            agents_for(row),
+            run["config"],
+            run_id=row["run_id"],
+            master_seed=row["master_seed"],
+            episodes=row["frozen_evaluation"],
+            frozen=copy.deepcopy(run["policies"]),
+            static_source=BASE if static else None,
+            swap_of=row["swap_of"] or None,
+        ):
+            out += rows
+        return json.loads(json.dumps(out))
+    return run["replay"](phase)
+
+
+def _same(a, b, tol=1e-9):
+    """Equal rows, allowing float differences in the last bits between machines."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k], tol) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y, tol) for x, y in zip(a, b))
+    if isinstance(a, float) and isinstance(b, float):
+        return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
+    return a == b
+
+
+def validate_run(run):
+    """Every reason this run's records cannot be used; empty if none."""
+    if run.get("missing"):
+        return ["listed in the manifest but its folder is missing"]
+    problems = []
+    meta = run.get("metadata", {})
+    if meta.get("status", "complete") != "complete":
+        problems.append(f"run status is {meta.get('status')!r}, not 'complete'")
+    if meta and meta.get("frozen_verified") is not True:
+        problems.append("the runner did not verify the frozen evaluation")
+    manifest = run.get("manifest")
+    if manifest and manifest.get("status", "complete") != "complete":
+        problems.append(f"manifest status is {manifest.get('status')!r}")
+    if run.get("other_rows"):
+        problems.append(f"{len(run['other_rows'])} rows have an unknown phase")
+    horizon = run["config"]["public_config"]["horizon"]
+    for phase, spec in run["phases"].items():
+        rows = run["sets"][phase]
+        episodes = spec["episodes"]
+        if not isinstance(episodes, int) or episodes < 1:
+            problems.append(f"{phase}: expected episode count unknown")
+            continue
+        if len(rows) != episodes * horizon:
+            problems.append(f"{phase}: {len(rows)} rows, expected {episodes * horizon}")
+        keys = [(r.get("episode"), r.get("step")) for r in rows]
+        if len(set(keys)) != len(keys):
+            problems.append(
+                f"{phase}: {len(keys) - len(set(keys))} duplicate (episode, step) keys"
+            )
+        if set(keys) != {(e, t) for e in range(episodes) for t in range(horizon)}:
+            problems.append(
+                f"{phase}: episode/step keys are not complete and contiguous"
+            )
+        if any(r.get("run_id") != spec["run_id"] for r in rows):
+            problems.append(f"{phase}: rows from another run")
+        if any(r.get("mode") != spec["mode"] for r in rows):
+            problems.append(f"{phase}: rows recorded in another phase")
+        if any(r.get("terminal") != (r.get("step") == horizon - 1) for r in rows):
+            problems.append(f"{phase}: terminal flags do not end each episode")
+        if spec.get("frozen"):
+            # Frozen learners play greedily: epsilon 0, no exploration and no
+            # update. A non-learning baseline (A's fixed opponents, including
+            # the uniformly random quoter) follows its own fixed rule and must
+            # only never update.
+            learners = {d for d, p in run.get("policies", {}).items() if p}
+
+            def broken(info, learner):
+                if info.get("q_update") is not None:
+                    return True
+                return learner and (
+                    info.get("epsilon") != 0 or bool(info.get("exploration_flag"))
+                )
+
+            bad = sum(
+                1
+                for r in rows
+                for d in DEALERS
+                if broken(r["dealers"][d], d in learners)
+            )
+            if bad:
+                problems.append(f"{phase}: {bad} dealer-steps explored or updated")
+    for dealer in run["models"]:
+        if any(
+            not isinstance(r["dealers"][dealer].get("q_update"), dict)
+            or "refit" not in r["dealers"][dealer]["q_update"]
+            for r in run["sets"]["training"]
+        ):
+            problems.append(f"training: {dealer} lacks model update records")
+    if not problems:
+        # Provenance: held-out rows must be exactly what the saved policies,
+        # environment and seeds produce.
+        for phase, spec in run["phases"].items():
+            if phase != "training" and not _same(
+                _replay(run, phase), run["sets"][phase]
+            ):
+                problems.append(
+                    f"{phase}: rows differ from a replay of the saved policies"
+                )
+    return problems
 
 
 # ----------------------------------------------------------------- the model
@@ -409,9 +621,9 @@ def evaluate_records(run, dealer, agent, record_set):
         true = true_outcomes(run["config"], fb, dealer)
         observed = outcome_key(fb, dealer)
         q_self, q_opp, h = row["dealers"][dealer]["state"]
-        episode = (run["run_id"], record_set, row["episode"])
+        episode = (run["stream"], record_set, row["episode"])
         rec = {
-            "run": run["run_id"],
+            "run": run["stream"],
             "episode": episode,
             "q_self": q_self,
             "h": h,
@@ -439,7 +651,7 @@ def evaluate_records(run, dealer, agent, record_set):
                 else "off"
             )
             rec["choice"] = {
-                "run": run["run_id"],
+                "run": run["stream"],
                 "episode": episode,
                 "side": s,
                 "own_offset": fb["realized_quotes"][dealer][s + "_offset"],
@@ -621,9 +833,9 @@ def summary_rows(records, base, unit="run"):
 
 
 def per_run_rows(records, base):
-    """Headline metrics for each training run (one fitted model), by episode.
+    """Headline metrics per random stream (a run plus its seat swap), by episode.
 
-    Pooled rows average over runs; these show the spread between seeds.
+    Pooled rows average over streams; these show the spread between seeds.
     """
     out = []
     for run in sorted({r["run"] for r in records}):
@@ -763,6 +975,9 @@ def bellman_checks(run, dealer, agent):
             "state": f"{q1},{q2},{h}",
             "action": action,
             "max_abs_q_agent_minus_direct": float(np.abs(q_agent - q_direct).max()),
+            "q_agent_matches_direct_within_1e-12": bool(
+                np.abs(q_agent - q_direct).max() <= BELLMAN_TOL
+            ),
             "action_greedy_under_direct": action in greedy,
         }
         if oracle is not None:
@@ -781,7 +996,15 @@ def analyze(runs):
         for dealer, model in run["models"].items():
             agent = frozen_learner(model)
             leak = leak_check(run, dealer)
-            checks["leak"].append({"run_id": run["run_id"], "dealer": dealer, **leak})
+            checks["leak"].append(
+                {
+                    "source": run["source"],
+                    "cohort": run["cohort"],
+                    "run_id": run["run_id"],
+                    "dealer": dealer,
+                    **leak,
+                }
+            )
             reasons, _ = fallback_counts(run, dealer)
             checks["fallbacks"][(run["source"], run["cohort"])].update(reasons)
             for name in run["sets"]:
@@ -825,7 +1048,9 @@ def analyze(runs):
                 }
             )
     for c in checks["leak"]:
-        run = next(r for r in runs if r["run_id"] == c["run_id"])
+        # Run IDs can repeat across sources (a rerun batch), so keep the
+        # source recorded with the check rather than looking the run up.
+        run = c
         for metric in (
             "fit_counts_equal_training_only",
             "fit_counts_equal_with_heldout",
@@ -852,6 +1077,7 @@ def analyze(runs):
     for b in checks["bellman"]:
         for metric in (
             "max_abs_q_agent_minus_direct",
+            "q_agent_matches_direct_within_1e-12",
             "action_greedy_under_direct",
             "oracle_loss_of_action",
             "value_error_of_action",
@@ -865,9 +1091,13 @@ def analyze(runs):
                         "group": "bellman_check",
                         "group_value": f"{b['run_id']} {b['dealer']} state {b['state']} action {b['action']}",
                         "metric": metric,
-                        "estimate": r6(b[metric])
-                        if metric != "action_greedy_under_direct"
-                        else int(b[metric]),
+                        # Residuals keep full precision: rounding to six
+                        # decimals would turn a 1e-8 recursion error into 0.
+                        "estimate": repr(b[metric])
+                        if metric == "max_abs_q_agent_minus_direct"
+                        else int(b[metric])
+                        if isinstance(b[metric], bool)
+                        else r6(b[metric]),
                         "n": 1,
                         "ci_low": None,
                         "ci_high": None,
@@ -1138,6 +1368,15 @@ def main(argv=None):
     ]
     for path, label in zip(args.pilot, labels):
         runs += load_pilot(path, label)
+    problems = validate_all(runs)
+    if problems:
+        # Fail fast: no metrics or plots are published from unusable records.
+        print("integrity checks failed; nothing was written:", file=sys.stderr)
+        for run_id, issues in problems.items():
+            for issue in issues:
+                print(f"  {run_id}: {issue}", file=sys.stderr)
+        return 1
+    print(f"integrity: {len(runs)} runs passed every check, including replay")
     metrics, checks, records_by = analyze(runs)
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
@@ -1165,7 +1404,8 @@ def main(argv=None):
             f"{np.mean([abs(c['pred'] - c['true']) for c in ch]) if ch else float('nan'):.4f}"
         )
     print(f"wrote {out}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

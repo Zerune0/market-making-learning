@@ -1790,19 +1790,14 @@ z
      <use xlink:href="#mce1d49fb88" x="551.736151" y="470.9812" style="fill: #d62728; stroke: #d62728"/>
     </g>
    </g>
-   <g id="LineCollection_35">
-    <path d="M 558.684058 479.096776 
-L 558.684058 350.679131 
-" clip-path="url(#p101d97ef9c)" style="fill: none; stroke: #1f77b4; stroke-width: 1.5"/>
-   </g>
    <g id="line2d_177">
     <g clip-path="url(#p101d97ef9c)">
      <use xlink:href="#mce1d49fb88" x="558.684058" y="471.7825" style="fill: #d62728; stroke: #d62728"/>
     </g>
    </g>
-   <g id="LineCollection_36">
+   <g id="LineCollection_35">
     <path d="M 560.9546 479.158359 
-L 560.9546 385.014206 
+L 560.9546 315.767958 
 " clip-path="url(#p101d97ef9c)" style="fill: none; stroke: #999999; stroke-width: 1.5"/>
    </g>
    <g id="line2d_178">
@@ -1815,9 +1810,9 @@ L 560.9546 385.014206
      <use xlink:href="#mce1d49fb88" x="567.037995" y="458.535318" style="fill: #d62728; stroke: #d62728"/>
     </g>
    </g>
-   <g id="LineCollection_37">
+   <g id="LineCollection_36">
     <path d="M 568.478647 479.158359 
-L 568.478647 348.113599 
+L 568.478647 306.068203 
 " clip-path="url(#p101d97ef9c)" style="fill: none; stroke: #999999; stroke-width: 1.5"/>
    </g>
    <g id="line2d_180">
@@ -1867,7 +1862,7 @@ L 747.601719 298.563398
    </g>
    <g id="line2d_189">
     <g clip-path="url(#p101d97ef9c)">
-     <use xlink:href="#m4bbd3ff744" x="558.684058" y="474.07118" style="fill: #1f77b4; stroke: #1f77b4"/>
+     <use xlink:href="#ma4a785edb2" x="558.684058" y="474.07118" style="fill: #999999; stroke: #999999"/>
     </g>
    </g>
    <g id="line2d_190">
@@ -2071,19 +2066,14 @@ z
      </g>
     </g>
    </g>
-   <g id="LineCollection_38">
-    <path d="M 827.33308 479.158359 
-L 827.33308 300.773158 
-" clip-path="url(#pbdee6d0c2e)" style="fill: none; stroke: #999999; stroke-width: 1.5"/>
-   </g>
    <g id="line2d_210">
     <g clip-path="url(#pbdee6d0c2e)">
      <use xlink:href="#mce1d49fb88" x="827.33308" y="471.571565" style="fill: #d62728; stroke: #d62728"/>
     </g>
    </g>
-   <g id="LineCollection_39">
+   <g id="LineCollection_37">
     <path d="M 830.607616 479.158359 
-L 830.607616 330.650969 
+L 830.607616 302.929643 
 " clip-path="url(#pbdee6d0c2e)" style="fill: none; stroke: #999999; stroke-width: 1.5"/>
    </g>
    <g id="line2d_211">

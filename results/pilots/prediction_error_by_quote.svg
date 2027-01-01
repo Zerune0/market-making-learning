@@ -906,7 +906,7 @@ L 370.862909 361.330408
 L 370.862909 351.372882 
 L 327.210788 351.372882 
 z
-" clip-path="url(#pffdb7e40f8)" style="fill: #1f77b4"/>
+" clip-path="url(#pffdb7e40f8)" style="fill: #1f77b4; opacity: 0.35"/>
    </g>
    <g id="patch_54">
     <path d="M 436.341091 361.330408 
@@ -1077,14 +1077,12 @@ z
    <g id="line2d_67">
     <g clip-path="url(#pffdb7e40f8)">
      <use xlink:href="#m30a2a9b4b4" x="239.906545" y="374.961925" style="stroke: #000000"/>
-     <use xlink:href="#m30a2a9b4b4" x="239.906545" y="371.255189" style="stroke: #000000"/>
-     <use xlink:href="#m30a2a9b4b4" x="239.906545" y="369.325361" style="stroke: #000000"/>
+     <use xlink:href="#m30a2a9b4b4" x="239.906545" y="369.968637" style="stroke: #000000"/>
     </g>
    </g>
    <g id="line2d_68">
     <g clip-path="url(#pffdb7e40f8)">
-     <use xlink:href="#m30a2a9b4b4" x="349.036848" y="350.907785" style="stroke: #000000"/>
-     <use xlink:href="#m30a2a9b4b4" x="349.036848" y="351.83852" style="stroke: #000000"/>
+     <use xlink:href="#m30a2a9b4b4" x="349.036848" y="351.373152" style="stroke: #000000"/>
     </g>
    </g>
    <g id="line2d_69">
@@ -1096,21 +1094,18 @@ z
    <g id="line2d_70">
     <g clip-path="url(#pffdb7e40f8)">
      <use xlink:href="#m30a2a9b4b4" x="567.297455" y="371.160456" style="stroke: #000000"/>
-     <use xlink:href="#m30a2a9b4b4" x="567.297455" y="371.836402" style="stroke: #000000"/>
-     <use xlink:href="#m30a2a9b4b4" x="567.297455" y="369.926606" style="stroke: #000000"/>
+     <use xlink:href="#m30a2a9b4b4" x="567.297455" y="370.881504" style="stroke: #000000"/>
     </g>
    </g>
    <g id="line2d_71">
     <g clip-path="url(#pffdb7e40f8)">
      <use xlink:href="#m30a2a9b4b4" x="676.427758" y="376.549901" style="stroke: #000000"/>
-     <use xlink:href="#m30a2a9b4b4" x="676.427758" y="351.596418" style="stroke: #000000"/>
-     <use xlink:href="#m30a2a9b4b4" x="676.427758" y="352.534293" style="stroke: #000000"/>
+     <use xlink:href="#m30a2a9b4b4" x="676.427758" y="352.051145" style="stroke: #000000"/>
     </g>
    </g>
    <g id="line2d_72">
     <g clip-path="url(#pffdb7e40f8)">
      <use xlink:href="#m30a2a9b4b4" x="392.68897" y="258.167198" style="stroke: #000000"/>
-     <use xlink:href="#m30a2a9b4b4" x="392.68897" y="262.341064" style="stroke: #000000"/>
      <use xlink:href="#m30a2a9b4b4" x="392.68897" y="262.341064" style="stroke: #000000"/>
     </g>
    </g>
