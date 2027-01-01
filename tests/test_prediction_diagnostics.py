@@ -399,6 +399,48 @@ def test_integrity_checks_reject_bad_held_out_records(name):
     assert any(EXPECTED_PROBLEM[name] in p for p in problems), (name, problems)
 
 
+def test_duplicate_run_identities_are_rejected():
+    run = _inventory_run()
+    twin = copy.deepcopy(run)
+    broken = copy.deepcopy(run)
+    broken["metadata"]["status"] = "failed"
+    problems = diag.validate_all([run, twin])
+    key = f"p4b1_preflight/{run['run_id']}"
+    assert (
+        list(problems) == [key] and "share this source and run ID" in problems[key][0]
+    )
+    # A failing twin must not be hidden by a passing one, or the reverse.
+    for pair in ([run, broken], [broken, run]):
+        issues = diag.validate_all(pair)[key]
+        assert any("share this source" in i for i in issues)
+        assert any("run status" in i for i in issues)
+    # The same run under another source label is a different identity.
+    other = {**copy.deepcopy(run), "source": "pilot_batch_test"}
+    assert diag.validate_all([run, other]) == {}
+
+
+def test_main_rejects_the_same_batch_loaded_twice_under_one_label(tmp_path):
+    bundle, out = tmp_path / "bundle", tmp_path / "out"
+    _write_bundle(bundle)
+    code = diag.main(
+        [
+            "--no-fixed-opponent",
+            "--no-preflight",
+            "--pilot",
+            str(bundle),
+            "--label",
+            "pilot_batch_0",
+            "--pilot",
+            str(bundle),
+            "--label",
+            "pilot_batch_0",
+            "--output-dir",
+            str(out),
+        ]
+    )
+    assert code == 1 and not out.exists()
+
+
 def test_manifest_entry_without_a_run_folder_is_rejected():
     files = {}
     with zipfile.ZipFile(diag.PREFLIGHT) as z:

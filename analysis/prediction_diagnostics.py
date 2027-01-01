@@ -388,13 +388,21 @@ def load_pilot(path, source):
 
 # ------------------------------------------------------------ integrity checks
 def validate_all(runs):
-    """{run_id: problems} for every run that cannot be used."""
-    out = {}
+    """{source/run_id: problems} for every run that cannot be used.
+
+    Two loaded runs with the same source and run ID would be counted twice
+    and could hide each other's problems, so the identity must be unique.
+    """
+    out = defaultdict(list)
+    seen = Counter(f"{run['source']}/{run['run_id']}" for run in runs)
+    for key, count in seen.items():
+        if count > 1:
+            out[key].append(f"{count} loaded runs share this source and run ID")
     for run in runs:
         issues = validate_run(run)
         if issues:
-            out[f"{run['source']}/{run['run_id']}"] = issues
-    return out
+            out[f"{run['source']}/{run['run_id']}"] += issues
+    return dict(out)
 
 
 def _replay(run, phase):

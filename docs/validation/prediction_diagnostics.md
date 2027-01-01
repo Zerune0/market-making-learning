@@ -41,6 +41,7 @@ Before any metric is computed, every run must pass all of these. If any check fa
 | --- | --- |
 | Run status `complete`, in `metadata.json` and the manifest, and the runner's `frozen_verified` flag | Failed or interrupted runs |
 | Every learner run in the manifest has its folder | Missing runs |
+| Each (source, run ID) is loaded once | The same batch loaded twice, which would double-count records or let one run hide another's problems |
 | Each phase has exactly episodes × horizon rows, unique and contiguous (episode, step) keys, and a terminal flag only on each episode's last step | Incomplete logs and duplicate records |
 | Every row's `run_id` and phase match the run | Rows from another run or phase |
 | In frozen evaluation, learners have ε = 0, no exploration and no update; non-learning baselines (A's fixed opponents) never update | Evaluation rows with exploration, or training rows relabelled as evaluation |
